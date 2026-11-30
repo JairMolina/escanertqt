@@ -102,6 +102,80 @@
                 } }, icon('refresh'), 'Sincronizar Skytec');
                 return b;
             }
+            // Texto para el ticket de entrega a almacén (función pura: recibe tarjetas, devuelve texto).
+            const TICKET_FIJO = `Actividad realizada:
+Se realiza el proceso de fabricación y ensamble de dispositivos Quintalock, utilizando las tarjetas TQT R1, TQT R2 y TQT R3.
+Como parte de la preparación del material, se cortan cables en longitudes de 10 cm y 50 cm, de acuerdo con las necesidades de conexión de cada una de las tarjetas.
+Posteriormente, se realiza la soldadura de los cables y componentes correspondientes sobre las PCB de las tarjetas TQT R1, TQT R2 y TQT R3.
+Una vez terminado el proceso de soldadura, las tarjetas son limpiadas utilizando alcohol isopropílico, con el objetivo de eliminar residuos generados durante el proceso de ensamble.
+Después de la limpieza, se realiza la programación del firmware correspondiente en las tarjetas electrónicas y posteriormente se lleva a cabo su ensamble inicial.
+En los motores se instalan sensores magnéticos, cuya función es detectar las posiciones de apertura y cierre del mecanismo.
+Una vez preparados los motores, sensores y tarjetas TQT, se realiza el ensamble completo del sistema para efectuar las primeras pruebas de funcionamiento en conjunto.
+Después de validar el funcionamiento inicial, las tarjetas TQT R1 y TQT R2 se colocan dentro de sus respectivos moldes y se aplica caucho de silicón como material de protección y encapsulado.
+Se preparan y ensamblan los moldes necesarios para realizar correctamente el proceso de encapsulado de las tarjetas R1 y R2.
+Las tarjetas permanecen en los moldes hasta el día siguiente para permitir el correcto curado del caucho de silicón.
+Una vez finalizado el proceso de curado, las tarjetas son retiradas de los moldes, se realiza nuevamente el ensamble completo del Quintalock y se ejecuta una prueba final de funcionamiento.
+Finalmente, se colocan las etiquetas de identificación correspondientes y los dispositivos terminados son entregados a almacén, junto con el registro de información de cada una de las tarjetas utilizadas.
+Pruebas realizadas:
+Se verifica individualmente la correcta programación y funcionamiento de las tarjetas TQT R1, TQT R2 y TQT R3 antes de realizar el ensamble completo.
+Se comprueba el funcionamiento de los sensores magnéticos instalados en los motores, verificando la detección de las posiciones de apertura y cierre.
+Se realiza una primera prueba funcional con las tres tarjetas TQT, motor y sensores ensamblados, para confirmar el correcto funcionamiento del sistema antes del proceso de encapsulado.
+Después del encapsulado de las tarjetas R1 y R2 con caucho de silicón y su posterior curado, se realiza nuevamente el ensamble completo de cada Quintalock.
+Se efectúa una prueba final de funcionamiento para verificar que el proceso de encapsulado, desmolde y reensamble no haya afectado el funcionamiento eléctrico, electrónico o mecánico del dispositivo.
+Una vez aprobada la prueba final, se colocan las etiquetas correspondientes y se registran los identificadores de las tarjetas instaladas en cada equipo.
+Resultado de las pruebas:
+Se completa satisfactoriamente el proceso de preparación, soldadura, limpieza, programación, ensamble, encapsulado y prueba de los dispositivos Quintalock.
+Las tarjetas TQT R1, TQT R2 y TQT R3 utilizadas en los equipos quedan correctamente programadas e integradas.
+Se valida el funcionamiento de los sensores magnéticos encargados de identificar las posiciones de apertura y cierre del motor.
+Después del proceso de encapsulado con caucho de silicón, los dispositivos continúan funcionando correctamente durante las pruebas finales.
+Las tarjetas R1 y R2 quedan protegidas mediante el encapsulado de silicón, proporcionando mayor protección física a la electrónica.
+Los equipos terminados son identificados mediante sus respectivas etiquetas y registrados con la información de las tarjetas utilizadas.
+Finalmente, los Quintalock aprobados son entregados a almacén como unidades completas y funcionales.
+Equipos fabricados y registrados:
+`;
+            function ticketTexto(tarjetas, hoyIso) {
+                const v = (x) => (x ? String(x) : '—');
+                const nombre = (t, k) => (t['nombre_' + k] || (t[k] && t[k].nombre));
+                const mac = (t, k) => (t['mac_' + k] || (t[k] && t[k].mac));
+                const lista = [...tarjetas].sort((a, b) => String(a.id_tarjeta_num).localeCompare(String(b.id_tarjeta_num), undefined, { numeric: true }));
+                const bloques = lista.map((t) => `Quintalock ${String(t.id_tarjeta_num).padStart(4, '0')}\n`
+                    + `TQT R1: ${v(nombre(t, 'r1'))} | MAC: ${v(mac(t, 'r1'))} |\n`
+                    + `TQT R2: ${v(nombre(t, 'r2'))} | MAC: ${v(mac(t, 'r2'))} |\n`
+                    + `TQT R3: ${v(nombre(t, 'r3'))} |\n`).join('');
+                const fechas = lista.map((t) => t.fecha_real).filter(Boolean).sort();
+                const iso = fechas.length ? fechas[fechas.length - 1] : hoyIso;
+                const [y, m, d] = String(iso).slice(0, 10).split('-');
+                return `${TICKET_FIJO}${bloques}Fecha de publicación a productivo:\n`
+                    + `Los dispositivos fueron finalizados, registrados y entregados a almacén el día ${d}-${m}-${y}.\n`
+                    + 'Al tratarse de un proceso de fabricación y ensamble de hardware, no existe una publicación de software a productivo; la liberación corresponde a la entrega física de los equipos terminados y aprobados a almacén.\n';
+            }
+            async function copiarTexto(txt, area) {
+                try { await navigator.clipboard.writeText(txt); return true; } catch (e) { /* respaldo */ }
+                try { area.focus(); area.select(); return document.execCommand('copy'); } catch (e) { return false; }
+            }
+            function botonTicket() {
+                return h('button', { class: 'btn', type: 'button', title: 'Texto para Ticket', style: 'background:#F2B33D;border-color:#F2B33D;color:#1b1300', onclick: () => {
+                    const todas = (st.tars || []).slice().sort((a, b) => util.cmp(a.id_tarjeta_num, b.id_tarjeta_num));
+                    const marcas = new Map();
+                    const lista = h('div', { class: 'stack', style: 'max-height:40vh;overflow:auto' }, todas.length ? todas.map((t) => {
+                        const cb = h('input', { type: 'checkbox', id: 'tk' + t.id }); cb.checked = st.sel.has(t.id); marcas.set(t, cb);
+                        return h('label', { class: 'row', for: 'tk' + t.id, style: 'gap:8px' }, cb, h('span', { class: 'mono' }, String(t.id_tarjeta_num).padStart(4, '0')),
+                            h('small', { class: 'dim' }, [t.nombre_r1, t.nombre_r2, t.nombre_r3].filter(Boolean).join(' · ')));
+                    }) : h('p', { class: 'muted' }, 'No hay tarjetas cargadas.'));
+                    const area = h('textarea', { class: 'input mono', readonly: true, rows: 6, hidden: true, 'aria-label': 'Texto para Ticket' });
+                    const body = [h('p', null, 'Selecciona las TQT a entregar'), lista, area];
+                    sheet({ title: 'Texto para Ticket', body, actions: [{ label: 'Cerrar', kind: 'ghost', onClick: () => true }, { label: 'Generar y copiar',keepOpen: 'always', onClick: async () => {
+                        const sel = todas.filter((t) => marcas.get(t).checked);
+                        if (!sel.length) { toast('Marca al menos una tarjeta', { kind: 'bad' }); return false; }
+                        const d = new Date(), hoyIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                        const txt = ticketTexto(sel, hoyIso);
+                        area.value = txt; area.hidden = false;
+                        const ok = await copiarTexto(txt, area);
+                        toast(ok ? `Texto copiado (${sel.length} tarjeta${sel.length === 1 ? '' : 's'})` : 'No se pudo copiar solo: selecciona el texto y cópialo', { kind: ok ? 'ok' : 'bad' });
+                        return false;
+                    } }] });
+                } }, icon('box'), 'Ticket');
+            }
             function botonSkytec(t) {
                 if (!T.r1r2Programadas(t) || t.skytec) return null;
                 const out = h('p', { class: 'hint', 'aria-live': 'polite' });
@@ -209,7 +283,7 @@
                         + (selR3.value === 'manual' ? 'La R3 se asigna a mano en cada tarjeta.' : '')),
                     filas.length ? tabla : h('p', { class: 'muted' }, sueltas[0] + sueltas[1] + sueltas[2] ? 'No hay R1 y R2 por emparejar; las sueltas se pueden armar a mano.' : 'No hay placas sueltas: recíbelas y confírmalas con el celular.'),
                     h('div', { class: 'row wrap' }, h('button', { class: 'btn', type: 'button', 'data-escribe': true, onclick: armarMano }, icon('plus'), 'Armar a mano (impar)'),
-                        h('div', { class: 'grow' }), botonSync()),
+                        h('div', { class: 'grow' }), botonTicket(), botonSync()),
                     syncOut);
                 if (filas.length) util.pintarTabla(tabla, { cols, rows: filas, key: (x) => x.id_tarjeta_num, sort: { id: 'n', dir: 'asc' }, onSort: () => {}, label: (x) => `Tarjeta ${x.id_tarjeta_num}`, limit: 50, onMas: () => {}, caption: 'Tarjetas que se crearán al emparejar' });
             }

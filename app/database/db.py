@@ -405,6 +405,11 @@ def _asegurar_fechas_entrega(conn: sqlite3.Connection) -> None:
         conn.execute(f"UPDATE tarjetas_produccion SET fecha_finalizado = date(updated_at) WHERE fecha_finalizado IS NULL AND {_TARJETA_COMPLETA}")
 
 
+# v1.4.107: «última prueba» = la última CONCLUYENTE. Una prueba posterior interrumpida/no verificada o aún en curso (p. ej. un ciclo de
+# campaña con la tarjeta equivocada en el banco) no anula una prueba aprobada; una prueba fallida sí. Misma regla en excel_dymo._exigir_aprobada.
+_SQL_RUN_CONCLUYENTE = "COALESCE(r.result, '') NOT IN ('', 'no_verificado')"
+
+
 def _aprobar_r3_anteriores(conn: sqlite3.Connection) -> None:
     """v1.4.96: UNA sola vez, las R3 ya entregadas (ASIGNADA y programadas) de tarjetas cuya última prueba TQT quedó
     'aprobado' o 'aprobado_con_advertencias' pasan a «Aprobada» (antes de v1.4.94 esa marca no existía y solo se podían
@@ -421,12 +426,59 @@ def _aprobar_r3_anteriores(conn: sqlite3.Connection) -> None:
         "UPDATE pcb_inventario SET aprobada = 1, aprobada_en = ?, aprobada_por = 'migración v1.4.96' "
         "WHERE tipo = 'R3' AND aprobada = 0 AND estado_ciclo = 'ASIGNADA' AND TRIM(COALESCE(firmware, '')) <> '' "
         "AND id IN (SELECT t.pcb_r3_id FROM tarjetas_produccion t WHERE t.pcb_r3_id IS NOT NULL AND "
-        "COALESCE((SELECT r.result FROM tqt_test_runs r WHERE r.requested_card = t.id OR r.tarjeta_id = t.id "
+        "COALESCE((SELECT r.result FROM tqt_test_runs r WHERE (r.requested_card = t.id OR r.tarjeta_id = t.id) AND " + _SQL_RUN_CONCLUYENTE + " "
         "ORDER BY r.created DESC LIMIT 1), '') IN ('aprobado', 'aprobado_con_advertencias'))", (ahora,))
     conn.execute("INSERT INTO ajustes (clave, valor) VALUES ('r3_aprobadas_anteriores_v1_4_96', ?)", (str(cur.rowcount),))
 
 
 SIN_DATO_FW = "s/d"   # R3 programada de fábrica/antes de registrar versión: no se inventa una versión
+
+
+def _aprobar_r3_ultima_concluyente(conn: sqlite3.Connection) -> None:
+    """v1.4.107, una sola vez: R3 entregadas cuya última prueba CONCLUYENTE fue aprobada y que quedaron «Sin aprobar» porque una
+    prueba posterior interrumpida/no verificada (ciclos de campaña) tapaba la aprobada. No toca fallidas ni sin prueba."""
+    conn.execute("CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, "
+                 "updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))")
+    if conn.execute("SELECT 1 FROM ajustes WHERE clave = 'r3_aprobadas_ultima_concluyente_v1_4_107'").fetchone():
+        return
+    ahora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    cur = conn.execute(
+        "UPDATE pcb_inventario SET aprobada = 1, aprobada_en = ?, aprobada_por = 'migración v1.4.107' "
+        "WHERE tipo = 'R3' AND aprobada = 0 AND estado_ciclo = 'ASIGNADA' AND TRIM(COALESCE(firmware, '')) <> '' "
+        "AND id IN (SELECT t.pcb_r3_id FROM tarjetas_produccion t WHERE t.pcb_r3_id IS NOT NULL AND "
+        "COALESCE((SELECT r.result FROM tqt_test_runs r WHERE (r.requested_card = t.id OR r.tarjeta_id = t.id) AND "
+        + _SQL_RUN_CONCLUYENTE + " ORDER BY r.created DESC LIMIT 1), '') IN ('aprobado', 'aprobado_con_advertencias'))", (ahora,))
+    conn.execute("INSERT INTO ajustes (clave, valor) VALUES ('r3_aprobadas_ultima_concluyente_v1_4_107', ?)", (str(cur.rowcount),))
+
+
+# v1.4.107: pruebas de funcionamiento hechas físicamente que el sistema no guardó como aprobadas (n.º de tarjeta, fecha de
+# entrega, motivo). Quedan en `tqt_prueba_confirmada` (trazable: quién/cuándo/por qué), no como una corrida inventada.
+PRUEBAS_CONFIRMADAS = (
+    ("0085", "2026-11-27", "Prueba de funcionamiento física confirmada por el usuario (2026-11-30); el sistema solo "
+                       "guardó pruebas fallidas del 2026-11-24 y no registró la prueba aprobada posterior."),
+)
+
+
+def _registrar_pruebas_confirmadas(conn: sqlite3.Connection) -> None:
+    """v1.4.107, una sola vez: registra PRUEBAS_CONFIRMADAS (cuentan como prueba TQT aprobada para FINALIZADA y la
+    leyenda «Aprobada») y aprueba la R3 programada de esas tarjetas. Solo tarjetas con ese número y esa fecha de entrega."""
+    conn.execute("CREATE TABLE IF NOT EXISTS tqt_prueba_confirmada (tarjeta_id INTEGER PRIMARY KEY REFERENCES tarjetas_produccion(id), "
+                 "motivo TEXT NOT NULL, confirmada_por TEXT NOT NULL, confirmada_en TEXT NOT NULL)")
+    conn.execute("CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, "
+                 "updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))")
+    if conn.execute("SELECT 1 FROM ajustes WHERE clave = 'pruebas_confirmadas_v1_4_107'").fetchone():
+        return
+    ahora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    hechas = 0
+    for num, fecha, motivo in PRUEBAS_CONFIRMADAS:
+        for (tid, r3) in conn.execute("SELECT id, pcb_r3_id FROM tarjetas_produccion WHERE id_tarjeta_num = ? AND fecha_real = ?",
+                                      (num, fecha)).fetchall():
+            conn.execute("INSERT OR IGNORE INTO tqt_prueba_confirmada VALUES (?, ?, 'migración v1.4.107', ?)", (tid, motivo, ahora))
+            if r3 and {r[1] for r in conn.execute("PRAGMA table_info(pcb_inventario)")} >= {"aprobada", "aprobada_en", "aprobada_por"}:
+                conn.execute("UPDATE pcb_inventario SET aprobada = 1, aprobada_en = ?, aprobada_por = 'migración v1.4.107' "
+                             "WHERE id = ? AND tipo = 'R3' AND aprobada = 0 AND TRIM(COALESCE(firmware, '')) <> ''", (ahora, r3))
+            hechas += 1
+    conn.execute("INSERT INTO ajustes (clave, valor) VALUES ('pruebas_confirmadas_v1_4_107', ?)", (str(hechas),))
 
 
 def _programar_r3_entregadas(conn: sqlite3.Connection) -> None:
@@ -452,7 +504,7 @@ def _programar_r3_entregadas(conn: sqlite3.Connection) -> None:
         cur = conn.execute(
             "UPDATE pcb_inventario SET aprobada = 1, aprobada_en = ?, aprobada_por = 'migración v1.4.99' WHERE id = ? AND aprobada = 0 "
             "AND id IN (SELECT t.pcb_r3_id FROM tarjetas_produccion t WHERE COALESCE((SELECT r.result FROM tqt_test_runs r "
-            "WHERE r.requested_card = t.id OR r.tarjeta_id = t.id ORDER BY r.created DESC LIMIT 1), '') "
+            "WHERE (r.requested_card = t.id OR r.tarjeta_id = t.id) AND " + _SQL_RUN_CONCLUYENTE + " ORDER BY r.created DESC LIMIT 1), '') "
             "IN ('aprobado', 'aprobado_con_advertencias'))", (ahora, pid))
         aprobadas += cur.rowcount
     conn.execute("INSERT INTO ajustes (clave, valor) VALUES ('r3_programadas_entregadas_v1_4_99', ?)", (f"{len(ids)}/{aprobadas}",))
@@ -488,6 +540,8 @@ def _asegurar_columnas(conn: sqlite3.Connection) -> None:
                  "operator TEXT NOT NULL, state TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL, "
                  "inventory TEXT NOT NULL, report TEXT, result TEXT, cancel INTEGER NOT NULL DEFAULT 0)")
     _aprobar_r3_anteriores(conn)
+    _aprobar_r3_ultima_concluyente(conn)
+    _registrar_pruebas_confirmadas(conn)
     _programar_r3_entregadas(conn)
     _asegurar_fechas_entrega(conn)
     lcols ={r[1] for r in conn.execute("PRAGMA table_info(lotes_mensuales)")}
@@ -813,8 +867,9 @@ def _cols_pcb(alias: str, ranura: str) -> str:
 
 
 # v1.4.94: última prueba TQT de la tarjeta (misma regla que excel_dymo._exigir_aprobada: requested_card o tarjeta_id)
-_SQL_TQT_APROBADA = ("COALESCE((SELECT r.result FROM tqt_test_runs r WHERE r.requested_card = t.id OR r.tarjeta_id = t.id "
-                     "ORDER BY r.created DESC LIMIT 1), '') IN ('aprobado', 'aprobado_con_advertencias')")   # la prueba que pasa con avisos también cuenta
+_SQL_TQT_APROBADA = ("(EXISTS (SELECT 1 FROM tqt_prueba_confirmada pc WHERE pc.tarjeta_id = t.id) OR "   # v1.4.107: prueba física confirmada a mano
+                     "COALESCE((SELECT r.result FROM tqt_test_runs r WHERE (r.requested_card = t.id OR r.tarjeta_id = t.id) AND " + _SQL_RUN_CONCLUYENTE + " "
+                     "ORDER BY r.created DESC LIMIT 1), '') IN ('aprobado', 'aprobado_con_advertencias'))")   # la prueba que pasa con avisos también cuenta
 _SKYTEC_OK = ("(SELECT COUNT(*) FROM skytec_candados sk WHERE sk.tarjeta_id = t.id "
               "AND ((sk.slot = 'R1' AND sk.mac = upper(p1.mac)) OR (sk.slot = 'R2' AND sk.mac = upper(p2.mac)))) >= 2")
 # FINALIZADA = R1+R2+R3 presentes y programadas (R1/R2 con MAC y firmware, R3 con firmware) + Skytec + prueba TQT aprobada (la aprobación de la R3 es un estado aparte)

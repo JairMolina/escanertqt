@@ -268,10 +268,12 @@ def _exigir_aprobada(tarjeta_id: int) -> None:
     test_station.init()
     with db.get_db() as c:
         r = c.execute(
-            "SELECT result FROM tqt_test_runs WHERE requested_card=? OR tarjeta_id=? ORDER BY created DESC LIMIT 1",
+            "SELECT result FROM tqt_test_runs WHERE (requested_card=? OR tarjeta_id=?) AND COALESCE(result, '') NOT IN ('', 'no_verificado') ORDER BY created DESC LIMIT 1",
             (tarjeta_id, tarjeta_id),
         ).fetchone()
-    if not r or r["result"] not in ("aprobado", "aprobado_con_advertencias"):
+        confirmada = c.execute("SELECT 1 FROM sqlite_master WHERE name = 'tqt_prueba_confirmada'").fetchone() and \
+            c.execute("SELECT 1 FROM tqt_prueba_confirmada WHERE tarjeta_id = ?", (tarjeta_id,)).fetchone()   # v1.4.107
+    if not confirmada and (not r or r["result"] not in ("aprobado", "aprobado_con_advertencias")):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
                             detail="La tarjeta no tiene una prueba TQT aprobada como última ejecución; no se imprime «Aprobada».")
 

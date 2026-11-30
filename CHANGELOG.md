@@ -1,5 +1,11 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.107 — 2026-11-30
+
+- **Escáner TQT · Tarjetas · botón «Ticket»** (amarillo, a la izquierda de «Sincronizar Skytec»): hoja para elegir las TQT a entregar; genera el texto del ticket (actividad, pruebas, resultado, equipos «Quintalock NNNN» con R1/R2 + MAC y R3, fecha de entrega más reciente) y lo copia al portapapeles.
+- **FINALIZADA · última prueba concluyente:** una prueba posterior `no_verificado`/sin resultado (p. ej. ciclos de campaña con otra tarjeta en el banco) ya no anula una prueba aprobada; una fallida sí. Misma regla en FINALIZADA, migraciones de R3 y `excel_dymo._exigir_aprobada`. Migración única `_aprobar_r3_ultima_concluyente` (0100 pasa a FINALIZADA y R3 aprobada).
+- **Prueba confirmada a mano:** tabla `tqt_prueba_confirmada` (cuenta como prueba aprobada, con motivo y origen). Migración única `_registrar_pruebas_confirmadas` para la 0085 (entrega 2026-11-27): el sistema solo guardó pruebas fallidas del 2026-11-24; el usuario confirmó la prueba física.
+
 ## v1.4.106 — 2026-11-27
 
 - **Skudo AntiJammer · Etiqueta DYMO del gabinete:** dice «SKUDO n» en vez de «PAREJA n» y vuelve a llevar QR a la izquierda con el nombre de la placa (p. ej. `SJ-V1-0015`). RX/TX sigue grande a la derecha. Aplica a vista previa, navegador, DYMO Connect y DYMO compartida.
