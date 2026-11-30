@@ -23,7 +23,7 @@ class TestAntijammerParejas(unittest.TestCase):
         r = cls.c.post("/api/auth/login", json={"email": "developer@skyguardian.mx", "password": usuarios.CLAVE_INICIAL})
         assert r.status_code == 200, r.text
         cls.id = {}
-        for s in ("7101", "7102", "7103", "7104", "7105", "7110", "7120", "7130", "7140", "7141", "7142", "7143"):
+        for s in ("7101", "7102", "7103", "7104", "7105", "7110", "7120", "7130", "7140", "7141", "7142", "7143", "7150", "7151", "7152"):
             r = cls.c.post("/api/antijammer/pcb/manual", json={"version": "1", "serie": s})
             assert r.status_code == 201
             cls.id[s] = r.json()["pcb"]["id"]
@@ -154,6 +154,46 @@ class TestAntijammerParejas(unittest.TestCase):
         self.assertIsNone(self._par(81))
         par = self._par(80)
         self.assertEqual((par["rx"]["nombre"], par["tx"]["nombre"], par["completa"]), ("SJ-V1-7142", "SJ-V1-7143", True))
+
+    def test_06_estado_de_entrega(self):
+        """Estado manual EMPAREJADA -> APROBADA -> ENTREGADA con reglas, retroceso y bloqueos."""
+        est = lambda pid, **b: self.c.put(f"/api/antijammer/parejas/{pid}/estado", json=b)   # noqa: E731
+        # incompleta no se aprueba
+        self.assertEqual(self._prog("7152", tipo="RX", pareja=91).status_code, 200)
+        inc = self._par(91)
+        self.assertEqual(inc["estado"], "EMPAREJADA")
+        self.assertEqual(est(inc["id"], estado="APROBADA").status_code, 409)
+        self.assertEqual(est(999999, estado="APROBADA").status_code, 404)
+        r = self.c.post("/api/antijammer/parejas", json={"rx": "7150", "tx": "7151", "numero": 90})
+        self.assertEqual(r.status_code, 201, r.text)
+        pid = r.json()["id"]
+        self.assertEqual(est(pid, estado="XX").status_code, 400)
+        self.assertEqual(est(pid, estado="ENTREGADA").status_code, 409)   # sin aprobar
+        self.assertIn(self.sin.put(f"/api/antijammer/parejas/{pid}/estado", json={"estado": "APROBADA"}).status_code, (401, 403))
+        r = est(pid, estado="APROBADA", notas="ok")
+        self.assertEqual(r.status_code, 200, r.text)
+        j = r.json()
+        self.assertEqual((j["estado"], j["notas"]), ("APROBADA", "ok"))
+        self.assertTrue(j["aprobada_en"] and j["aprobada_por"])
+        # bloqueos
+        self.assertEqual(self.c.delete(f"/api/antijammer/parejas/{pid}").status_code, 409)
+        self.assertEqual(self.c.put(f"/api/antijammer/parejas/{pid}", json={"numero": 95}).status_code, 409)
+        # entregar: fecha futura / inválida / válida
+        self.assertEqual(est(pid, estado="ENTREGADA", fecha_entrega="2999-01-01").status_code, 400)
+        self.assertEqual(est(pid, estado="ENTREGADA", fecha_entrega="ayer").status_code, 400)
+        r = est(pid, estado="ENTREGADA", fecha_entrega="2026-01-15")
+        self.assertEqual(r.status_code, 200, r.text)
+        j = r.json()
+        self.assertEqual((j["estado"], j["fecha_entrega"]), ("ENTREGADA", "2026-01-15"))
+        self.assertTrue(j["entregada_por"])
+        self.assertEqual(self._par(90)["fecha_entrega"], "2026-01-15")
+        # volver atrás
+        j = est(pid, estado="APROBADA").json()
+        self.assertEqual((j["estado"], j["fecha_entrega"], j["entregada_por"]), ("APROBADA", None, None))
+        self.assertTrue(j["aprobada_en"])
+        j = est(pid, estado="EMPAREJADA").json()
+        self.assertEqual((j["estado"], j["aprobada_en"], j["aprobada_por"]), ("EMPAREJADA", None, None))
+        self.assertEqual(self.c.delete(f"/api/antijammer/parejas/{pid}").status_code, 200)   # ya se puede deshacer
 
 
 if __name__ == "__main__":

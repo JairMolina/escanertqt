@@ -5,6 +5,7 @@ comparten número; también se puede emparejar a mano (Emparejar). Una pareja pu
 mientras se programa la otra. El RX/TX se guarda también en Materiales (`costeo_pcb_tarjeta`) para que el consumo use su lista
 de Costos. Deshacer la pareja suelta ambas placas y cada una conserva su RX/TX. Las placas eliminadas sueltan su lado.
 """
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from app.database import db
@@ -35,6 +36,11 @@ def _asegurar(c) -> None:
         c.execute("INSERT INTO antijammer_parejas(id, numero, rx_id, tx_id, operador, creada_en) "
                   "SELECT id, id, rx_id, tx_id, operador, creada_en FROM antijammer_parejas_1403")
         c.execute("DROP TABLE antijammer_parejas_1403")
+    cols = [r[1] for r in c.execute("PRAGMA table_info(antijammer_parejas)")]
+    for col, ddl in (("estado", "TEXT NOT NULL DEFAULT 'EMPAREJADA'"), ("aprobada_en", "TEXT"), ("aprobada_por", "TEXT"),
+                     ("fecha_entrega", "TEXT"), ("entregada_por", "TEXT"), ("notas", "TEXT")):
+        if col not in cols:
+            c.execute(f"ALTER TABLE antijammer_parejas ADD COLUMN {col} {ddl}")
     for col in ("rx_id", "tx_id"):
         c.execute(f"UPDATE antijammer_parejas SET {col}=NULL WHERE {col} IS NOT NULL AND {col} NOT IN (SELECT id FROM antijammer_pcb)")
     c.execute("DELETE FROM antijammer_parejas WHERE rx_id IS NULL AND tx_id IS NULL")
@@ -91,12 +97,21 @@ def _soltar(c, pcb_id: int) -> None:
     c.execute("DELETE FROM antijammer_parejas WHERE rx_id IS NULL AND tx_id IS NULL")
 
 
+BLOQUEO = "Primero regresa la pareja a Emparejada."
+
+
+def _bloquear(fila) -> None:
+    if fila and (fila["estado"] or "EMPAREJADA") != "EMPAREJADA":
+        raise aj.Duplicada(BLOQUEO)
+
+
 def _poner(c, p: Dict[str, Any], tipo: str, numero: int, operador: Optional[str], mover: bool) -> bool:
     """Pone la placa `p` como `tipo` en la pareja `numero`. True si cambió algo."""
     col, otro = LADO[tipo], LADO["TX" if tipo == "RX" else "RX"]
     ya = _fila_de(c, p["id"])
     if ya and ya["numero"] == numero and ya[col] == p["id"]:
         return False
+    _bloquear(ya)
     if ya and not mover:
         raise aj.Duplicada(f"{p['nombre']} ya está en la pareja {ya['numero']}. Deshazla primero.")
     fila = c.execute("SELECT * FROM antijammer_parejas WHERE numero=?", (numero,)).fetchone()
@@ -126,7 +141,9 @@ def _materiales(pares: List[tuple]) -> None:
 def _salida(c, fila) -> Dict[str, Any]:
     ver = lambda i: _placa(c, int(i)) if i else None   # noqa: E731
     return {"id": fila["id"], "numero": fila["numero"], "rx": ver(fila["rx_id"]), "tx": ver(fila["tx_id"]),
-            "completa": bool(fila["rx_id"] and fila["tx_id"]), "operador": fila["operador"], "creada_en": fila["creada_en"]}
+            "completa": bool(fila["rx_id"] and fila["tx_id"]), "operador": fila["operador"], "creada_en": fila["creada_en"],
+            "estado": fila["estado"] or "EMPAREJADA", "aprobada_en": fila["aprobada_en"], "aprobada_por": fila["aprobada_por"],
+            "fecha_entrega": fila["fecha_entrega"], "entregada_por": fila["entregada_por"], "notas": fila["notas"]}
 
 
 def listar(mes: Optional[str] = None) -> Dict[str, Any]:
@@ -214,6 +231,7 @@ def deshacer(pareja_id: int, operador: Optional[str] = None) -> Dict[str, Any]:
         p = c.execute("SELECT * FROM antijammer_parejas WHERE id=?", (int(pareja_id),)).fetchone()
         if not p:
             raise aj.NoEncontrada(f"La pareja #{pareja_id} no existe.")
+        _bloquear(p)
         out = _salida(c, p)
         c.execute("DELETE FROM antijammer_parejas WHERE id=?", (p["id"],))
         for x, y in ((out["rx"], out["tx"]), (out["tx"], out["rx"])):
@@ -234,10 +252,12 @@ def renumerar(pareja_id: int, numero: Any, operador: Optional[str] = None) -> Di
         p = c.execute("SELECT * FROM antijammer_parejas WHERE id=?", (int(pareja_id),)).fetchone()
         if not p:
             raise aj.NoEncontrada(f"La pareja #{pareja_id} no existe.")
+        _bloquear(p)
         viejo = p["numero"]
         if viejo == n:
             return _salida(c, p)
         otra = c.execute("SELECT * FROM antijammer_parejas WHERE numero=?", (n,)).fetchone()
+        _bloquear(otra)
         if otra:
             choque = [k for k in ("rx_id", "tx_id") if p[k] and otra[k]]
             if choque:
@@ -258,6 +278,62 @@ def renumerar(pareja_id: int, numero: Any, operador: Optional[str] = None) -> Di
             if out[k]:
                 aj._evento(c, out[k]["id"], out[k]["nombre"], "renumerada",
                            f"Pareja {viejo} → {n}" + (" (unida con la pareja que ya tenía ese número)" if otra else ""), operador)
+    return out
+
+
+ESTADOS = ("EMPAREJADA", "APROBADA", "ENTREGADA")
+
+
+def cambiar_estado(pareja_id: int, estado: Any, fecha_entrega: Optional[str] = None, notas: Optional[str] = None,
+                   operador: Optional[str] = None) -> Dict[str, Any]:
+    """Estado de entrega manual de la pareja: EMPAREJADA -> APROBADA -> ENTREGADA (se puede volver atrás)."""
+    est = str(estado or "").strip().upper()
+    if est not in ESTADOS:
+        raise aj.Invalida("Estado inválido: usa EMPAREJADA, APROBADA o ENTREGADA.")
+    fecha = None
+    if est == "ENTREGADA":
+        hoy = datetime.now().strftime("%Y-%m-%d")
+        fecha = str(fecha_entrega or "").strip() or hoy
+        try:
+            datetime.strptime(fecha, "%Y-%m-%d")
+        except ValueError:
+            raise aj.Invalida("La fecha de entrega debe ser AAAA-MM-DD.")
+        if fecha > hoy:
+            raise aj.Invalida("La fecha de entrega no puede ser futura.")
+    aj._asegurar()
+    with db.transaction() as c:
+        _asegurar(c)
+        p = c.execute("SELECT * FROM antijammer_parejas WHERE id=?", (int(pareja_id),)).fetchone()
+        if not p:
+            raise aj.NoEncontrada(f"La pareja #{pareja_id} no existe.")
+        ant = p["estado"] or "EMPAREJADA"
+        if est == "APROBADA" and ant == "EMPAREJADA" and not (p["rx_id"] and p["tx_id"]):
+            raise aj.Duplicada("Solo se puede aprobar una pareja completa (RX y TX).")
+        if est == "ENTREGADA" and ant != "APROBADA" and ant != "ENTREGADA":
+            raise aj.Duplicada("Primero aprueba la pareja.")
+        if est == "APROBADA" and ant == "EMPAREJADA":
+            c.execute("UPDATE antijammer_parejas SET estado='APROBADA', aprobada_en=datetime('now','localtime'), aprobada_por=?, "
+                      "fecha_entrega=NULL, entregada_por=NULL WHERE id=?", (operador, p["id"]))
+            evento = "aprobada"
+        elif est == "APROBADA":   # ya aprobada/entregada: vuelve a aprobada (conserva quién aprobó)
+            c.execute("UPDATE antijammer_parejas SET estado='APROBADA', fecha_entrega=NULL, entregada_por=NULL WHERE id=?", (p["id"],))
+            evento = "aprobada" if ant == "APROBADA" else "estado_pareja"
+        elif est == "ENTREGADA":
+            c.execute("UPDATE antijammer_parejas SET estado='ENTREGADA', fecha_entrega=?, entregada_por=? WHERE id=?",
+                      (fecha, operador, p["id"]))
+            evento = "entregada"
+        else:
+            c.execute("UPDATE antijammer_parejas SET estado='EMPAREJADA', aprobada_en=NULL, aprobada_por=NULL, "
+                      "fecha_entrega=NULL, entregada_por=NULL WHERE id=?", (p["id"],))
+            evento = "estado_pareja"
+        if notas is not None:
+            c.execute("UPDATE antijammer_parejas SET notas=? WHERE id=?", (str(notas).strip()[:500] or None, p["id"]))
+        out = _salida(c, c.execute("SELECT * FROM antijammer_parejas WHERE id=?", (p["id"],)).fetchone())
+        if est != ant or notas is not None:
+            det = f"Pareja {p['numero']}: {ant} → {est}" + (f" ({fecha})" if fecha else "")
+            for k in ("rx", "tx"):
+                if out[k]:
+                    aj._evento(c, out[k]["id"], out[k]["nombre"], evento, det, operador)
     return out
 
 

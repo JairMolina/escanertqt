@@ -1,5 +1,10 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.108 — 2026-11-30
+
+- **Skudo AntiJammer · sección «Tarjetas»** (junto a Emparejar; en celular dentro de «Más»): una fila por pareja «SKUDO n» con su RX y TX, estado y fecha de entrega; chips por estado con conteos, buscador y filtro de mes. Pruebas manuales: el estado se cambia a mano Emparejada → Aprobada → Entregada (fecha por omisión hoy y notas), también en lote con casillas, y se puede regresar. Al **aprobar** (una o varias) se envían solas a la DYMO compartida las etiquetas de cada pareja (RX y TX); si la DYMO no está lista avisa y ofrece abrir Etiquetas DYMO. Botón «Etiquetas» para reimprimir en parejas aprobadas y entregadas.
+- API: `PUT /api/antijammer/parejas/{id}/estado {estado, fecha_entrega?, notas?}` (`antijammer_parejas.cambiar_estado`). Aprobar exige pareja completa y entregar exige aprobada (409); fecha futura/inválida o estado desconocido → 400. Columnas nuevas en `antijammer_parejas`: estado, aprobada_en/por, fecha_entrega, entregada_por, notas. Eventos por placa `aprobada`, `entregada`, `estado_pareja`. Una pareja aprobada o entregada no se deshace, renumera ni cambia de placas hasta regresarla a Emparejada.
+
 ## v1.4.107 — 2026-11-30
 
 - **Escáner TQT · Tarjetas · botón «Ticket»** (amarillo, a la izquierda de «Sincronizar Skytec»): hoja para elegir las TQT a entregar; genera el texto del ticket (actividad, pruebas, resultado, equipos «Quintalock NNNN» con R1/R2 + MAC y R3, fecha de entrega más reciente) y lo copia al portapapeles.

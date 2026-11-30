@@ -252,6 +252,22 @@ async def renumerar_pareja(pareja_id: int, body: NumeroPareja, request: Request)
     return await _ejecutar(parejas_svc.renumerar, pareja_id, body.numero, _email(request))
 
 
+class EstadoPareja(BaseModel):
+    estado: str = Field(..., min_length=1, max_length=20)
+    fecha_entrega: Optional[str] = Field(None, max_length=10)
+    notas: Optional[str] = Field(None, max_length=500)
+
+
+@router.put("/parejas/{pareja_id}/estado", summary="Estado de entrega de la pareja: EMPAREJADA, APROBADA o ENTREGADA")
+async def estado_pareja(pareja_id: int, body: EstadoPareja, request: Request):
+    try:
+        return await _ejecutar(parejas_svc.cambiar_estado, pareja_id, body.estado, body.fecha_entrega, body.notas, _email(request))
+    except HTTPException as e:
+        if e.status_code == 422:   # estado/fecha inválidos: 400
+            raise HTTPException(status_code=400, detail=e.detail)
+        raise
+
+
 @router.delete("/parejas/{pareja_id}", summary="Deshacer una pareja (cada placa conserva su RX/TX)")
 async def deshacer_pareja(pareja_id: int, request: Request):
     return await _ejecutar(parejas_svc.deshacer, pareja_id, _email(request))
