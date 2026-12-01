@@ -152,4 +152,4 @@ Checkout de este despliegue: `work/tqt-deploy-20261028`, rama `codex/despliegue-
 
 ## 1.4.109 (2026-12-01, fc4df1d, sin desplegar)
 
-Etiqueta AntiJammer «SJ-0020 RX» con la compañera «SJ-0010 TX» debajo. El QR abre `/antijammer?pcb=…`: Consultar con la ficha, pasando por el login con `next` si hace falta. El escáner y la API aceptan la URL y el corto `SJ-0020`. Evidencia: unittest completo 1104 con los mismos 14 errores de entorno que la base, `node --check` OK. Pendiente: desplegar con `Desktop/prompt_despliegue_1.4.109.txt` (incluye imprimir SJ-0020 y SJ-0010) y escanear el QR con un celular.
+Etiqueta AntiJammer «SJ-0020 RX» con la compañera «SJ-0010 TX» debajo. El QR abre `/antijammer?pcb=…`: Consultar con la ficha, pasando por el login con `next` si hace falta. El escáner y la API aceptan la URL y el corto `SJ-0020`. Evidencia: unittest completo 1104 con los mismos 14 errores de entorno que la base, `node --check` OK. Pendiente: desplegar con `Desktop/prompt_despliegue_1.4.110.txt` (1.4.110 c493be0 la incluye) (incluye imprimir SJ-0020 y SJ-0010) y escanear el QR con un celular.
