@@ -149,3 +149,7 @@ Borrador incompleto y no probado en `work/tqt-fw-beta-20261026`, rama `codex/val
 13 Python PASS (portal/permisos/versionado), Node syntax y Compose QA correctos; Playwright escritorio1440/móvil390 con secuencia de crédito, Escape, ocho módulos, sin errores JS/desborde. Comprobación pública móvil y hashes JS/CSS coincidentes. Backup íntegro, cero actividad antes de recrear, cero IDs anteriores perdidos y cero cambios en inventario. Solo tqt recreado, Cloudflared intacto.
 
 Checkout de este despliegue: `work/tqt-deploy-20261028`, rama `codex/despliegue-1-4-63-20261028`. El checkout CM registrado `work/escanertqt_publish` tiene cambios documentales propios y se conserva; no usarlo como código más reciente. Capacidades: CM estado/versión/checkpoint/memoria y ECC verificación/E2E.
+
+## 1.4.109 (2026-12-01, fc4df1d, sin desplegar)
+
+Etiqueta AntiJammer «SJ-0020 RX» con la compañera «SJ-0010 TX» debajo. El QR abre `/antijammer?pcb=…`: Consultar con la ficha, pasando por el login con `next` si hace falta. El escáner y la API aceptan la URL y el corto `SJ-0020`. Evidencia: unittest completo 1104 con los mismos 14 errores de entorno que la base, `node --check` OK. Pendiente: desplegar con `Desktop/prompt_despliegue_1.4.109.txt` (incluye imprimir SJ-0020 y SJ-0010) y escanear el QR con un celular.
