@@ -5,6 +5,7 @@ import re
 import secrets
 import logging
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -13,9 +14,10 @@ from urllib.parse import quote, urlsplit
 from fastapi.concurrency import run_in_threadpool
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
+from starlette.routing import Match
 
 from app.config import settings
 from app.database import db
@@ -113,18 +115,74 @@ def origen_distinto(headers) -> bool:
     return urlsplit(origen).netloc.lower() != (headers.get("host") or "").lower()
 
 
+# v1.4.110: CSP sin `script-src`/`connect-src` estrictos a propósito: las páginas llevan <script>/<style> en línea, el SDK de
+# DYMO usa eval y habla con https://127.0.0.1:41951 y la Documentación carga Google Fonts. `form-action 'self'` impide que
+# un formulario (o uno inyectado) envíe datos a otro sitio. Permissions-Policy: la cámara (escaneo de QR) solo para este
+# origen; micrófono, ubicación y pagos apagados. Serial/Bluetooth/USB (programación) quedan en su valor por omisión ('self').
 CABECERAS_SEGURIDAD = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
-    "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
     "Cross-Origin-Resource-Policy": "same-origin",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Permissions-Policy": "camera=(self), microphone=(), geolocation=(), payment=()",
 }
+# v1.4.110: HSTS solo en respuestas servidas por https (Cloudflare o https://IP:8443; los navegadores lo ignoran en IPs).
+HSTS = "max-age=31536000; includeSubDomains"
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+_HOST_VALIDO = re.compile(r"[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?")
+
+
+def destino_seguro(n, defecto: str = "/") -> str:
+    """v1.4.110: `next` solo si es una ruta interna: empieza con UN "/" (no "//" ni "/\\"), sin "\\", sin esquema ni host y
+    sin caracteres de control (el navegador borra tab/saltos: "/%09/evil.com" acabaría en "//evil.com"). Si no, `defecto`."""
+    if not isinstance(n, str) or not n.startswith("/") or n.startswith("//") or "\\" in n or _CONTROL.search(n):
+        return defecto
+    partes = urlsplit(n)
+    if partes.scheme or partes.netloc:
+        return defecto
+    return n
+
+
+def esquema_efectivo(request: Request) -> str:
+    """https/http tal como lo vio el visitante: X-Forwarded-Proto (Cloudflare Tunnel) o, sin proxy, el de la conexión."""
+    xf = request.headers.get("x-forwarded-proto")
+    return xf.split(",")[0].strip().lower() if xf else request.url.scheme
+
+
+def _a_https(request: Request):
+    """v1.4.110: visitante por http:// vía Cloudflare (X-Forwarded-Proto: http) → 308 a la misma URL en https. Solo
+    páginas GET/HEAD: la API (agentes de estaciones, que pueden usar http o la IP LAN) y los envíos no se tocan; sin la
+    cabecera (LAN, 127.0.0.1) tampoco."""
+    xf = request.headers.get("x-forwarded-proto")
+    if not xf or xf.split(",")[0].strip().lower() != "http" or request.method not in ("GET", "HEAD"):
+        return None
+    if request.url.path.startswith("/api/"):
+        return None
+    host = request.headers.get("host") or ""
+    if not _HOST_VALIDO.fullmatch(host):
+        return None
+    ruta = (request.scope.get("raw_path") or request.url.path.encode()).decode("latin-1")
+    if not ruta.startswith("/"):
+        return None
+    consulta = request.scope.get("query_string", b"").decode("latin-1")
+    return RedirectResponse("https://" + host + ruta + ("?" + consulta if consulta else ""), status_code=308)
+
+
+def _ruta_existe(scope) -> bool:
+    """v1.4.110: ¿la ruta es de una página/ruta real de la app? (método distinto cuenta como real). Como redirect_slashes,
+    "/antijammer/" cuenta como "/antijammer"."""
+    ruta = scope.get("path", "")
+    variantes = [scope]
+    if ruta != "/":
+        variantes.append(dict(scope, path=ruta[:-1] if ruta.endswith("/") else ruta + "/"))
+    return any(r.matches(v)[0] != Match.NONE for v in variantes for r in app.router.routes)
 
 
 # Rutas que NO piden sesión: la pantalla de acceso, el propio login, el pulso de salud (Docker) y los certificados
 # (los celulares instalan la autoridad ANTES de poder entrar). Todo lo demás —páginas, API, WebSocket, archivos— exige sesión.
-RUTAS_PUBLICAS = {"/inicio", "/impresora/acceso", "/tpms/acceso", "/antijammer/acceso", "/speedlocker/acceso", "/sigfox/acceso", "/caiquen/acceso", "/pruebas-automaticas/acceso", "/api/modulos", "/api/plataforma/entrar", "/login", "/invitacion", "/api/auth/invitacion", "/api/auth/invitacion/aceptar", "/api/auth/login", "/api/auth/olvide", "/api/auth/olvide/estado", "/api/auth/restablecer", "/api/health", "/cert", "/ca", "/favicon.ico",
+RUTAS_PUBLICAS = {"/robots.txt", "/.well-known/security.txt", "/inicio", "/impresora/acceso", "/tpms/acceso", "/antijammer/acceso", "/speedlocker/acceso", "/sigfox/acceso", "/caiquen/acceso", "/pruebas-automaticas/acceso", "/api/modulos", "/api/plataforma/entrar", "/login", "/invitacion", "/api/auth/invitacion", "/api/auth/invitacion/aceptar", "/api/auth/login", "/api/auth/olvide", "/api/auth/olvide/estado", "/api/auth/restablecer", "/api/health", "/cert", "/ca", "/favicon.ico",
                   "/documentacion", "/documentacion/manual"}   # v1.4.39: Documentación TEAM HW es pública (sin datos ni API)
 PREFIJOS_PUBLICOS = ("/static/css/", "/static/fonts/", "/static/icons/", "/static/js/login.js", "/static/js/inicio.js", "/static/js/centro_admin.js", "/static/documentacion/")
 
@@ -237,7 +295,10 @@ async def _exigir_sesion(request: Request):
             return JSONResponse(status_code=401, content={"detail": str(e) or "Inicia sesión."}, headers={"X-Auth": "login"})
         if ruta == "/":   # v1.4.10: sin sesión, la portada es el portal de módulos (el resto sigue yendo al login)
             return RedirectResponse("/inicio", status_code=302)
-        destino = ruta + (("?" + request.url.query) if request.url.query else "")
+        if not _ruta_existe(request.scope):
+            # v1.4.110: /wp-login.php, /.env… → 404, no 302 al login (parecía que el sitio "alojaba" un login falso)
+            return JSONResponse(status_code=404, content={"detail": "Not Found"})
+        destino = destino_seguro(ruta + (("?" + request.url.query) if request.url.query else ""))
         acceso = modulos_cat.login_de_ruta(ruta)   # v1.4.17: cada módulo con su pantalla de acceso
         if acceso != "/login":
             return RedirectResponse(acceso + "?next=" + quote(destino, safe=""), status_code=302)
@@ -248,17 +309,30 @@ async def _exigir_sesion(request: Request):
 async def seguridad(request: Request, call_next):
     """(1) Anti-CSRF: una petición que CAMBIA datos y viene de otro origen (otra web abierta en el celular/PC) se rechaza.
     (2) Cabeceras de seguridad básicas. (3) La API nunca se guarda en caché (datos de producción y sesión de admin)."""
+    https = esquema_efectivo(request) == "https"
+    a_https = _a_https(request)
+    if a_https is not None:
+        for k, v in CABECERAS_SEGURIDAD.items():
+            a_https.headers.setdefault(k, v)
+        return a_https
     if request.method not in ("GET", "HEAD", "OPTIONS") and origen_distinto(request.headers):
-        return JSONResponse(status_code=403, content={"detail": "Origen no permitido."}, headers=CABECERAS_SEGURIDAD)
+        r = JSONResponse(status_code=403, content={"detail": "Origen no permitido."}, headers=CABECERAS_SEGURIDAD)
+        if https:
+            r.headers["Strict-Transport-Security"] = HSTS
+        return r
     bloqueo = await _exigir_sesion(request)
     if bloqueo is not None:
         for k, v in CABECERAS_SEGURIDAD.items():
             bloqueo.headers.setdefault(k, v)
+        if https:
+            bloqueo.headers.setdefault("Strict-Transport-Security", HSTS)
         bloqueo.headers.setdefault("Cache-Control", "no-store")
         return bloqueo
     respuesta = await call_next(request)
     for k, v in CABECERAS_SEGURIDAD.items():
         respuesta.headers.setdefault(k, v)
+    if https:
+        respuesta.headers.setdefault("Strict-Transport-Security", HSTS)
     if request.url.path.startswith("/api/"):
         respuesta.headers.setdefault("Cache-Control", "no-store")
     return respuesta
@@ -541,6 +615,21 @@ async def serve_inicio(request: Request):
     if not request.cookies.get("tqt_cid"):   # v1.4.13: el núcleo I+D tiene ingreso propio; misma marca anónima que /login para el límite de intentos
         resp.set_cookie("tqt_cid", secrets.token_hex(12), max_age=31536000, httponly=True, secure=True, samesite="strict", path="/")
     return resp
+
+
+@app.get("/robots.txt", include_in_schema=False)
+async def robots():
+    """v1.4.110: aplicación interna: ningún buscador debe indexarla."""
+    return PlainTextResponse("User-agent: *\nDisallow: /\n", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/.well-known/security.txt", include_in_schema=False)
+async def security_txt():
+    """v1.4.110: RFC 9116. Contacto configurable con TQT_SECURITY_CONTACT (mailto: o https:); caduca a los 180 días."""
+    contacto = os.getenv("TQT_SECURITY_CONTACT", "mailto:developer@skyguardian.mx")
+    vence = (datetime.now(timezone.utc) + timedelta(days=180)).strftime("%Y-%m-%dT00:00:00Z")
+    texto = f"Contact: {contacto}\nExpires: {vence}\nPreferred-Languages: es, en\n"
+    return PlainTextResponse(texto, headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/api/health", tags=["Config"])

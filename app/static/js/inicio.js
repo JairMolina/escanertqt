@@ -35,7 +35,7 @@
     function r1(n) { return Math.round(n * 10) / 10; }
     function acentoOk(a) { return typeof a === 'string' && /^#[0-9a-f]{3,8}$/i.test(a) ? a : '#D9A441'; }
     /* Solo rutas internas (nunca otro sitio): evita redirecciones abiertas. */
-    function destino(u) { return typeof u === 'string' && u.charAt(0) === '/' && u.charAt(1) !== '/' && u.indexOf('\\') < 0 ? u : null; }
+    function destino(u) { return typeof u === 'string' && u.charAt(0) === '/' && u.charAt(1) !== '/' && u.indexOf('\\') < 0 && !/[\u0000-\u001f\u007f]/.test(u) ? u : null; }
 
     var escena = $('escena'), listaEl = $('lista'), ficha = $('ficha');
 

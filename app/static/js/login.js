@@ -21,10 +21,13 @@
     });
     pintarTema();
 
-    /** Solo se vuelve a rutas internas de la app (nunca a otro sitio): evita redirecciones abiertas. */
+    /** Solo se vuelve a rutas internas de la app (nunca a otro sitio): evita redirecciones abiertas. v1.4.110: además sin
+     *  caracteres de control (el navegador borra tab/saltos: "/%09/evil.com" acababa en "//evil.com") y con el mismo origen. */
     function destino() {
         const n = params.get('next') || '/';
-        return /^\/(?!\/)[^\\\r\n]*$/.test(n) && !n.startsWith('/login') ? n : '/';
+        if (!/^\/(?![\/\\])[^\\\u0000-\u001f\u007f]*$/.test(n) || n.startsWith('/login')) return '/';
+        try { if (new URL(n, location.origin).origin !== location.origin) return '/'; } catch (e) { return '/'; }
+        return n;
     }
     function post(url, body) {
         return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' })

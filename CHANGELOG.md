@@ -1,5 +1,14 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.110 — 2026-12-01
+
+- **Seguridad · señales anti-phishing (Avast marcaba el sitio):** `next` del login solo acepta rutas internas (un único «/», sin «//», «\\», esquema ni caracteres de control) en el servidor (`destino_seguro`) y en `login.js`; se cierra el desvío `next=/%09/evil.com`, que el navegador convertía en `//evil.com` tras iniciar sesión.
+- Rutas inexistentes fuera de `/api` (p. ej. `/wp-login.php`, `/.env`) responden **404** en vez de 302 al login. Las páginas reales (incluido `/antijammer?pcb=…` de los QR) siguen redirigiendo a su acceso con `next`.
+- Visitas por `http://` vía Cloudflare (`X-Forwarded-Proto: http`) a páginas GET/HEAD → **308** a la misma URL en `https://`. La API y los envíos no se redirigen (agentes de estaciones intactos); sin esa cabecera (LAN) nada cambia.
+- Cabeceras: `Strict-Transport-Security` (solo por https), `Permissions-Policy` (cámara solo para este origen; micrófono, ubicación y pagos apagados), `Cross-Origin-Opener-Policy: same-origin` y CSP con `form-action 'self'`.
+- **Correo SMTP:** si el servidor (Hostinger) cierra la conexión después de recibir el mensaje completo sin responder el «250» final, el envío cuenta como entregado sin confirmación (log de aviso, sin reintento) en vez de dar **502** aunque el correo sí llegaba. Timeout SMTP de 20 a 60 s.
+- Nuevos `/robots.txt` (`Disallow: /`) y `/.well-known/security.txt` (contacto en `TQT_SECURITY_CONTACT`). Pantallas de acceso con descripción «Escáner TQT · Inventario interno» y `noindex, nofollow`.
+
 ## v1.4.109 — 2026-12-01
 
 - **Skudo AntiJammer · etiqueta del gabinete:** ya no dice «SKUDO n». A la derecha del QR va la placa con su tipo, p. ej. «SJ-0020 RX», y debajo su compañera, «SJ-0010 TX» (o «Sin pareja»). Se sigue imprimiendo por pareja: una etiqueta para cada placa.

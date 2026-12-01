@@ -18,7 +18,13 @@ from typing import List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
-TIMEOUT_S = 20
+TIMEOUT_S = 60   # adjuntos Excel: el servidor tarda en aceptar el DATA
+
+
+class MessageId(str):
+    """Message-ID devuelto por enviar(). Es un str normal; `confirmado` es False si el servidor cerró la conexión
+    después de recibir el cuerpo completo y sin responder el 250 final (en la práctica el correo sí se entrega)."""
+    confirmado: bool = True
 
 
 class CorreoNoConfigurado(RuntimeError):
@@ -67,16 +73,43 @@ def enviar(para: str, asunto: str, texto: str, html: Optional[str] = None, reply
 
     contexto = ssl.create_default_context()
     if c["puerto"] == 465:
-        servidor = smtplib.SMTP_SSL(c["host"], c["puerto"], timeout=TIMEOUT_S, context=contexto)
+        s = smtplib.SMTP_SSL(c["host"], c["puerto"], timeout=TIMEOUT_S, context=contexto)
     else:
-        servidor = smtplib.SMTP(c["host"], c["puerto"], timeout=TIMEOUT_S)
-    with servidor as s:
+        s = smtplib.SMTP(c["host"], c["puerto"], timeout=TIMEOUT_S)
+    mid = MessageId(msg["Message-ID"])
+    # Marca "cuerpo del DATA transmitido completo" (termina en CRLF.CRLF): a partir de ahí el servidor ya tiene el
+    # mensaje y un corte de conexión solo significa que no vimos el 250 final.
+    cuerpo_enviado = []
+    envio_original = s.send
+
+    def _send(datos):
+        envio_original(datos)
+        if isinstance(datos, bytes) and datos.endswith(b"\r\n.\r\n"):
+            cuerpo_enviado.append(True)
+    s.send = _send
+    try:
         if c["puerto"] != 465:
             s.starttls(context=contexto)
         s.login(c["usuario"], c["clave"])
         s.send_message(msg)
+    except smtplib.SMTPServerDisconnected as e:   # incluye EOF, reset y SSLEOF (smtplib envuelve los OSError)
+        if not cuerpo_enviado:
+            raise      # conexión/login/MAIL/RCPT/354: no se envió nada, se informa como antes
+        mid.confirmado = False
+        logger.warning("Correo a %s (%s) entregado SIN confirmación: el servidor cerró la conexión tras recibir el "
+                       "mensaje completo (%s). No se reintenta. Message-ID %s", para, asunto, e, mid)
+        return mid
+    finally:
+        try:   # QUIT jamás debe propagar un error: el correo ya se aceptó (o ya falló arriba)
+            s.quit()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            s.close()
+        except Exception:  # noqa: BLE001
+            pass
     logger.info("Correo enviado a %s: %s", para, asunto)
-    return msg["Message-ID"]
+    return mid
 
 
 # ----------------------------------------------------------------------------- plantilla HTML (v1.3.41)
