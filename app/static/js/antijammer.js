@@ -43,6 +43,7 @@
     /** Texto leído/tecleado → código para el servidor. Solo dígitos = serie de una V1. */
     function normal(texto) {
         let c = String(texto || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 300);
+        if (T.pcbAntijammer) c = T.pcbAntijammer(c);   // URL del QR de la etiqueta o nombre corto SJ-0020
         if (/^[0-9]{1,4}$/.test(c)) c = 'SJ-V1-' + c.padStart(4, '0');
         return c;
     }
@@ -73,7 +74,7 @@
     function cambio() { resumen(true); document.dispatchEvent(new CustomEvent('antijammer:cambio')); }
 
     async function porCodigo(codigo) {
-        return api('/api/antijammer/pcb/por-codigo?codigo=' + encodeURIComponent(codigo));
+        return api('/api/antijammer/pcb/por-codigo?codigo=' + encodeURIComponent(T.pcbAntijammer ? T.pcbAntijammer(codigo) : codigo));
     }
 
     // Bloque de error con salida (reintentar y, si se da, otra acción).
@@ -222,7 +223,15 @@
     // Las vistas se registran en sus scripts (cargados después); al terminar el documento se elige la pestaña.
     document.addEventListener('DOMContentLoaded', async () => {
         resumen();
+        // QR de la etiqueta: /antijammer?pcb=SJ-V1-0020 abre Consultar con la ficha (también para el rol de consulta);
+        // se quita `pcb` de la dirección y queda #consultar.
+        let pcb = null;
+        try {
+            const q = new URLSearchParams(location.search); pcb = q.get('pcb');
+            if (pcb) { q.delete('pcb'); const r = q.toString(); history.replaceState(null, '', location.pathname + (r ? '?' + r : '') + '#consultar'); }
+        } catch (e) { pcb = null; }
         if (!location.hash) { await Promise.race([yoP, new Promise((r) => setTimeout(r, 1200))]); }
         desdeHash(false);
+        if (pcb && vistas.consultar && vistas.consultar.def.recibirDato) vistas.consultar.def.recibirDato(normal(pcb));
     });
 })();

@@ -40,6 +40,8 @@
         return { ok: true, texto: `Ficha de ${r.data.pcb.nombre} abierta` };
     }
 
+    /** Nombre corto de la etiqueta: SJ-V1-0020 → SJ-0020. */
+    function corto(n) { const m = /([0-9]{1,4})\s*$/.exec(String(n || '')); return m ? 'SJ-' + m[1].padStart(4, '0') : String(n || ''); }
     function dato(t, v, mono) { return h('div', null, h('dt', null, t), h('dd', { class: mono ? 'mono' : null }, v == null || v === '' ? '—' : v)); }
 
     function ficha(p, eventos, par) {
@@ -50,11 +52,11 @@
                     h('h2', { class: 'c-nom mono', id: 'cNom' }, p.nombre),
                     P.estadoBadge(p.estado)),
                 h('dl', { class: 'c-datos' },
-                    dato('Pareja', par ? `SKUDO ${par.numero} · ${par.tipo}` : 'Sin pareja', true),
+                    dato('Pareja', par ? `${corto(p.serie || p.nombre)} ${par.tipo}` : 'Sin pareja', true),
                     dato('Compañera', par ? (par.socio ? h('button', { class: 'btn btn-sm btn-ghost mono', type: 'button',
                         onclick: () => { ui.cod.value = par.socio; buscar(par.socio); },
                         'aria-label': `Ver la ficha de ${par.socio}, ${par.tipo === 'RX' ? 'TX' : 'RX'} de la pareja ${par.numero}` },
-                        icon('link'), `${par.socio} (${par.tipo === 'RX' ? 'TX' : 'RX'})`) : `Falta la ${par.tipo === 'RX' ? 'TX' : 'RX'}`) : '—'),
+                        icon('link'), `${corto(par.socio)} ${par.tipo === 'RX' ? 'TX' : 'RX'}`) : `Falta la ${par.tipo === 'RX' ? 'TX' : 'RX'}`) : '—'),
                     dato('Hardware', P.hw(p.version), true),
                     dato('Firmware', p.firmware || 'Sin firmware', true),
                     dato('Serie', p.serie, true),
@@ -101,7 +103,7 @@
             });
             if (ui.stale && ultimo) { ui.stale = false; buscar(ultimo); }
         },
-        recibirDato(codigo) { if (codigo) { ui.cod.value = codigo; buscar(codigo); } },
+        recibirDato(codigo) { if (codigo) { codigo = P.normal(codigo); ui.cod.value = codigo; buscar(codigo); } },
         /** v1.4.30: lectura del celular vinculado (botón de escaneo). */
         escaneo(texto) { ui.cod.value = ''; return buscar(texto); },
     });

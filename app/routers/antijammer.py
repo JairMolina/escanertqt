@@ -1,5 +1,6 @@
 """API del módulo Skudo AntiJammer (v1.4.31): misma forma que /api/tpms (rutas, parámetros y JSON), solo cambia el prefijo
 y el nombre de la placa. El consultor solo lee (lo aplica el middleware de roles)."""
+import os
 from typing import List, Literal, Optional
 
 from datetime import datetime
@@ -95,6 +96,15 @@ class EtiquetasAj(BaseModel):
     copias: int = Field(1, ge=1, le=5)
 
 
+def _base(request: Request) -> str:
+    """URL pública para el QR: TQT_PUBLIC_URL si está definida; si no, la del request (respeta el proxy). Igual que activos._base."""
+    base = os.getenv("TQT_PUBLIC_URL", "").rstrip("/")
+    if not base:
+        esquema = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0].strip()
+        base = f"{esquema}://{request.headers.get('host') or request.url.netloc}"
+    return base
+
+
 def _lista_codigos(texto: str) -> List[str]:
     return [c.strip() for c in (texto or "").split(",") if c.strip()][:100]
 
@@ -105,12 +115,14 @@ async def etiquetas_estado():
 
 
 @router.get("/etiquetas/vista", summary="Vista previa SVG (1 unidad = 1 mm) de las etiquetas de varias placas; las no registradas van en `faltan`")
-async def etiquetas_vista(codigos: str = Query(..., min_length=1, max_length=4000, description="nombres separados por comas (máx. 100)")):
+async def etiquetas_vista(request: Request, codigos: str = Query(..., min_length=1, max_length=4000, description="nombres separados por comas (máx. 100)")):
+    base = _base(request)
+
     def _go():
         items, faltan, errores = [], [], []
         for c in etq.expandir(_lista_codigos(codigos)):
             try:
-                d = etq.datos_de(c)
+                d = etq.datos_de(c, base)
                 items.append({**d, "svg": etq.svg(d, FORMATO_ETQ)})
             except svc.AntijammerError as e:
                 faltan.append(c)
@@ -120,21 +132,24 @@ async def etiquetas_vista(codigos: str = Query(..., min_length=1, max_length=400
 
 
 @router.get("/etiquetas/{nombre}/xml", summary="XML .dymo de la etiqueta para DYMO Connect local (dymo.label.framework.openLabelXml)")
-async def etiqueta_xml(nombre: str):
-    d = await _ejecutar(etq.datos_de, nombre)
+async def etiqueta_xml(nombre: str, request: Request):
+    d = await _ejecutar(etq.datos_de, nombre, _base(request))
     return Response(content=etq.dymo_xml(d, FORMATO_ETQ), media_type="application/xml", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/etiquetas/imprimir", summary="Encola etiquetas en la DYMO compartida (agente en la Raspberry); 503 si no hay DYMO disponible")
 async def etiquetas_imprimir(body: EtiquetasAj, request: Request):
+    base = _base(request)
+
     def _go():
         if not dymo_remoto.estado()["disponible"]:
             raise HTTPException(503, "La DYMO compartida no está en línea o la impresora no está lista; no se envió ninguna etiqueta.")
         por, enc, errores = _email(request) or "", [], []
         for c in etq.expandir(body.codigos):
             try:
-                d = etq.datos_de(c)
-                t = dymo_remoto.encolar("antijammer", {"nombre": d["nombre"]}, body.copias, f"AntiJammer pareja {d['numero']} {d['tipo']} {d['nombre']}", por)
+                d = etq.datos_de(c, base)
+                t = dymo_remoto.encolar("antijammer", {"nombre": d["nombre"], "qr": d["qr"]}, body.copias,
+                                        f"AntiJammer pareja {d['numero']} {d['corto']} {d['tipo']} {d['nombre']}", por)
                 enc.append({"nombre": d["nombre"], "trabajo": t["id"]})
             except svc.AntijammerError as e:
                 errores.append({"codigo": c, "detail": str(e)})

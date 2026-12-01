@@ -158,7 +158,17 @@
     const esCaiquen = (raw) => { const m = CAIQUEN_RE.exec(String(raw || '').trim()); return !!m && Number(m[1] || 1) > 0 && Number(m[3]) > 0; };
     const esSigfox = (raw) => { const m = SIGFOX_RE.exec(String(raw || '').trim()); return !!m && Number(m[1] || 1) > 0 && Number(m[3]) > 0; };
     const esSpeedlocker = (raw) => { const s = String(raw || '').trim(); const m = SPEEDLOCKER_RE.exec(s); return !esSigfox(s) && !!m && Number(m[1] || 1) > 0 && Number(m[3]) > 0; };
-    const esAntijammer = (raw) => { const s = String(raw || '').trim(); const m = ANTIJAMMER_RE.exec(s); return !esSpeedlocker(s) && !esSigfox(s) && !!m && Number(m[1] || 1) > 0 && Number(m[3]) > 0; };
+    /** Lectura de Skudo AntiJammer → código de placa: extrae `pcb` de la URL del QR de la etiqueta (`…/antijammer?pcb=…`,
+     *  absoluta o relativa) y pasa el nombre corto `SJ-0020` a `SJ-V1-0020`. Cualquier otro texto vuelve igual (recortado). */
+    const AJ_URL_RE = /^(?:https?:\/\/[^/?#\s]+)?\/antijammer\/?\?(?:[^#\s]*&)?pcb=([^&#\s]*)/i;
+    function pcbAntijammer(raw) {
+        let s = String(raw || '').trim();
+        const u = AJ_URL_RE.exec(s);
+        if (u) { try { s = decodeURIComponent(u[1].replace(/\+/g, ' ')).trim(); } catch (e) { s = u[1]; } }
+        const k = /^SJ[\s_-]+([0-9]{1,4})$/i.exec(s);
+        return k ? 'SJ-V1-' + k[1].padStart(4, '0') : s;
+    }
+    const esAntijammer = (raw) => { const s = pcbAntijammer(raw); const m = ANTIJAMMER_RE.exec(s); return !esSpeedlocker(s) && !esSigfox(s) && !!m && Number(m[1] || 1) > 0 && Number(m[3]) > 0; };
     const esTpms = (raw) => { const s = String(raw || '').trim(); return !esAntijammer(s) && !esSpeedlocker(s) && !esSigfox(s) && !esCaiquen(s) && TPMS_RE.some((r) => r.test(s)); };
     function parseNombre(raw) {
         if (esTpms(raw) || esAntijammer(raw) || esSpeedlocker(raw) || esSigfox(raw) || esCaiquen(raw)) return null;   // no son de Escáner TQT
@@ -962,7 +972,7 @@
 
     window.TQT = {
         versionP,
-        hydrateIcons, MESES, esc, h, store, api, NOMBRE_RE, parseNombre, esTpms, esAntijammer, esSpeedlocker, esSigfox, esCaiquen, nombreDe, parseMac, verMac, formatMacProgress, VERSION_DEFAULT,
+        hydrateIcons, MESES, esc, h, store, api, NOMBRE_RE, parseNombre, esTpms, esAntijammer, pcbAntijammer, esSpeedlocker, esSigfox, esCaiquen, nombreDe, parseMac, verMac, formatMacProgress, VERSION_DEFAULT,
         CICLO_LABEL, estadoTarjeta, faltaFinalizar, faltantesFinalizar, r3Programada, tarjetaProgramada, r1r2Programadas, cumpleEstado, TARJETA_ESTADOS,
         loteNombre, loteConteo, ordenarLotes, loteVista, guardarLoteVista, todosLotes, cabecerasLote, loteUrl, loteEtiqueta, debounce, hora,
         icon, tipoChip, badge, tarjetaBadge, cicloBadge, programada, conFw, banner, empty,

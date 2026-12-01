@@ -196,9 +196,21 @@ _ANTIJAMMER_REGEX = re.compile(r"^(?:PCB[\s_\-]*)?(?:SJ|SKUDO[\s_\-]*AJ)(?:[\s_\
                                re.I | re.A)
 
 
+_ANTIJAMMER_URL_REGEX = re.compile(r"(?:^|/)antijammer/?\?(?:[^#\s]*&)?pcb=([^&#\s]+)", re.I)
+
+
+def pcb_de_url_antijammer(texto: Optional[str]) -> Optional[str]:
+    """Valor de `pcb` en la URL del QR del gabinete (…/antijammer?pcb=SJ-V1-0020, con o sin esquema/host); None si no es esa URL."""
+    from urllib.parse import unquote_plus
+    m = _ANTIJAMMER_URL_REGEX.search((texto or "").strip())
+    return unquote_plus(m.group(1)).strip() if m else None
+
+
 def parse_antijammer(texto: Optional[str]) -> Optional[Dict[str, str]]:
-    """QR de placa Skudo AntiJammer → {version, serie, nombre:'SJ-V1-0052'} o None (QR real: SJ_0052). V1.0 == V1."""
+    """QR de placa Skudo AntiJammer → {version, serie, nombre:'SJ-V1-0052'} o None (QR real: SJ_0052). V1.0 == V1.
+    Acepta también la URL de la etiqueta del gabinete (…/antijammer?pcb=SJ-V1-0052) y el nombre corto SJ-0052 (=> V1)."""
     raw = (texto or "").strip()
+    raw = pcb_de_url_antijammer(raw) or raw
     if parse_speedlocker(raw) or parse_sigfox(raw) or parse_caiquen(raw):   # v1.4.37 Caiquén / v1.4.32 SpeedLocker / v1.4.33 Sigfox: no son AntiJammer
         return None
     m = _ANTIJAMMER_REGEX.match(raw)

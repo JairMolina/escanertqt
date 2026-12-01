@@ -79,7 +79,8 @@
 
     /** Registra una lectura: si ya estaba, sube al inicio y cuenta otra vez (aviso de repetido). */
     function registrar(texto, origen) {
-        const codigo = origen === 'manual' ? P.normal(texto) : String(texto || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 300);
+        const crudo = String(texto || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 300);
+        const codigo = origen === 'manual' ? P.normal(texto) : (T.pcbAntijammer ? T.pcbAntijammer(crudo) : crudo);   // URL del QR → código
         if (!codigo) return false;
         const i = hist.findIndex((x) => x.codigo === codigo);
         const previo = i >= 0 ? hist.splice(i, 1)[0] : null;

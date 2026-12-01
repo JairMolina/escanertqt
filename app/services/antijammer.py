@@ -9,7 +9,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from app.database import db
 from app.database.inventario import normalizar_serie
-from app.database.models import parse_antijammer, parse_caiquen, parse_sigfox, parse_speedlocker, parse_tarjeta_code, parse_tpms
+from app.database.models import parse_antijammer, pcb_de_url_antijammer, parse_caiquen, parse_sigfox, parse_speedlocker, parse_tarjeta_code, parse_tpms
 
 ESTADOS = ("RECIBIDA", "PROGRAMADA", "FALLA", "BAJA")
 ACCIONES_MASA = ("firmware", "version", "lote", "estado", "eliminar")
@@ -240,7 +240,9 @@ def listar(lote: Optional[str] = None, limit: int = 500, q: Optional[str] = None
 
 
 def _nombre_de_codigo(codigo: str) -> Optional[str]:
+    """QR, URL de la etiqueta (…/antijammer?pcb=SJ-V1-0020), 'SJ-V1-0020', corto 'SJ-0020' o solo la serie ('20') => V1."""
     raw = (codigo or "").strip()
+    raw = pcb_de_url_antijammer(raw) or raw
     if _SOLO_SERIE.fullmatch(raw):
         return nombre_canonico("1", raw.zfill(4)) if int(raw) else None
     p = parse_antijammer(raw)

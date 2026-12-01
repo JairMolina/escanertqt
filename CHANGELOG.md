@@ -1,5 +1,12 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.109 — 2026-12-01
+
+- **Skudo AntiJammer · etiqueta del gabinete:** ya no dice «SKUDO n». A la derecha del QR va la placa con su tipo, p. ej. «SJ-0020 RX», y debajo su compañera, «SJ-0010 TX» (o «Sin pareja»). Se sigue imprimiendo por pareja: una etiqueta para cada placa.
+- **QR con enlace directo:** el QR lleva `<TQT_PUBLIC_URL o host>/antijammer?pcb=SJ-V1-0020`. Con sesión abierta lleva a Consultar con la ficha: hardware, firmware, pareja, compañera e historial. Sin sesión pide iniciar sesión y después abre la ficha (vía `next`). Funciona también con el rol de consulta.
+- El escáner de la app y la API (`parse_antijammer`, `_nombre_de_codigo`, `T.pcbAntijammer`) aceptan la URL del QR y el nombre corto `SJ-0020`. La ficha muestra «SJ-0020 RX» / «SJ-0010 TX».
+- La DYMO compartida recibe la URL en el trabajo (`{"nombre","qr"}`). Los trabajos encolados antes del cambio se imprimen con `url_qr`.
+
 ## v1.4.108 — 2026-11-30
 
 - **Skudo AntiJammer · sección «Tarjetas»** (junto a Emparejar; en celular dentro de «Más»): una fila por pareja «SKUDO n» con su RX y TX, estado y fecha de entrega; chips por estado con conteos, buscador y filtro de mes. Pruebas manuales: el estado se cambia a mano Emparejada → Aprobada → Entregada (fecha por omisión hoy y notas), también en lote con casillas, y se puede regresar. Al **aprobar** (una o varias) se envían solas a la DYMO compartida las etiquetas de cada pareja (RX y TX); si la DYMO no está lista avisa y ofrece abrir Etiquetas DYMO. Botón «Etiquetas» para reimprimir en parejas aprobadas y entregadas.

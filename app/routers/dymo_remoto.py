@@ -87,9 +87,12 @@ def _svg(tipo, params):
     if tipo == "activo":   # v1.4.14: módulo Impresora (params = {numero, base})
         from app.services import activos
         return activos.svg_etiqueta(params["numero"], params["base"], FORMATO)
-    if tipo == "antijammer":   # etiqueta del gabinete AntiJammer (params = {nombre})
+    if tipo == "antijammer":   # etiqueta del gabinete AntiJammer (params = {nombre, qr}; qr = URL del QR, v1.4.109)
         from app.services import antijammer_etiqueta
-        return antijammer_etiqueta.svg(antijammer_etiqueta.datos_de(params["nombre"]), FORMATO)
+        d = antijammer_etiqueta.datos_de(params["nombre"])
+        if params.get("qr"):   # trabajos antiguos sin «qr»: URL con TQT_PUBLIC_URL o, sin ella, el nombre
+            d["qr"] = params["qr"]
+        return antijammer_etiqueta.svg(d, FORMATO)
     if tipo == "cable":
         return DymoService.generate_cable_svg(params["numero"], FORMATO, params.get("r3", ""))
     return DymoService.generate_r3_svg(params["nombres"], FORMATO, aprobada=tipo == "r3_aprobada")
