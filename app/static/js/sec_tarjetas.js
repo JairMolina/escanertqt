@@ -18,7 +18,6 @@
             const q = h('input', { class: 'input', type: 'search', id: 'tarQ', placeholder: 'Número, serie, MAC o gabinete', 'aria-label': 'Buscar tarjeta por número, nombre de placa o MAC', 'data-buscar': '1', value: st.q, autocomplete: 'off' });
             const opts = [['', 'Todas'], ...T.TARJETA_ESTADOS.map((g) => [g.key, g.label])];
             const segBtns = opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(st.estado === v), dataset: { v }, onclick: () => { st.estado = v; st.limit = 200; segBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v))); lista(); } }, l));
-            const info = h('span', { class: 'info', role: 'status', 'aria-live': 'polite' });
             // v1.4.111: filtro por gabinete y contador de tarjetas totales (del lote o de todos los lotes)
             st.gab = ['Quintalock', 'Translock', 'sin'].includes(P.get('gabinete')) ? P.get('gabinete') : '';
             const selGab = h('select', { class: 'input', id: 'tarGab', 'aria-label': 'Filtrar por gabinete', title: 'Filtrar por gabinete',
@@ -37,7 +36,9 @@
                 totalN.textContent = String(st.tars.length);
                 totalDet.textContent = `Quintalock ${n('Quintalock')} · Translock ${n('Translock')} · sin gabinete ${n('sin')}`;
             };
-            const sugBox = h('section', { class: 'esc-blk', 'aria-labelledby': 'sugT' }); const tw = h('div'); const split = h('div', { class: 'esc-split' }, tw);
+            const sugBox = h('section', { class: 'esc-blk', 'aria-labelledby': 'sugT' }); const tw = h('div');
+            // v1.4.112: contador de tarjetas totales y seleccionadas (filtro actual), en medio de la fila de «Por emparejar»
+            const conteoTar = h('div', { class: 'esc-tconteo', role: 'status', 'aria-live': 'polite', 'aria-label': 'Tarjetas totales y seleccionadas' }); const split = h('div', { class: 'esc-split' }, tw);
             let panel = null;
             // v1.4.78: automático por defecto (como R1/R2). Clave nueva: el «manual» guardado antes ya no aplica.
             const r3Guardado = () => { try { return localStorage.getItem('tqt.r3modo.v2') === 'manual' ? 'manual' : 'auto'; } catch (e) { return 'auto'; } };
@@ -47,9 +48,6 @@
             selR3.value = r3Guardado();
             const btnEmp = h('button', { class: 'btn btn-primary', type: 'button', 'data-escribe': true, onclick: emparejarTodas }, icon('link'), 'Emparejar completas');
             const btnTodas = h('button', { class: 'btn btn-danger', type: 'button', 'data-escribe': true, onclick: () => desemparejar(null) }, icon('unlink'), 'Desemparejar todas');
-            const btnSel = h('button', { class: 'btn btn-danger', type: 'button', 'data-escribe': true, onclick: () => desemparejar([...st.sel]) }, icon('unlink'), 'Desemparejar');
-            const btnLimpiar = h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { st.sel.clear(); lista(); } }, 'Quitar selección');
-            const barSel = h('div', { class: 'esc-sel', hidden: true }, h('b', { class: 'cnt' }), h('div', { class: 'grow' }), btnSel, btnLimpiar);
             q.addEventListener('input', T.debounce(() => { st.q = q.value; st.limit = 200; lista(); }, 180));
 
             const norm = (s) => String(s || '').toLowerCase();
@@ -83,7 +81,8 @@
                 if (!st.tars) return;
                 const rows = filtradas();
                 pintarTotal();
-                const pintarInfo = () => { const n = st.sel.size; info.textContent = n ? `${n} seleccionada${n === 1 ? '' : 's'} de ${rows.length}` : `${rows.length} tarjeta${rows.length === 1 ? '' : 's'}${rows.length !== st.tars.length ? ` de ${st.tars.length}` : ''}`; barSel.hidden = !n; barSel.querySelector('.cnt').textContent = `${n} seleccionada${n === 1 ? '' : 's'}`; };
+                const pintarInfo = () => { const ns = rows.filter((t) => st.sel.has(t.id)).length;
+                    conteoTar.replaceChildren(h('span', null, h('b', null, String(rows.length)), ` tarjeta${rows.length === 1 ? '' : 's'} en total`), h('span', { class: 'sel', dataset: { on: ns ? '1' : '' } }, h('b', null, String(ns)), ` seleccionada${ns === 1 ? '' : 's'}`)); };
                 pintarInfo(); btnTodas.disabled = !st.tars.length;
                 util.pintarTabla(tw, { cols: COLS, rows, key: (t) => t.id, sel: st.sel, onSel: pintarInfo, sort: st.sort, onSort: (id) => { st.sort = util.alternarOrden(st.sort, id); lista(); },
                     onOpen: (t) => abrir(t.id, true), abierta: st.abierta, label: (t) => `Tarjeta ${t.id_tarjeta_num}, ${T.estadoTarjeta(t).label}`, limit: st.limit, onMas: () => { st.limit += 200; lista(); }, caption: 'Tarjetas del lote',
@@ -320,7 +319,7 @@ Equipos fabricados y registrados:
                         + (selR3.value === 'manual' ? 'La R3 se asigna a mano en cada tarjeta.' : '')),
                     filas.length ? tabla : h('p', { class: 'muted' }, sueltas[0] + sueltas[1] + sueltas[2] ? 'No hay R1 y R2 por emparejar; las sueltas se pueden armar a mano.' : 'No hay placas sueltas: recíbelas y confírmalas con el celular.'),
                     h('div', { class: 'row wrap' }, h('button', { class: 'btn', type: 'button', 'data-escribe': true, onclick: armarMano }, icon('plus'), 'Armar a mano (impar)'),
-                        h('div', { class: 'grow' }), botonTicket(), botonSync()),
+                        h('div', { class: 'grow' }), conteoTar, h('div', { class: 'grow' }), botonTicket(), botonSync()),
                     syncOut);
                 if (filas.length) util.pintarTabla(tabla, { cols, rows: filas, key: (x) => x.id_tarjeta_num, sort: { id: 'n', dir: 'asc' }, onSort: () => {}, label: (x) => `Tarjeta ${x.id_tarjeta_num}`, limit: 50, onMas: () => {}, caption: 'Tarjetas que se crearán al emparejar' });
             }
@@ -487,7 +486,7 @@ Equipos fabricados y registrados:
                     h('div', { class: 'grow' }), btnQuitarDia, btnXls, btnMailDia),
                 diaRes);
             diaBox.addEventListener('toggle', () => { try { localStorage.setItem('tqt.tar.reporte', diaBox.open ? '1' : '0'); } catch (e) { /* nada */ } });
-            host.append(h('div', { class: 'esc-bar' }, contador, h('div', { class: 'esc-buscar' }, icon('search'), q), selGab, h('div', { class: 'esc-seg', role: 'group', 'aria-label': 'Estado de la tarjeta' }, segBtns), h('div', { class: 'grow' }), selR3, btnEmp, btnTodas, info), diaBox, barSel, sugBox, split);
+            host.append(h('div', { class: 'esc-bar' }, contador, h('div', { class: 'esc-buscar' }, icon('search'), q), selGab, h('div', { class: 'esc-seg', role: 'group', 'aria-label': 'Estado de la tarjeta' }, segBtns), h('div', { class: 'grow' }), selR3, btnEmp, btnTodas), diaBox, sugBox, split);
             reporteDia();
             cargar(true);
             return {
