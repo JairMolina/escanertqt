@@ -163,35 +163,76 @@
             }
 
             // ---------------------------------------------------------------- Dashboard
-            // v1.4.116: «porque» = líneas con los elementos relacionados que explican el número (se abre en «Por qué»)
-            function kpi(label, valor, kind, sub, porque) {
+            // v1.4.116: la casilla con «porque» se abre (clic, Enter o Espacio) en un modal que explica el número con sus elementos relacionados.
+            // «porque»: textos, ['lim', texto] (resaltado) o nodos (tablas / fichas). «acciones»: botones extra del modal.
+            function kpi(label, valor, kind, sub, porque, acciones) {
                 const pq = (porque || []).filter(Boolean);
-                return h('div', { class: 'esc-kpi', dataset: { k: kind || '' } }, h('span', { class: 'l' }, label), h('span', { class: 'v' }, fmt(valor)),
-                    sub ? h('span', { class: 's' }, sub) : null,
-                    pq.length ? h('details', { class: 'itq-pq' }, h('summary', null, 'Por qué'),
-                        h('ul', null, ...pq.map((x) => (Array.isArray(x) ? h('li', { class: 'itq-pq-' + x[0] }, x[1]) : h('li', null, x))))) : null);
+                const kids = [h('span', { class: 'l' }, label), h('span', { class: 'v' }, fmt(valor)), sub ? h('span', { class: 's' }, sub) : null];
+                if (!pq.length) return h('div', { class: 'esc-kpi', dataset: { k: kind || '' } }, ...kids);
+                const abrir = () => sheet({
+                    title: `${label}: ${fmt(valor)}`, focus: false,
+                    body: [sub ? h('p', { class: 'muted' }, sub) : null,
+                        h('div', { class: 'itq-pq' }, ...pq.map((x) => (x instanceof Node ? x : Array.isArray(x) ? h('p', { class: 'itq-pq-' + x[0] }, x[1]) : h('p', null, x))))].filter(Boolean),
+                    actions: [...(acciones || []), { label: 'Cerrar', kind: 'ghost', onClick: () => true }],
+                });
+                return h('div', { class: 'esc-kpi itq-kpi-clic', dataset: { k: kind || '' }, role: 'button', tabindex: '0', 'aria-haspopup': 'dialog',
+                    'aria-label': `${label}: ${fmt(valor)}. Ver por qué`, onclick: abrir,
+                    onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } } },
+                ...kids, h('span', { class: 'itq-pq-hint', 'aria-hidden': 'true' }, 'Ver por qué ›'));
             }
             const corto = (s) => String(s || '').split(' | ')[0];
+            const num2 = (v) => Math.round(v * 100) / 100;
             function porGrupo(d, g) {
                 return d.componentes.filter((f) => f.grupo === g && f.en_dashboard && f.ensambles !== null && f.ensambles !== undefined)
                     .sort((a, b) => a.ensambles - b.ensambles);
             }
-            function lineaEns(f, lim, por) {
-                const t = `${f.descripcion}: ${fmt(f.disponible)} ${f.unidad || ''} ÷ ${fmt(f.cantidad_ensamble)} por ${por || 'tarjeta'} = ${fmt(f.ensambles)}`;
-                return lim ? ['lim', t + ' ← limita'] : t;
+            const faltaUno = (f, actual) => Math.max(0, num2((actual + 1) * f.cantidad_ensamble - f.disponible));
+            // Ficha del material que limita: su información y cuánto falta para armar una más
+            function fichaLimitante(f, actual, por) {
+                const dato = (l, v) => h('div', null, h('dt', null, l), h('dd', null, v));
+                const u = f.unidad || '';
+                return h('section', { class: 'itq-pq-ficha' },
+                    h('h3', null, 'Limita: ', f.descripcion),
+                    h('dl', null,
+                        dato('Disponible', `${fmt(f.disponible)} ${u}`),
+                        dato(`Se usa por ${por}`, `${fmt(f.cantidad_ensamble)} ${u}`),
+                        dato('Alcanza para', fmt(f.ensambles)),
+                        dato(`Para llegar a ${fmt(actual + 1)} falta`, `${fmt(faltaUno(f, actual))} ${u}`),
+                        dato('Proveedor', f.proveedor || '—'),
+                        dato('Categoría', f.categoria || '—'),
+                        dato('Entradas', `${fmt(f.entradas)} ${u}`),
+                        dato('Consumida', `${fmt(f.consumida)} ${u}${f.consumo_tarjetas ? ` (${fmt(f.consumo_tarjetas)} por tarjetas)` : ''}`),
+                        f.en_revision ? dato('En revisión', `${fmt(f.en_revision)} ${u}`) : null,
+                        dato('Stock mínimo', f.stock_minimo ? `${fmt(f.stock_minimo)} ${u}` : 'sin definir')));
             }
+            function tablaEns(fs, actual, por) {
+                return h('div', { class: 'esc-tw' }, h('table', { class: 'esc-t itq-t' },
+                    h('thead', null, h('tr', null, ...['Material', 'Disponible', `Por ${por}`, 'Alcanza', `Para ${fmt(actual + 1)}`].map((x) => h('th', null, x)))),
+                    h('tbody', null, ...fs.map((f) => {
+                        const falta = faltaUno(f, actual);
+                        return h('tr', { class: f.ensambles === actual ? 'itq-pq-limrow' : '' },
+                            h('td', null, f.descripcion), h('td', { class: 'mono' }, `${fmt(f.disponible)} ${f.unidad || ''}`),
+                            h('td', { class: 'mono' }, fmt(f.cantidad_ensamble)), h('td', { class: 'mono' }, fmt(f.ensambles)),
+                            h('td', null, falta ? `faltan ${fmt(falta)} ${f.unidad || ''}` : 'alcanza'));
+                    }))));
+            }
+            const accPedir = [{ label: 'Ir a Solicitud de material', kind: 'primary', onClick: () => { irTab('solicitud'); return true; } }];
             function porquePcba(d, g) {
                 const fs = porGrupo(d, g);
                 if (!fs.length) return { sub: 'sin componentes que cuenten', pq: [] };
-                return { sub: `limita: ${corto(fs[0].descripcion)}`, pq: [`Lo que alcanza a armarse con el material que queda; manda el más escaso de ${grupoNombre(g)}:`]
-                    .concat(fs.map((f) => lineaEns(f, f.ensambles === fs[0].ensambles))) };
+                const min = fs[0].ensambles; const lims = fs.filter((f) => f.ensambles === min);
+                return { sub: `limita: ${lims.map((f) => corto(f.descripcion)).join(', ')}`,
+                    pq: [`Cuántas ${grupoNombre(g)} alcanzan a armarse con el material que queda (no son tarjetas ya armadas). Manda el material más escaso:`]
+                        .concat(lims.map((f) => fichaLimitante(f, min, 'tarjeta')), [h('h3', null, `Todos los materiales de ${grupoNombre(g)}`), tablaEns(fs, min, 'tarjeta')]) };
             }
             function porqueGab(d, clave) {
-                const fs = ((d.gabinete_componentes || {})[clave] || []).map((n) => d.componentes.find((f) => f.descripcion === n)).filter(Boolean);
+                const fs = ((d.gabinete_componentes || {})[clave] || []).map((n) => d.componentes.find((f) => f.descripcion === n)).filter(Boolean)
+                    .filter((f) => f.ensambles !== null && f.ensambles !== undefined).sort((a, b) => a.ensambles - b.ensambles);
                 const v = d[clave]; const fin = d.producto_final_posible;
-                return ['Gabinete + actuador con el material que queda (no incluye las PCBA):'].concat(
-                    fs.map((f) => lineaEns(f, f.ensambles === v, 'armado')),
-                    v !== null && v !== undefined && fin !== null && fin !== undefined ? [`Con las PCBA (TQT R1 + R2 + R3 = ${fmt(fin)}) alcanzan ${fmt(Math.min(v, fin))} completos.`] : []);
+                if (!fs.length || v === null || v === undefined) return [];
+                return ['Gabinete + actuador con el material que queda (no incluye las PCBA):']
+                    .concat(fs.filter((f) => f.ensambles === v).map((f) => fichaLimitante(f, v, 'armado')), [tablaEns(fs, v, 'armado')],
+                        fin !== null && fin !== undefined ? [['lim', `Con las PCBA (TQT R1 + R2 + R3 = ${fmt(fin)}) alcanzan ${fmt(Math.min(v, fin))} completos.`]] : []);
             }
             function porqueMov(d, f) {
                 const xs = (d.por_tipo || []).filter((t) => f(t.efecto));
@@ -217,12 +258,13 @@
                     kpi('TQT R1 + R2 + R3', d.producto_final_posible, kindN(d.producto_final_posible),
                         gMin.length ? `mínimo de las tres PCBA · limita ${gMin.join(' y ')}` : 'mínimo de las tres PCBA',
                         ['Un juego completo necesita las tres PCBA; manda la que alcanza para menos:']
-                            .concat(['R1', 'R2', 'R3'].map((g) => (gMin.includes(g) ? ['lim', `${g}: ${fmt(pc[g])} (${pqG[g].sub}) ← limita`] : `${g}: ${fmt(pc[g])} (${pqG[g].sub})`)))),
-                    kpi('PCBA posibles · R1', pc.R1, kindN(pc.R1), pqG.R1.sub, pqG.R1.pq),
-                    kpi('PCBA posibles · R2', pc.R2, kindN(pc.R2), pqG.R2.sub, pqG.R2.pq),
-                    kpi('PCBA posibles · R3', pc.R3, kindN(pc.R3), pqG.R3.sub, pqG.R3.pq),
-                    kpi('Quintalock', d.quintalock, kindN(d.quintalock), 'caja + actuador', porqueGab(d, 'quintalock')),
-                    kpi('Translock', d.translock, kindN(d.translock), 'caja + actuador', porqueGab(d, 'translock')))));
+                            .concat(['R1', 'R2', 'R3'].map((g) => (gMin.includes(g) ? ['lim', `${g}: ${fmt(pc[g])} (${pqG[g].sub}) ← limita`] : `${g}: ${fmt(pc[g])} (${pqG[g].sub})`)),
+                                gMin.flatMap((g) => porGrupo(d, g).filter((f) => f.ensambles === pc[g]).map((f) => fichaLimitante(f, pc[g], 'tarjeta')))), accPedir),
+                    kpi('PCBA posibles · R1', pc.R1, kindN(pc.R1), pqG.R1.sub, pqG.R1.pq, accPedir),
+                    kpi('PCBA posibles · R2', pc.R2, kindN(pc.R2), pqG.R2.sub, pqG.R2.pq, accPedir),
+                    kpi('PCBA posibles · R3', pc.R3, kindN(pc.R3), pqG.R3.sub, pqG.R3.pq, accPedir),
+                    kpi('Quintalock', d.quintalock, kindN(d.quintalock), 'caja + actuador', porqueGab(d, 'quintalock'), accPedir),
+                    kpi('Translock', d.translock, kindN(d.translock), 'caja + actuador', porqueGab(d, 'translock'), accPedir))));
                 const grupos = Object.keys(d.grupos || {});
                 const neutros = (d.por_tipo || []).filter((t) => !t.efecto).reduce((a, t) => a + t.movimientos, 0);
                 out.push(bloque('Movimientos', h('div', { class: 'esc-kpis', dataset: { n: 5 } },

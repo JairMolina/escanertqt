@@ -1,5 +1,11 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.117 — 2026-12-02
+
+Inventario TQTR · Dashboard: el «Por qué» ya no se despliega dentro de la casilla; cada casilla se abre con clic (o Enter/Espacio) en un modal.
+- PCBA posibles, TQT R1 + R2 + R3, Quintalock y Translock: ficha del material que limita (disponible, uso por tarjeta, alcanza para, cuánto falta para una más, proveedor, categoría, entradas, consumida, stock mínimo) y tabla con todos los materiales del grupo; botón «Ir a Solicitud de material».
+- El resto de las casillas muestra en el modal el desglose de la 1.4.116.
+
 ## v1.4.116 — 2026-12-02
 
 Inventario TQTR · Dashboard: cada casilla trae «Por qué» con sus elementos relacionados.

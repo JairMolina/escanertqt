@@ -1,5 +1,7 @@
 # Estado de Codex: TQT-Web
 
+2026-12-02 · **1.4.117 (main, sin desplegar; incluye 1.4.111–1.4.116)**: casillas del Dashboard de Inventario TQTR clicables con modal del «por qué» (ficha del material limitante + tabla del grupo + Ir a Solicitud). Evidencia: QA en Docker local 1366 y 375 px: 19 casillas clicables, modal abre con clic y Enter, Escape cierra, botón lleva a Solicitud de material, 0 errores JS, sin scroll horizontal.
+
 2026-12-02 · **1.4.116 (main, sin desplegar; incluye 1.4.111–1.4.115)**: «Por qué» en cada casilla del Dashboard de Inventario TQTR (limitante de PCBA posibles, desglose de movimientos, costos y consumo; FINALIZADAS 46 = 35 con consumo + 11 de línea base en Docker local). Evidencia: prueba nueva test_dashboard_trae_el_porque; QA visual 1366 y 375 px: 19 «Por qué», 0 errores JS, sin scroll horizontal.
 
 2026-12-02 · **1.4.115 (main, sin desplegar; incluye 1.4.111–1.4.114)**: auditoría de Inventario TQTR (skill validacion-multiagente, 4 agentes). Arreglos: consumo perdido al revertir FINALIZADA con línea base, números no finitos, fecha estricta, catálogo/componente en uso, pedido recibido dos veces, export sin fórmulas, botones ocultos al consultor, doble clic, carreras de filtros. Evidencia: 8 pruebas nuevas en tests/test_inventario_tqtr.py (6 fallan sin el arreglo); QA visual en copia de prod: 8 pestañas, 0 errores JS, 0 4xx/5xx, flujo entrada/editar/borrar OK.
