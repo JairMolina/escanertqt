@@ -274,7 +274,10 @@ Equipos fabricados y registrados:
                             h('a', { class: 'btn btn-primary', href: `/dymo?tarjeta_id=${t.id}` }, icon('printer'), 'Etiqueta DYMO'),
                             h('a', { class: 'btn', href: `#/consultar?codigo=${encodeURIComponent((t.r1 || t.r2 || t.r3 || {}).nombre || String(t.id_tarjeta_num))}` }, icon('consultar'), 'Ver ficha'),
                             h('button', { class: 'btn', type: 'button', onclick: () => util.copiar(util.resumenTarjeta(Object.assign({}, t, { r1: conFw(t, 'r1'), r2: conFw(t, 'r2'), r3: conFw(t, 'r3') })), 'Datos copiados') }, icon('paste'), 'Copiar datos')),
+                        t.no_sirve ? h('div', { class: 'esc-nosirve', role: 'note' }, icon('alert'), h('div', null, h('b', null, `No sirve: ${t.no_sirve.nombre || t.no_sirve.placa || 'placa'}`),
+                            h('span', null, `${t.no_sirve.motivo || ''} Al desemparejar, solo esa placa queda en FALLA; las demás vuelven sueltas.`))) : null,
                         h('div', { class: 'esc-acc esc-acc-peligro', 'data-escribe': true },
+                            h('button', { class: 'btn', type: 'button', onclick: () => noSirve(t) }, icon('alert'), t.no_sirve ? 'Quitar «No sirve»' : 'No sirve…'),
                             h('button', { class: 'btn btn-danger', type: 'button', onclick: () => desemparejar([t.id]) }, icon('unlink'), 'Desemparejar'))));
                 split.append(panel);
                 if (enfocar) panel.focus({ preventScroll: true });
@@ -377,6 +380,30 @@ Equipos fabricados y registrados:
                 } finally { btnEmp.disabled = false; }
             }
             /** ids = lista de tarjetas; null = todas las del lote. */
+            /** v1.4.113: marca la tarjeta completa como «no sirve» por una placa (o quita la marca). */
+            function noSirve(t) {
+                const err = h('div', { class: 'hint err', role: 'alert' });
+                if (t.no_sirve) {
+                    sheet({ title: `¿Quitar «No sirve» de la tarjeta ${t.id_tarjeta_num}?`, body: [h('p', null, 'La tarjeta vuelve a su estado normal.'), err],
+                        actions: [{ label: 'Cancelar', kind: 'ghost', onClick: () => true }, { label: 'Quitar marca', kind: 'primary', keepOpen: true, onClick: async () => {
+                            const r = await api(`/api/tarjetas/${t.id}/no-sirve`, { method: 'PUT', body: { ranura: null } });
+                            if (!r.ok) { err.textContent = r.error; return false; } toast(`Tarjeta ${t.id_tarjeta_num}: marca «No sirve» quitada`, { kind: 'ok' }); ctx.actualizar(); return true;
+                        } }] });
+                    return;
+                }
+                const ops = ['R1', 'R2', 'R3'].filter((sl) => t[sl.toLowerCase()]);
+                const radios = ops.map((sl, i) => h('label', { class: 'esc-chk des-op' }, h('input', { type: 'radio', name: 'nsPlaca', value: sl, checked: i === 0 }), `${sl} · ${t[sl.toLowerCase()].nombre}`));
+                const motivo = h('input', { class: 'input', id: 'nsMotivo', maxlength: 300, placeholder: 'p. ej. no enciende' });
+                sheet({ title: `Tarjeta ${t.id_tarjeta_num}: no sirve`, body: [
+                    h('p', null, 'Toda la tarjeta queda marcada «No sirve». Al desemparejarla, solo la placa elegida queda en FALLA y las demás vuelven sueltas, sin pareja.'),
+                    h('fieldset', { class: 'des-que' }, h('legend', null, '¿Qué placa falló?'), ...radios),
+                    h('label', { class: 'lbl', for: 'nsMotivo' }, 'Motivo (opcional)'), motivo, err],
+                actions: [{ label: 'Cancelar', kind: 'ghost', onClick: () => true }, { label: 'Marcar «No sirve»', kind: 'danger', keepOpen: true, onClick: async () => {
+                    const sel = radios.find((l) => l.firstChild.checked);
+                    const r = await api(`/api/tarjetas/${t.id}/no-sirve`, { method: 'PUT', body: { ranura: sel ? sel.firstChild.value : null, motivo: motivo.value.trim() || null } });
+                    if (!r.ok) { err.textContent = r.error; return false; } toast(`Tarjeta ${t.id_tarjeta_num} marcada «No sirve»`, { kind: 'ok' }); ctx.actualizar(); return true;
+                } }] });
+            }
             function desemparejar(ids) {
                 const items = ids ? st.tars.filter((t) => ids.includes(t.id)) : st.tars;
                 if (!items.length) return;
@@ -395,7 +422,8 @@ Equipos fabricados y registrados:
                 let btnOk = null;
                 const boton = () => { if (!btnOk) btnOk = [...document.querySelectorAll('.sheet .actions .btn-danger')].pop(); if (btnOk) btnOk.textContent = que() === 'todo' ? `Desemparejar ${n}` : `Quitar ${que()}`; };
                 sheet({ title: ids ? `¿Desemparejar ${n} tarjeta${n === 1 ? '' : 's'}?` : `¿Desemparejar TODAS las tarjetas (${n})?`, body: [
-                    h('p', null, 'Las placas R1/R2/R3 vuelven al inventario como sueltas y se pueden emparejar otra vez. Las placas y sus MAC no se borran.'),
+                    h('p', null, 'Las placas R1/R2/R3 vuelven al inventario como sueltas y se pueden emparejar otra vez. Las placas y sus MAC no se borran.'
+                        + (items.some((t) => t.no_sirve) ? ' En las tarjetas marcadas «No sirve», la placa que falló queda en FALLA.' : '')),
                     h('p', { class: 'mono muted', style: 'max-height:96px;overflow:auto' }, nums),
                     radios.length > 1 ? h('fieldset', { class: 'des-que' }, h('legend', null, '¿Qué quieres desemparejar?'), ...radios) : null,
                     chkForzar, err],
@@ -412,7 +440,7 @@ Equipos fabricados y registrados:
                     if (!r.ok) { err.textContent = r.error; return false; }
                     const d = r.data.disueltas.length; const om = r.data.omitidas.length;
                     st.sel.clear(); if (st.abierta && r.data.disueltas.some((x) => x.id === st.abierta)) st.abierta = null;
-                    toast(`${d} tarjeta${d === 1 ? '' : 's'} desemparejada${d === 1 ? '' : 's'}: ${r.data.liberadas} placa${r.data.liberadas === 1 ? '' : 's'} quedaron sueltas${om ? `; ${om} omitida${om === 1 ? '' : 's'} (tienen pruebas)` : ''}`, { kind: om && !d ? 'bad' : 'ok' });
+                    toast(`${d} tarjeta${d === 1 ? '' : 's'} desemparejada${d === 1 ? '' : 's'}: ${r.data.liberadas} placa${r.data.liberadas === 1 ? '' : 's'} quedaron sueltas${r.data.fallas ? ` y ${r.data.fallas} en FALLA` : ''}${om ? `; ${om} omitida${om === 1 ? '' : 's'} (tienen pruebas)` : ''}`, { kind: om && !d ? 'bad' : 'ok' });
                     ctx.actualizar(); return true;
                 } }] });
             }

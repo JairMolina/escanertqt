@@ -32,10 +32,12 @@ class TestR3AprobadaFinalizada(unittest.TestCase):
         # La clase base se carga dos veces en la suite (tests.test_r3_… y test_r3_… vía subclases), cada copia con su
         # contador: se saltan las series que ya existen en la BD de pruebas para no chocar con la otra copia.
         with db.get_db() as c:
-            while True:
+            for _intento in range(300):   # tope: la MAC solo tiene 256 valores
                 n = next(_serie)
                 serie = f"{n:04d}"
-                if not c.execute("SELECT 1 FROM tarjetas_produccion WHERE id_tarjeta_num=? UNION ALL SELECT 1 FROM pcb_inventario WHERE serie=?", (serie, serie)).fetchone():
+                if not c.execute("SELECT 1 FROM tarjetas_produccion WHERE id_tarjeta_num=? UNION ALL SELECT 1 FROM pcb_inventario WHERE serie=? "
+                                 "UNION ALL SELECT 1 FROM pcb_inventario WHERE upper(mac) IN (?, ?)",
+                                 (serie, serie, f"70:4B:CA:{n % 256:02X}:00:01", f"70:4B:CA:{n % 256:02X}:00:02")).fetchone():
                     break
         with db.get_db() as c:
             r1 = inv.asegurar_pcb(c, "R1", "30", serie, mac=f"70:4B:CA:{n % 256:02X}:00:01" if mac_ok else None)

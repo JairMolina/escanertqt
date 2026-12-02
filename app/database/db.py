@@ -454,6 +454,53 @@ PRUEBAS_CONFIRMADAS = (
 )
 
 
+# v1.4.113: tarjetas entregadas antes de Pruebas automáticas y de los estados nuevos, que el usuario confirma como FINALIZADAS.
+# Solo se marca FINALIZADA (tabla `tqt_finalizada_manual`): NO cuentan como ENTREGADA aunque tengan `fecha_real` (pedido del usuario).
+FINALIZADAS_MANUALES = (
+    ("Quintalock", ("0032", "0026", "0025", "0024", "0027", "0036", "0031", "0023")),
+    ("Translock", ("0011", "0012", "0013", "0014", "0015", "0016", "0017", "0020", "0021", "0022", "0034", "0037")),
+)
+# v1.4.113: tarjetas que no sirven por una placa (n.º de tarjeta, ranura, motivo). Al desemparejar solo esa placa queda FALLA.
+NO_SIRVE_INICIAL = (("0033", "R2", "La R2 falló: no sirve (confirmado por el usuario, 2026-12-02)."),)
+
+
+def _asegurar_tablas_v1_4_113(conn: sqlite3.Connection) -> None:
+    """Tabla de FINALIZADAS a mano y columnas «no sirve» de la tarjeta (idempotente)."""
+    conn.execute("CREATE TABLE IF NOT EXISTS tqt_finalizada_manual (tarjeta_id INTEGER PRIMARY KEY REFERENCES tarjetas_produccion(id) "
+                 "ON DELETE CASCADE, motivo TEXT NOT NULL, marcada_por TEXT NOT NULL, marcada_en TEXT NOT NULL)")
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(tarjetas_produccion)")}
+    if cols:
+        for col in ("no_sirve_pcb_id INTEGER", "no_sirve_motivo TEXT", "no_sirve_en TEXT", "no_sirve_por TEXT"):
+            if col.split()[0] not in cols:
+                conn.execute(f"ALTER TABLE tarjetas_produccion ADD COLUMN {col}")
+
+
+def _migrar_v1_4_113(conn: sqlite3.Connection) -> None:
+    """Una sola vez cada una (marcas en `ajustes`): FINALIZADAS_MANUALES (solo si número y gabinete coinciden) y NO_SIRVE_INICIAL."""
+    if not {r[1] for r in conn.execute("PRAGMA table_info(tarjetas_produccion)")}:
+        return
+    conn.execute("CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, "
+                 "updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))")
+    ahora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    if not conn.execute("SELECT 1 FROM ajustes WHERE clave = 'finalizadas_manuales_v1_4_113'").fetchone():
+        hechas = 0
+        for gab, nums in FINALIZADAS_MANUALES:
+            for num in nums:
+                for (tid,) in conn.execute("SELECT id FROM tarjetas_produccion WHERE id_tarjeta_num = ? AND gabinete = ?", (num, gab)).fetchall():
+                    hechas += conn.execute("INSERT OR IGNORE INTO tqt_finalizada_manual VALUES (?, ?, 'migración v1.4.113', ?)",
+                                           (tid, "Entregada antes de Pruebas automáticas; FINALIZADA confirmada por el usuario (2026-12-02).",
+                                            ahora)).rowcount
+        conn.execute("INSERT INTO ajustes (clave, valor) VALUES ('finalizadas_manuales_v1_4_113', ?)", (str(hechas),))
+    if not conn.execute("SELECT 1 FROM ajustes WHERE clave = 'no_sirve_v1_4_113'").fetchone():
+        hechas = 0
+        for num, ranura, motivo in NO_SIRVE_INICIAL:
+            col = {"R1": "pcb_r1_id", "R2": "pcb_r2_id", "R3": "pcb_r3_id"}[ranura]
+            hechas += conn.execute(f"UPDATE tarjetas_produccion SET no_sirve_pcb_id = {col}, no_sirve_motivo = ?, no_sirve_en = ?, "
+                                   f"no_sirve_por = 'migración v1.4.113' WHERE id_tarjeta_num = ? AND {col} IS NOT NULL "
+                                   "AND no_sirve_pcb_id IS NULL", (motivo, ahora, num)).rowcount
+        conn.execute("INSERT INTO ajustes (clave, valor) VALUES ('no_sirve_v1_4_113', ?)", (str(hechas),))
+
+
 def _registrar_pruebas_confirmadas(conn: sqlite3.Connection) -> None:
     """v1.4.107, una sola vez: registra PRUEBAS_CONFIRMADAS (cuentan como prueba TQT aprobada para FINALIZADA y la
     leyenda «Aprobada») y aprueba la R3 programada de esas tarjetas. Solo tarjetas con ese número y esa fecha de entrega."""
@@ -539,6 +586,8 @@ def _asegurar_columnas(conn: sqlite3.Connection) -> None:
     _registrar_pruebas_confirmadas(conn)
     _programar_r3_entregadas(conn)
     _asegurar_fechas_entrega(conn)
+    _asegurar_tablas_v1_4_113(conn)
+    _migrar_v1_4_113(conn)
     _fechar_finalizadas_v1_4_111(conn)
     conciliar_fecha_finalizado(conn)
     lcols ={r[1] for r in conn.execute("PRAGMA table_info(lotes_mensuales)")}
@@ -870,11 +919,14 @@ _SQL_TQT_APROBADA = ("(EXISTS (SELECT 1 FROM tqt_prueba_confirmada pc WHERE pc.t
 _SKYTEC_OK = ("(SELECT COUNT(*) FROM skytec_candados sk WHERE sk.tarjeta_id = t.id "
               "AND ((sk.slot = 'R1' AND sk.mac = upper(p1.mac)) OR (sk.slot = 'R2' AND sk.mac = upper(p2.mac)))) >= 2")
 # FINALIZADA = R1+R2+R3 presentes y programadas (R1/R2 con MAC y firmware, R3 con firmware) + Skytec + prueba TQT aprobada (la aprobación de la R3 es un estado aparte)
+_SQL_FIN_MANUAL = "EXISTS (SELECT 1 FROM tqt_finalizada_manual fm WHERE fm.tarjeta_id = t.id)"   # v1.4.113
+# v1.4.113: también FINALIZADA a mano (`tqt_finalizada_manual`); una tarjeta que «no sirve» nunca lo está
 _SQL_FINALIZADA = (
+    f"(t.no_sirve_pcb_id IS NULL AND ({_SQL_FIN_MANUAL} OR "
     "(p1.id IS NOT NULL AND p2.id IS NOT NULL AND p3.id IS NOT NULL "
     "AND TRIM(COALESCE(p1.firmware, t.firmware_r1, '')) <> '' AND TRIM(COALESCE(p1.mac, '')) <> '' "
     "AND TRIM(COALESCE(p2.firmware, t.firmware_r2, '')) <> '' AND TRIM(COALESCE(p2.mac, '')) <> '' "
-    f"AND TRIM(COALESCE(p3.firmware, '')) <> '' AND {_SKYTEC_OK} AND {_SQL_TQT_APROBADA})")
+    f"AND TRIM(COALESCE(p3.firmware, '')) <> '' AND {_SKYTEC_OK} AND {_SQL_TQT_APROBADA})))")
 
 
 # ----------------------------------------------------------------------------- v1.4.112: fecha_finalizado = día en que quedó FINALIZADA
@@ -889,12 +941,14 @@ _SQL_FECHA_PRUEBA = ("COALESCE((SELECT date(MIN(r.updated), 'unixepoch', 'localt
 _SQL_FECHA_SKYTEC = "COALESCE((SELECT date(MAX(sk.creado_en)) FROM skytec_candados sk WHERE sk.tarjeta_id = t.id), '')"
 _FROM_FINALIZADA = ("FROM tarjetas_produccion t LEFT JOIN pcb_inventario p1 ON p1.id = t.pcb_r1_id "
                     "LEFT JOIN pcb_inventario p2 ON p2.id = t.pcb_r2_id LEFT JOIN pcb_inventario p3 ON p3.id = t.pcb_r3_id")
-_TABLAS_FINALIZADA = ("tarjetas_produccion", "pcb_inventario", "skytec_candados", "tqt_test_runs", "tqt_prueba_confirmada")
+_TABLAS_FINALIZADA = ("tarjetas_produccion", "pcb_inventario", "skytec_candados", "tqt_test_runs", "tqt_prueba_confirmada",
+                      "tqt_finalizada_manual")
 
 
 def _hay_tablas_finalizada(conn: sqlite3.Connection) -> bool:
     hay = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    return all(t in hay for t in _TABLAS_FINALIZADA)
+    return (all(t in hay for t in _TABLAS_FINALIZADA)
+            and "no_sirve_pcb_id" in {r[1] for r in conn.execute("PRAGMA table_info(tarjetas_produccion)")})
 
 
 def ids_finalizadas(conn: sqlite3.Connection) -> set:
@@ -915,7 +969,16 @@ def conciliar_fecha_finalizado(conn: sqlite3.Connection, recalcular: bool = Fals
     fecha = (f"MIN(date('now','localtime'), COALESCE(NULLIF(MAX({_SQL_FECHA_PRUEBA}, {_SQL_FECHA_SKYTEC}, {previa}), ''), "
              "date('now','localtime')))")
     selladas = 0
+    # v1.4.113: las FINALIZADAS a mano conservan su fecha (no se recalcula con Skytec/pruebas posteriores a la entrega);
+    # si no tienen, toman la entrega (`fecha_real`) o, sin ella, el día en que se marcaron.
+    manuales = {r[0] for r in conn.execute("SELECT tarjeta_id FROM tqt_finalizada_manual")}
     for tid in fin:
+        if tid in manuales:
+            cur = conn.execute("UPDATE tarjetas_produccion SET fecha_finalizado = (SELECT COALESCE(NULLIF(date(t.fecha_real), ''), date(fm.marcada_en)) "
+                               "FROM tarjetas_produccion t JOIN tqt_finalizada_manual fm ON fm.tarjeta_id = t.id WHERE t.id = ?) "
+                               "WHERE id = ? AND fecha_finalizado IS NULL", (tid, tid))
+            selladas += cur.rowcount
+            continue
         f = conn.execute(f"SELECT {fecha} AS f, t.fecha_finalizado AS antes FROM tarjetas_produccion t WHERE t.id = ?", (tid,)).fetchone()
         if f[1] is None or (recalcular and f[0] != f[1]):
             conn.execute("UPDATE tarjetas_produccion SET fecha_finalizado = ? WHERE id = ?", (f[0], tid))
@@ -960,6 +1023,8 @@ _SELECT_TARJETA = f"""
         {_cols_pcb('p2', 'R2')},
         {_cols_pcb('p3', 'R3')},
         ({_SQL_TQT_APROBADA}) AS _tqt_aprobada,
+        ({_SQL_FIN_MANUAL}) AS _fin_manual,
+        t.no_sirve_pcb_id, t.no_sirve_motivo, t.no_sirve_en, t.no_sirve_por,
         COALESCE(pr.soldadura, 'PENDIENTE') AS soldadura,
         COALESCE(pr.programacion, 'PENDIENTE') AS programacion,
         COALESCE(pr.prueba_pcb, 'PENDIENTE') AS prueba_pcb,
@@ -1003,12 +1068,21 @@ def _fila_a_tarjeta(row: sqlite3.Row) -> Dict[str, Any]:
     d["sin_mac"] = [r.upper() for r in ("r1", "r2") if d[r] and not d[r]["mac"]]
     d["aprobada"] = bool(d.pop("_tqt_aprobada", 0))   # última prueba TQT = 'aprobado'
     lleno = lambda v: bool(str(v or "").strip())
-    d["finalizada"] = bool(
+    d["finalizada_manual"] = bool(d.pop("_fin_manual", 0))   # v1.4.113: FINALIZADA confirmada a mano (no cuenta como ENTREGADA)
+    ns_id = d.pop("no_sirve_pcb_id", None)
+    ns_motivo, ns_en, ns_por = d.pop("no_sirve_motivo", None), d.pop("no_sirve_en", None), d.pop("no_sirve_por", None)
+    d["no_sirve"] = None   # v1.4.113: la tarjeta no sirve por una de sus placas
+    if ns_id:
+        placa = next((r for r in ("r1", "r2", "r3") if d[r] and d[r]["id"] == ns_id), None)
+        d["no_sirve"] = {"pcb_id": ns_id, "placa": placa.upper() if placa else None, "nombre": d[placa]["nombre"] if placa else None,
+                         "motivo": ns_motivo, "en": ns_en, "por": ns_por}
+    d["finalizada"] = not d["no_sirve"] and (d["finalizada_manual"] or bool(
         all(d[r] for r in ("r1", "r2", "r3"))
         and all(lleno(d[f"firmware_{r}"]) for r in ("r1", "r2", "r3")) and all(lleno(d[f"mac_{r}"]) for r in ("r1", "r2"))
-        and d["skytec"] and d["aprobada"])
+        and d["skytec"] and d["aprobada"]))
     # v1.4.112: ENTREGADA = FINALIZADA + entregada a almacén (fecha_real). Una fecha_real sin FINALIZADA no cuenta.
-    d["entregada"] = d["finalizada"] and lleno(d.get("fecha_real"))
+    # v1.4.113: las FINALIZADAS a mano no se muestran como ENTREGADA (pedido del usuario).
+    d["entregada"] = d["finalizada"] and not d["finalizada_manual"] and lleno(d.get("fecha_real"))
     # v1.4.98: qué le falta para quedar FINALIZADA, por placa (misma regla que `finalizada`; vacío si ya lo está).
     # La R3 no lleva MAC ni versión visible: solo «programada» (firmware interno no vacío) y «aprobada».
     falt: List[Dict[str, str]] = []
@@ -1059,7 +1133,7 @@ def list_tarjetas(
             if filtro == "FINALIZADA":   # v1.4.94: estado derivado (R3 aprobada + prueba TQT aprobada + Skytec + 3 placas programadas)
                 where.append(_SQL_FINALIZADA)
             elif filtro in ("ENTREGADA", "ENTREGADO"):   # v1.4.112: FINALIZADA + entregada a almacén
-                where.append(f"{_SQL_FINALIZADA} AND TRIM(COALESCE(t.fecha_real, '')) <> ''")
+                where.append(f"{_SQL_FINALIZADA} AND NOT {_SQL_FIN_MANUAL} AND TRIM(COALESCE(t.fecha_real, '')) <> ''")
             elif filtro == "PENDIENTE":
                 where.append("COALESCE(pr.estado_general, 'PENDIENTE') = 'PENDIENTE'")
             else:

@@ -719,6 +719,12 @@ class TarjetaDatos(BaseModel):
     operador: Optional[str] = Field(None, max_length=60)
 
 
+class TarjetaNoSirve(BaseModel):
+    """v1.4.113: la tarjeta no sirve por la placa de `ranura` (R1/R2/R3); `ranura` vacía quita la marca."""
+    ranura: Optional[str] = Field(None, max_length=2)
+    motivo: Optional[str] = Field(None, max_length=300)
+
+
 class AsignarPCB(BaseModel):
     ranura: str = Field(..., max_length=2)
     pcb_id: Optional[int] = None

@@ -209,6 +209,8 @@
      *  todo presente y con MAC -> completa. */
     function estadoTarjeta(t) {
         const x = t || {};
+        // v1.4.113: la tarjeta no sirve por una de sus placas: gana a todo (nunca es FINALIZADA)
+        if (x.no_sirve) return { key: 'no_sirve', label: 'NO SIRVE' + (x.no_sirve.placa ? ' · ' + x.no_sirve.placa : ''), kind: 'bad', icon: 'alert' };
         // v1.4.94: FINALIZADA (3 placas programadas + Skytec + prueba TQT aprobada; la R3 aprobada no es requisito; la calcula el backend) gana a todo
         if (x.finalizada) return { key: 'finalizada', programada: true, validada: !!x.validada, skytec: true, entregada: !!x.entregada, label: x.entregada ? 'FINALIZADA · ENTREGADA' : 'FINALIZADA', kind: 'final', icon: 'check' };   // v1.4.112: + ENTREGADA (entregada a almacén)
         const falta = ['r1', 'r2', 'r3'].filter((r) => !x[r]).map((r) => r.toUpperCase());

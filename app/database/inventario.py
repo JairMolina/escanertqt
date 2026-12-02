@@ -1047,7 +1047,13 @@ def _asignar_tx(c: sqlite3.Connection, tarjeta_id: int, ranura: str, pcb_id: Opt
     nueva = _pcb_para_ranura(c, pcb_id, ranura) if pcb_id else None
 
     if actual:
-        _liberar_pcb(c, actual, marcar_falla)
+        # v1.4.113: si sale la placa por la que la tarjeta «no sirve», sale como FALLA y la tarjeta deja de estar marcada
+        ns = c.execute("SELECT no_sirve_pcb_id FROM tarjetas_produccion WHERE id = ?", (tarjeta_id,)).fetchone()
+        es_mala = bool(ns and ns[0] == actual)
+        _liberar_pcb(c, actual, marcar_falla or es_mala)
+        if es_mala:
+            c.execute("UPDATE tarjetas_produccion SET no_sirve_pcb_id = NULL, no_sirve_motivo = NULL, no_sirve_en = NULL, "
+                      "no_sirve_por = NULL WHERE id = ?", (tarjeta_id,))
     if nueva:
         c.execute("UPDATE pcb_inventario SET estado_ciclo='ASIGNADA', updated_at=? WHERE id=?", (_ahora(), nueva["id"]))
     c.execute(f"UPDATE tarjetas_produccion SET {col} = ?, updated_at = ? WHERE id = ?", (pcb_id or None, _ahora(), tarjeta_id))
@@ -1115,7 +1121,8 @@ def marcar_falla(pcb_id: int, motivo: Optional[str] = None, reemplazo_id: Option
 
 def disolver_tarjeta(tarjeta_id: int, forzar: bool = False, operador: Optional[str] = None,
                      conn: Optional[sqlite3.Connection] = None, db_path: Optional[Path] = None) -> Dict[str, Any]:
-    """Deshace la tarjeta y devuelve sus PCB a DISPONIBLE. 409 si ya tiene pruebas avanzadas (salvo `forzar`)."""
+    """Deshace la tarjeta y devuelve sus PCB a DISPONIBLE. 409 si ya tiene pruebas avanzadas (salvo `forzar`).
+    v1.4.113: si la tarjeta «no sirve», la placa culpable queda FALLA y las demás vuelven a DISPONIBLE (sin pareja)."""
     def _e(c):
         t = db.get_tarjeta_by_id(tarjeta_id, c)
         if not t:
@@ -1124,14 +1131,47 @@ def disolver_tarjeta(tarjeta_id: int, forzar: bool = False, operador: Optional[s
         if avanzadas and not forzar:
             raise ConflictoError(f"La tarjeta {t['id_tarjeta_num']} ya tiene pruebas registradas ({', '.join(avanzadas)}). "
                                  "Confirma para disolverla de todos modos.")
-        liberadas = []
+        liberadas, fallas = [], []
+        mala = (t.get("no_sirve") or {}).get("pcb_id")
         for r in ("r1", "r2", "r3"):
             if t[r]:
-                _liberar_pcb(c, t[r]["id"], False)
-                liberadas.append(t[r]["nombre"])
+                falla = t[r]["id"] == mala
+                _liberar_pcb(c, t[r]["id"], falla)
+                (fallas if falla else liberadas).append(t[r]["nombre"])
+                if falla:
+                    db.log_evento("PCB_FALLA", t["lote_id"], t[r]["nombre"], (t["no_sirve"] or {}).get("motivo") or "no sirve", operador, conn=c)
+        c.execute("DELETE FROM tqt_finalizada_manual WHERE tarjeta_id = ?", (tarjeta_id,))
         c.execute("DELETE FROM tarjetas_produccion WHERE id = ?", (tarjeta_id,))
-        db.log_evento("TARJETA_DISUELTA", t["lote_id"], t["id_tarjeta_num"], ", ".join(liberadas), operador, conn=c)
-        return {"id": tarjeta_id, "id_tarjeta_num": t["id_tarjeta_num"], "lote_id": t["lote_id"], "liberadas": liberadas}
+        db.log_evento("TARJETA_DISUELTA", t["lote_id"], t["id_tarjeta_num"],
+                      ", ".join(liberadas) + (f" · FALLA: {', '.join(fallas)}" if fallas else ""), operador, conn=c)
+        return {"id": tarjeta_id, "id_tarjeta_num": t["id_tarjeta_num"], "lote_id": t["lote_id"], "liberadas": liberadas, "fallas": fallas}
+    return db._con_conn(conn, db_path, _e, escribe=True)
+
+
+def marcar_no_sirve(tarjeta_id: int, ranura: Optional[str], motivo: Optional[str] = None, operador: Optional[str] = None,
+                    conn: Optional[sqlite3.Connection] = None, db_path: Optional[Path] = None) -> Dict[str, Any]:
+    """v1.4.113: marca la tarjeta completa como «no sirve» por la placa de `ranura` (R1/R2/R3); `ranura=None` quita la marca.
+    La tarjeta deja de ser FINALIZADA. Al desemparejarla, solo esa placa queda FALLA."""
+    def _e(c):
+        t = db.get_tarjeta_by_id(tarjeta_id, c)
+        if not t:
+            raise NoEncontradoError(f"Tarjeta con ID {tarjeta_id} no encontrada.")
+        if ranura is None:
+            c.execute("UPDATE tarjetas_produccion SET no_sirve_pcb_id = NULL, no_sirve_motivo = NULL, no_sirve_en = NULL, "
+                      "no_sirve_por = NULL, updated_at = ? WHERE id = ?", (_ahora(), tarjeta_id))
+            db.log_evento("TARJETA_DATOS", t["lote_id"], t["id_tarjeta_num"], "Quitada la marca «no sirve»", operador, conn=c)
+            return db.get_tarjeta_by_id(tarjeta_id, c)
+        rn = str(ranura).strip().upper()
+        if rn not in RANURAS:
+            raise ValueError(f"Ranura inválida: '{ranura}'. Debe ser R1, R2 o R3.")
+        p = t[rn.lower()]
+        if not p:
+            raise ValueError(f"La tarjeta {t['id_tarjeta_num']} no tiene {rn}.")
+        mot = (motivo or "").strip()[:300] or f"La {rn} no sirve."
+        c.execute("UPDATE tarjetas_produccion SET no_sirve_pcb_id = ?, no_sirve_motivo = ?, no_sirve_en = ?, no_sirve_por = ?, "
+                  "updated_at = ? WHERE id = ?", (p["id"], mot, _ahora(), operador or "", _ahora(), tarjeta_id))
+        db.log_evento("TARJETA_DATOS", t["lote_id"], t["id_tarjeta_num"], f"No sirve: {p['nombre']} · {mot}", operador, conn=c)
+        return db.get_tarjeta_by_id(tarjeta_id, c)
     return db._con_conn(conn, db_path, _e, escribe=True)
 
 
@@ -1149,7 +1189,7 @@ def disolver_masivo(ids: Optional[List[int]] = None, todas: bool = False, lote_i
             objetivo = [r[0] for r in c.execute("SELECT id FROM tarjetas_produccion WHERE lote_id = ? ORDER BY id", (lid,))]
         else:
             objetivo = list(dict.fromkeys(ids))
-        disueltas, omitidas, liberadas = [], [], 0
+        disueltas, omitidas, liberadas, fallas = [], [], 0, 0
         for tid in objetivo:
             try:
                 r = disolver_tarjeta(tid, forzar, operador, conn=c)
@@ -1158,7 +1198,8 @@ def disolver_masivo(ids: Optional[List[int]] = None, todas: bool = False, lote_i
                 continue
             disueltas.append(r)
             liberadas += len(r["liberadas"])
-        return {"disueltas": disueltas, "omitidas": omitidas, "liberadas": liberadas}
+            fallas += len(r.get("fallas") or [])
+        return {"disueltas": disueltas, "omitidas": omitidas, "liberadas": liberadas, "fallas": fallas}
     return db._con_conn(conn, db_path, _e, escribe=True)
 
 

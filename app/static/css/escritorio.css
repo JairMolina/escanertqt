@@ -123,6 +123,9 @@ table.esc-t { width: 100%; border-collapse: separate; border-spacing: 0; font-si
 .esc-tconteo { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
 .esc-tconteo b { font-family: var(--font-mono); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 .esc-tconteo .sel[data-on="1"], .esc-tconteo .sel[data-on="1"] b { color: var(--accent-text); }
+.esc-nosirve { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--bad, #d33); border-radius: var(--r-2); color: var(--text); background: color-mix(in srgb, var(--bad, #d33) 10%, transparent); }
+.esc-nosirve > div { display: flex; flex-direction: column; gap: 2px; }
+.esc-nosirve span { color: var(--muted); font-size: 13px; }
 .esc-mas { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--line); }
 @container (max-width: 980px) { .c-2 { display: none; } }
 @container (max-width: 760px) { .c-3 { display: none; } }

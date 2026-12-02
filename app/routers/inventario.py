@@ -16,6 +16,7 @@ from app.database.models import (
     AjustesUpdate,
     AprobarPCB,
     AsignarPCB,
+    TarjetaNoSirve,
     DisolverMasivo,
     ConfirmarRecepcion,
     EmparejarAuto,
@@ -369,6 +370,16 @@ async def alta_skytec(tarjeta_id: int, request: Request):
 async def asignar_pcb(tarjeta_id: int, payload: AsignarPCB):
     tarjeta = await _run(inv.asignar_pcb, tarjeta_id, payload.ranura, payload.pcb_id, payload.marcar_falla,
                          payload.conservar_pruebas, payload.operador)
+    await _notificar_tarjeta(tarjeta)
+    return tarjeta
+
+
+@router.put("/tarjetas/{tarjeta_id}/no-sirve", summary="Marcar (o desmarcar) la tarjeta como «no sirve» por una de sus placas")
+async def no_sirve_tarjeta(tarjeta_id: int, payload: TarjetaNoSirve, request: Request):
+    """v1.4.113: la tarjeta completa queda «no sirve» (deja de ser FINALIZADA); al desemparejarla solo esa placa queda FALLA."""
+    operador = usuarios.validar_sesion(request.cookies.get(usuarios.COOKIE))['email']
+    tarjeta = await _run(inv.marcar_no_sirve, tarjeta_id, payload.ranura or None, payload.motivo, operador)
+    await run_in_threadpool(inventario_tqtr.consumir_por_evento)   # puede dejar de ser FINALIZADA
     await _notificar_tarjeta(tarjeta)
     return tarjeta
 
