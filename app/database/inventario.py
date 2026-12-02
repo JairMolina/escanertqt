@@ -1151,6 +1151,9 @@ def disolver_tarjeta(tarjeta_id: int, forzar: bool = False, operador: Optional[s
                 if falla:
                     db.log_evento("PCB_FALLA", t["lote_id"], t[r]["nombre"], (t["no_sirve"] or {}).get("motivo") or "no sirve", operador, conn=c)
         c.execute("DELETE FROM tqt_finalizada_manual WHERE tarjeta_id = ?", (tarjeta_id,))
+        # v1.4.114: una devolución abierta se cierra (queda en el historial con el número de tarjeta)
+        c.execute("UPDATE tqt_devoluciones SET cerrada_en = ?, cerrada_por = ?, cierre = 'tarjeta desemparejada' "
+                  "WHERE tarjeta_id = ? AND cerrada_en IS NULL", (_ahora(), operador or "", tarjeta_id))
         c.execute("DELETE FROM tarjetas_produccion WHERE id = ?", (tarjeta_id,))
         db.log_evento("TARJETA_DISUELTA", t["lote_id"], t["id_tarjeta_num"],
                       ", ".join(liberadas) + (f" · FALLA: {', '.join(fallas)}" if fallas else ""), operador, conn=c)

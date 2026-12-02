@@ -91,6 +91,7 @@ class TestDevolucionTqt(unittest.TestCase):
         self.assertIsNone(t["devolucion"])
         self.assertTrue(t["entregada"])
         self.assertEqual(t["fecha_real"], "2026-11-20")
+        self.assertEqual(t["devoluciones"], 0)   # la cancelada no cuenta
         self.assertEqual(self.c.delete(f"/api/tarjetas/{tid}/devolucion").status_code, 409)
 
     def test_desemparejar_con_pruebas_tqt_conserva_el_historial(self):
@@ -105,6 +106,16 @@ class TestDevolucionTqt(unittest.TestCase):
             self.assertIsNone(c.execute("SELECT 1 FROM tarjetas_produccion WHERE id = ?", (tid,)).fetchone())
             self.assertEqual(c.execute("SELECT COUNT(*) FROM tqt_test_runs WHERE requested_card IS NULL AND result = 'fallido' "
                                        "AND operator = 'test'").fetchone()[0] >= 1, True)
+
+    def test_desemparejar_devuelta_cierra_la_devolucion(self):
+        tid, *_ = self._entregada()
+        self.assertEqual(self.c.post(f"/api/tarjetas/{tid}/devolucion", json={"motivo": "falla"}).status_code, 200)
+        inv.disolver_tarjeta(tid, forzar=True)
+        with db.get_db() as c:
+            r = c.execute("SELECT tarjeta_id, cerrada_en, cierre FROM tqt_devoluciones WHERE motivo = 'falla' ORDER BY id DESC").fetchone()
+        self.assertIsNone(r[0])
+        self.assertIsNotNone(r[1])
+        self.assertEqual(r[2], "tarjeta desemparejada")
 
     def test_no_desempareja_con_prueba_en_curso(self):
         tid, *_ = _base.TestR3AprobadaFinalizada._tarjeta(self)

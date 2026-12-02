@@ -520,7 +520,9 @@ class ExcelSyncEngine:
                     c.execute(
                         "UPDATE tarjetas_produccion SET firmware_r1 = COALESCE(?, firmware_r1), firmware_r2 = COALESCE(?, firmware_r2), "
                         "semana_produccion = COALESCE(?, semana_produccion), fecha_proyectada = COALESCE(?, fecha_proyectada), "
-                        "fecha_real = COALESCE(?, fecha_real), fecha_llegada = COALESCE(?, fecha_llegada), "
+                        # v1.4.114: una tarjeta devuelta (en revisión) no recupera su entrega anterior desde el Excel
+                        "fecha_real = CASE WHEN EXISTS (SELECT 1 FROM tqt_devoluciones dv WHERE dv.tarjeta_id = tarjetas_produccion.id "
+                        "AND dv.cerrada_en IS NULL) THEN fecha_real ELSE COALESCE(?, fecha_real) END, fecha_llegada = COALESCE(?, fecha_llegada), "
                         "fecha_finalizado = COALESCE(?, fecha_finalizado), gabinete = COALESCE(?, gabinete), updated_at = ? WHERE id = ?",
                         (str(fw1) if fw1 else None, str(fw2) if fw2 else None, semana, fmt(fecha_p), fmt(fecha_r),
                          fmt(fecha_l), fmt(fecha_f), gab, now_str, tarjeta_id))

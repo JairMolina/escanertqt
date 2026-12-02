@@ -673,16 +673,16 @@ def _fk_tarjeta_sin_bloqueo(conn: sqlite3.Connection) -> List[str]:
         fks = [f for f in conn.execute(f"PRAGMA foreign_key_list('{tabla}')") if f[2] == "tarjetas_produccion"]
         if fks and all(f[6] in ("SET NULL", "CASCADE") for f in fks):
             continue
-        sql = fila[0]
+        sql = original = fila[0]
         for pat in patrones:
             def _sin_bloqueo(m, tabla=tabla):
                 txt = re.sub(r"\s+NOT\s+NULL", "", m.group(0))
                 return txt + (" ON DELETE CASCADE" if tabla == "tqt_prueba_confirmada" else " ON DELETE SET NULL")
             sql = re.sub(pat + r"(?!\s+ON\s+DELETE)", _sin_bloqueo, sql, count=1)
+        if sql == original:   # el DDL real no casa con los patrones: no reconstruir (evita repetirlo en cada arranque)
+            continue
         nueva = f"_fknueva_{tabla}"
         sql_nueva = re.sub(r"^CREATE\s+TABLE\s+(IF\s+NOT\s+EXISTS\s+)?[\"\[`]?" + tabla + r"[\"\]`]?", f"CREATE TABLE {nueva}", sql, count=1)
-        if sql_nueva == sql:
-            continue
         extras = [r[0] for r in conn.execute("SELECT sql FROM sqlite_master WHERE tbl_name=? AND type IN ('index','trigger') AND sql IS NOT NULL", (tabla,))]
         conn.execute("PRAGMA foreign_keys = OFF")
         conn.execute("BEGIN IMMEDIATE")
@@ -1117,7 +1117,7 @@ _SELECT_TARJETA = f"""
         t.no_sirve_pcb_id, t.no_sirve_motivo, t.no_sirve_en, t.no_sirve_por,
         dv.id AS _dev_id, dv.motivo AS _dev_motivo, dv.recibida_fecha AS _dev_fecha, dv.recibida_por AS _dev_por,
         dv.fecha_entrega_previa AS _dev_previa,
-        (SELECT COUNT(*) FROM tqt_devoluciones d2 WHERE d2.tarjeta_id = t.id) AS _dev_total,
+        (SELECT COUNT(*) FROM tqt_devoluciones d2 WHERE d2.tarjeta_id = t.id AND COALESCE(d2.cierre, '') NOT LIKE 'cancelada%') AS _dev_total,
         COALESCE(pr.soldadura, 'PENDIENTE') AS soldadura,
         COALESCE(pr.programacion, 'PENDIENTE') AS programacion,
         COALESCE(pr.prueba_pcb, 'PENDIENTE') AS prueba_pcb,
