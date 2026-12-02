@@ -163,8 +163,39 @@
             }
 
             // ---------------------------------------------------------------- Dashboard
-            function kpi(label, valor, kind, sub) {
-                return h('div', { class: 'esc-kpi', dataset: { k: kind || '' } }, h('span', { class: 'l' }, label), h('span', { class: 'v' }, fmt(valor)), sub ? h('span', { class: 's' }, sub) : null);
+            // v1.4.116: «porque» = líneas con los elementos relacionados que explican el número (se abre en «Por qué»)
+            function kpi(label, valor, kind, sub, porque) {
+                const pq = (porque || []).filter(Boolean);
+                return h('div', { class: 'esc-kpi', dataset: { k: kind || '' } }, h('span', { class: 'l' }, label), h('span', { class: 'v' }, fmt(valor)),
+                    sub ? h('span', { class: 's' }, sub) : null,
+                    pq.length ? h('details', { class: 'itq-pq' }, h('summary', null, 'Por qué'),
+                        h('ul', null, ...pq.map((x) => (Array.isArray(x) ? h('li', { class: 'itq-pq-' + x[0] }, x[1]) : h('li', null, x))))) : null);
+            }
+            const corto = (s) => String(s || '').split(' | ')[0];
+            function porGrupo(d, g) {
+                return d.componentes.filter((f) => f.grupo === g && f.en_dashboard && f.ensambles !== null && f.ensambles !== undefined)
+                    .sort((a, b) => a.ensambles - b.ensambles);
+            }
+            function lineaEns(f, lim, por) {
+                const t = `${f.descripcion}: ${fmt(f.disponible)} ${f.unidad || ''} ÷ ${fmt(f.cantidad_ensamble)} por ${por || 'tarjeta'} = ${fmt(f.ensambles)}`;
+                return lim ? ['lim', t + ' ← limita'] : t;
+            }
+            function porquePcba(d, g) {
+                const fs = porGrupo(d, g);
+                if (!fs.length) return { sub: 'sin componentes que cuenten', pq: [] };
+                return { sub: `limita: ${corto(fs[0].descripcion)}`, pq: [`Lo que alcanza a armarse con el material que queda; manda el más escaso de ${grupoNombre(g)}:`]
+                    .concat(fs.map((f) => lineaEns(f, f.ensambles === fs[0].ensambles))) };
+            }
+            function porqueGab(d, clave) {
+                const fs = ((d.gabinete_componentes || {})[clave] || []).map((n) => d.componentes.find((f) => f.descripcion === n)).filter(Boolean);
+                const v = d[clave]; const fin = d.producto_final_posible;
+                return ['Gabinete + actuador con el material que queda (no incluye las PCBA):'].concat(
+                    fs.map((f) => lineaEns(f, f.ensambles === v, 'armado')),
+                    v !== null && v !== undefined && fin !== null && fin !== undefined ? [`Con las PCBA (TQT R1 + R2 + R3 = ${fmt(fin)}) alcanzan ${fmt(Math.min(v, fin))} completos.`] : []);
+            }
+            function porqueMov(d, f) {
+                const xs = (d.por_tipo || []).filter((t) => f(t.efecto));
+                return xs.length ? xs.map((t) => `${t.movimiento}: ${fmt(t.movimientos)} movimiento${t.movimientos === 1 ? '' : 's'} · ${fmt(t.cantidad)} en total`) : ['ninguno'];
             }
             const kindN = (n) => (n === null || n === undefined ? '' : n <= 0 ? 'bad' : n < 5 ? 'warn' : 'ok');
             function bloque(titulo, ...kids) { return h('section', { class: 'esc-blk' }, h('div', { class: 'esc-h' }, h('h2', null, titulo)), ...kids); }
@@ -180,26 +211,65 @@
                         d.stock.items.map((x) => x.descripcion).join(', '), d.stock.a_comprar > d.stock.items.length ? '…' : '', ' ',
                         h('button', { class: 'btn btn-sm', type: 'button', onclick: () => irTab('stock') }, 'Ver qué comprar')));
                 }
-                out.push(bloque('Producto final posible', h('div', { class: 'esc-kpis', dataset: { n: 6 } },
-                    kpi('TQT R1 + R2 + R3', d.producto_final_posible, kindN(d.producto_final_posible), 'mínimo de las tres PCBA'),
-                    kpi('PCBA posibles · R1', pc.R1, kindN(pc.R1)), kpi('PCBA posibles · R2', pc.R2, kindN(pc.R2)), kpi('PCBA posibles · R3', pc.R3, kindN(pc.R3)),
-                    kpi('Quintalock', d.quintalock, kindN(d.quintalock), 'caja + actuador'), kpi('Translock', d.translock, kindN(d.translock), 'caja + actuador'))));
+                const pqG = { R1: porquePcba(d, 'R1'), R2: porquePcba(d, 'R2'), R3: porquePcba(d, 'R3') };
+                const gMin = ['R1', 'R2', 'R3'].filter((g) => pc[g] !== null && pc[g] !== undefined && pc[g] === d.producto_final_posible);
+                out.push(bloque('Producto final posible (con el material que queda, no son tarjetas ya armadas)', h('div', { class: 'esc-kpis', dataset: { n: 6 } },
+                    kpi('TQT R1 + R2 + R3', d.producto_final_posible, kindN(d.producto_final_posible),
+                        gMin.length ? `mínimo de las tres PCBA · limita ${gMin.join(' y ')}` : 'mínimo de las tres PCBA',
+                        ['Un juego completo necesita las tres PCBA; manda la que alcanza para menos:']
+                            .concat(['R1', 'R2', 'R3'].map((g) => (gMin.includes(g) ? ['lim', `${g}: ${fmt(pc[g])} (${pqG[g].sub}) ← limita`] : `${g}: ${fmt(pc[g])} (${pqG[g].sub})`)))),
+                    kpi('PCBA posibles · R1', pc.R1, kindN(pc.R1), pqG.R1.sub, pqG.R1.pq),
+                    kpi('PCBA posibles · R2', pc.R2, kindN(pc.R2), pqG.R2.sub, pqG.R2.pq),
+                    kpi('PCBA posibles · R3', pc.R3, kindN(pc.R3), pqG.R3.sub, pqG.R3.pq),
+                    kpi('Quintalock', d.quintalock, kindN(d.quintalock), 'caja + actuador', porqueGab(d, 'quintalock')),
+                    kpi('Translock', d.translock, kindN(d.translock), 'caja + actuador', porqueGab(d, 'translock')))));
+                const grupos = Object.keys(d.grupos || {});
+                const neutros = (d.por_tipo || []).filter((t) => !t.efecto).reduce((a, t) => a + t.movimientos, 0);
                 out.push(bloque('Movimientos', h('div', { class: 'esc-kpis', dataset: { n: 5 } },
-                    kpi('Registros', k.movimientos, 'info'), kpi('Suman existencia', k.entradas, 'ok'), kpi('Salidas', k.salidas, ''),
-                    kpi('Componentes', k.componentes, ''), kpi('En alerta', k.alertas, k.alertas ? 'warn' : 'ok', k.alertas ? 'ver lista a la derecha' : 'todo con existencia'))));
+                    kpi('Registros', k.movimientos, 'info', 'movimientos capturados (no son tarjetas)',
+                        [`Suman existencia: ${fmt(k.entradas)}`, `Salidas: ${fmt(k.salidas)}`, neutros ? `Sin efecto en la existencia: ${fmt(neutros)}` : null,
+                            'El consumo de las tarjetas FINALIZADAS se descuenta aparte (no es un registro).']),
+                    kpi('Suman existencia', k.entradas, 'ok', 'movimientos que suman', porqueMov(d, (e) => e > 0)),
+                    kpi('Salidas', k.salidas, '', 'movimientos que restan', porqueMov(d, (e) => e < 0)),
+                    kpi('Componentes', k.componentes, '', 'en el catálogo',
+                        grupos.map((g) => { const fs = d.componentes.filter((f) => f.grupo === g); return `${grupoNombre(g)}: ${fs.length} (${fs.filter((f) => f.en_dashboard).length} cuentan para las PCBA posibles)`; })
+                            .concat(d.componentes.some((f) => !grupos.includes(f.grupo)) ? [`Otros: ${d.componentes.filter((f) => !grupos.includes(f.grupo)).length}`] : [])),
+                    kpi('En alerta', k.alertas, k.alertas ? 'warn' : 'ok', k.alertas ? 'ver lista a la derecha' : 'todo con existencia',
+                        k.alertas ? (d.alertas || []).map((f) => `${f.descripcion}: ${{ agotado: 'agotado', insuficiente: 'no alcanza para una', bajo: 'en stock mínimo' }[f.estado] || f.estado} · quedan ${fmt(f.disponible)} ${f.unidad || ''}`)
+                            : ['Ningún componente agotado, insuficiente para una tarjeta ni en su stock mínimo.']))));
                 const cs = d.costos;
                 if (cs) {
                     out.push(bloque(`Costos (MXN) · producto ${cs.parametros.producto} · tipo de cambio ${fmt(cs.parametros.tipo_cambio)}`, h('div', { class: 'esc-kpis', dataset: { n: 4 } },
-                        kpi('Costo por armado', mxn(cs.armado.total), 'info', 'R1 + R2 + R3 + gabinete y actuador'),
-                        kpi('Inventario en existencia', mxn(cs.valor_existencia), '', 'disponible × costo unitario'),
-                        kpi('Armados que alcanzan', cs.armados_posibles.cantidad, kindN(cs.armados_posibles.cantidad), `cuestan ${mxn(cs.armados_posibles.costo)}`),
-                        kpi('Producido', mxn(cs.producido.costo), '', `${cs.producido.tarjetas} tarjeta${cs.producido.tarjetas === 1 ? '' : 's'} finalizada${cs.producido.tarjetas === 1 ? '' : 's'}`))));
+                        kpi('Costo por armado', mxn(cs.armado.total), 'info', 'R1 + R2 + R3 + gabinete y actuador',
+                            [`Producto de costeo: ${cs.parametros.producto} (se cambia en Costos).`]
+                                .concat(Object.entries(cs.armado.por_grupo || {}).filter(([, v]) => v).map(([g, v]) => `${g}: ${mxn(v)}`))),
+                        kpi('Inventario en existencia', mxn(cs.valor_existencia), '', 'disponible × costo unitario',
+                            (cs.valor_top || []).map((x) => `${x.componente}: ${fmt(x.disponible)} ${x.unidad || ''} × ${mxn(x.costo_unitario_mxn)} = ${mxn(x.valor)}`)
+                                .concat(cs.valor_resto ? [`y ${cs.valor_resto} material${cs.valor_resto === 1 ? '' : 'es'} más (pestaña Costos)`] : [])),
+                        kpi('Armados que alcanzan', cs.armados_posibles.cantidad, kindN(cs.armados_posibles.cantidad), `cuestan ${mxn(cs.armados_posibles.costo)}`,
+                            [`TQT R1 + R2 + R3: ${fmt(d.producto_final_posible)}`,
+                                `Gabinete + actuador ${cs.parametros.producto}: ${fmt(cs.parametros.producto === 'Translock' ? d.translock : d.quintalock)}`,
+                                ['lim', `Se toma el menor: ${fmt(cs.armados_posibles.cantidad)}`],
+                                `${fmt(cs.armados_posibles.cantidad)} × ${mxn(cs.armado.total)} = ${mxn(cs.armados_posibles.costo)}`]),
+                        kpi('Producido', mxn(cs.producido.costo), '', `${cs.producido.tarjetas} tarjeta${cs.producido.tarjetas === 1 ? '' : 's'} finalizada${cs.producido.tarjetas === 1 ? '' : 's'}`,
+                            Object.entries(cs.producido.por_gabinete || {}).map(([g, n]) => `${g}: ${fmt(n)} × ${mxn(((cs.por_variante || {})[g] || {}).total)} = ${mxn(n * (((cs.por_variante || {})[g] || {}).total || 0))}`)
+                                .concat(['Cada tarjeta FINALIZADA con el costo por armado de su gabinete.'])))));
                 }
                 if (d.consumo) {
                     out.push(bloque(`Consumo de materiales por tarjeta (desde ${d.consumo.consumo_desde})`, h('div', { class: 'esc-kpis', dataset: { n: 4 } },
-                        kpi('Tarjetas con consumo', d.consumo.tarjetas, 'info', d.consumo.disueltas ? `${d.consumo.disueltas} disuelta${d.consumo.disueltas === 1 ? "" : "s"}` : 'ninguna disuelta'),
-                        kpi('Costo estándar', mxn(d.consumo.costo_estandar), ''), kpi('Costo real', mxn(d.consumo.costo_real), ''),
-                        kpi('Merma', mxn(d.consumo.merma_costo), d.consumo.merma_costo > 0 ? 'warn' : 'ok'))));
+                        kpi('Tarjetas con consumo', d.consumo.tarjetas, 'info', d.consumo.disueltas ? `${d.consumo.disueltas} disuelta${d.consumo.disueltas === 1 ? "" : "s"}` : 'ninguna disuelta',
+                            [d.consumo.finalizadas !== undefined ? `FINALIZADAS: ${fmt(d.consumo.finalizadas)}` : null,
+                                `Con material descontado por tarjeta: ${fmt(d.consumo.tarjetas)}`,
+                                d.consumo.sin_consumo_base ? `${fmt(d.consumo.sin_consumo_base)} sin consumo por tarjeta: su material ya se había descontado con salidas en el registro antes del ${d.consumo.consumo_desde} (línea base)` : null,
+                                d.consumo.sin_consumo_otras ? ['lim', `${fmt(d.consumo.sin_consumo_otras)} FINALIZADA${d.consumo.sin_consumo_otras === 1 ? '' : 'S'} sin consumo ni línea base (revisa la pestaña Consumo)`] : null,
+                                d.consumo.disueltas ? `${fmt(d.consumo.disueltas)} disuelta${d.consumo.disueltas === 1 ? '' : 's'} o borrada${d.consumo.disueltas === 1 ? '' : 's'}: tuvo consumo y ya no está FINALIZADA` : null]),
+                        kpi('Costo estándar', mxn(d.consumo.costo_estandar), '', 'cantidad de la BOM × costo unitario',
+                            [`Suma, en las ${fmt(d.consumo.tarjetas)} tarjetas con consumo, de lo que la BOM dice que lleva cada material por su costo unitario.`]),
+                        kpi('Costo real', mxn(d.consumo.costo_real), '', 'cantidad real × costo unitario',
+                            ['Igual, pero con la cantidad real capturada en cada tarjeta (pestaña Consumo); si no se corrigió, es la de la BOM.']),
+                        kpi('Merma', mxn(d.consumo.merma_costo), d.consumo.merma_costo > 0 ? 'warn' : 'ok', 'real − estándar',
+                            [`${mxn(d.consumo.costo_real)} − ${mxn(d.consumo.costo_estandar)} = ${mxn(d.consumo.merma_costo)}`,
+                                d.consumo.merma_costo > 0 ? 'Se usó más material del que marca la BOM; el detalle por tarjeta está en la pestaña Consumo.' : 'Ninguna tarjeta usó más material del que marca la BOM.']))));
                 }
                 if (d.sin_coincidencia && d.sin_coincidencia.length) {
                     out.push(T.banner('warn', 'alert', h('b', null, 'Modelos del registro sin componente: '), d.sin_coincidencia.join(', '), '. No cuentan en el dashboard; usa exactamente el Tipo / Modelo del catálogo.'));

@@ -661,6 +661,18 @@ class TestValidacionV1115(unittest.TestCase):
         self.assertFalse([c.coordinate for c in celdas if c.data_type == "f"])
         self.assertTrue(any(c.value == '=HYPERLINK("http://x")' for c in celdas))
 
+    def test_dashboard_trae_el_porque(self):
+        """v1.4.116: cada casilla del dashboard explica su número con sus elementos relacionados."""
+        d = svc.dashboard(db_path=self.path)
+        nombres = {f["descripcion"] for f in d["componentes"]}
+        for clave in ("quintalock", "translock"):
+            self.assertTrue(set(d["gabinete_componentes"][clave]) <= nombres)
+        top = d["costos"]["valor_top"]
+        self.assertLessEqual(len(top), 6)
+        self.assertEqual([x["valor"] for x in top], sorted((x["valor"] for x in top), reverse=True))
+        con = d["consumo"]
+        self.assertEqual(con["finalizadas"], con["tarjetas"] + con["sin_consumo_base"] + con["sin_consumo_otras"])
+
 
 class TestV1339(unittest.TestCase):
     """Unidades del silicón/catalizador, ajuste de sensores, stock mínimo y aviso por correo una sola vez por cruce."""

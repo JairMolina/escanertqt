@@ -1,5 +1,14 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.116 — 2026-12-02
+
+Inventario TQTR · Dashboard: cada casilla trae «Por qué» con sus elementos relacionados.
+- PCBA posibles R1/R2/R3: qué material limita y la cuenta de cada componente (disponible ÷ cantidad por tarjeta). Aclara que son tarjetas que alcanzan a armarse con el material que queda, no tarjetas ya armadas.
+- TQT R1 + R2 + R3, Quintalock, Translock, Armados que alcanzan: qué grupo o pieza manda y cómo se combinan.
+- Registros, Suman existencia, Salidas, Componentes, En alerta: desglose por tipo de movimiento, por grupo y la lista de alertas.
+- Costos: costo por armado por grupo, los materiales que más valen en existencia, producido por gabinete.
+- Consumo: FINALIZADAS = con consumo por tarjeta + las de línea base (descontadas con salidas antes de consumo_desde) + otras; fórmulas de costo estándar, real y merma.
+
 ## v1.4.115 — 2026-12-02
 
 Auditoría de Inventario TQTR con 4 agentes (lógica de stock, API/validación, frontend, QA visual escritorio+móvil):

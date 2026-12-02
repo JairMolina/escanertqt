@@ -451,6 +451,7 @@ def _calcular(c) -> Dict[str, Any]:
         "producto_final_posible": final,
         "quintalock": min_de(CAJA_QUINTALOCK, ACTUADOR),
         "translock": min_de(CAJA_TRANSLOCK, ACTUADOR),
+        "gabinete_componentes": {"quintalock": [CAJA_QUINTALOCK, ACTUADOR], "translock": [CAJA_TRANSLOCK, ACTUADOR]},   # v1.4.116: el porqué
         "productos": prod_bom,
         "alertas": alertas,
         "sin_coincidencia": sin_match,
@@ -469,7 +470,20 @@ def dashboard(db_path: Optional[Path] = None) -> Dict[str, Any]:
         out["recientes"] = [dict(r) for r in c.execute("SELECT * FROM inv_tqtr_movimientos ORDER BY COALESCE(fecha_entrada,'') DESC, id DESC LIMIT 10")]
         cos = _calcular_costos(c, out)
         out["costos"] = {k: v for k, v in cos.items() if k != "items"}
-        out["consumo"] = _resumen_consumos(c)["totales"]
+        # v1.4.116: el porqué de «Inventario en existencia»: los materiales que más valen
+        val = sorted((i for i in cos["items"] if i.get("valor_existencia")), key=lambda i: -i["valor_existencia"])
+        out["costos"]["valor_top"] = [{"componente": i["componente"] or i["descripcion"], "disponible": i["disponible"], "unidad": i["unidad_inventario"],
+                                       "costo_unitario_mxn": i["costo_unitario_mxn"], "valor": i["valor_existencia"]} for i in val[:6]]
+        out["costos"]["valor_resto"] = max(0, len(val) - 6)
+        res = _resumen_consumos(c)
+        out["consumo"] = res["totales"]
+        # v1.4.116: por qué no todas las FINALIZADAS tienen consumo por tarjeta
+        fin = db.ids_finalizadas(c)
+        con = {i["tarjeta_id"] for i in res["items"] if i["estado"] == "activa"}
+        base = {r[0] for r in c.execute("SELECT DISTINCT tarjeta_id FROM inv_tqtr_consumo_base")}
+        sin = fin - con
+        out["consumo"].update({"finalizadas": len(fin), "sin_consumo_base": len(sin & base), "sin_consumo_otras": len(sin - base),
+                               "anteriores": sum(1 for i in res["items"] if i["estado"] == "anterior")})
         stk = _calcular_stock(c)
         out["stock"] = {"a_comprar": len(stk["a_comprar"]), "items": stk["a_comprar"][:8]}
     return out
