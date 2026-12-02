@@ -210,7 +210,7 @@
     function estadoTarjeta(t) {
         const x = t || {};
         // v1.4.94: FINALIZADA (3 placas programadas + Skytec + prueba TQT aprobada; la R3 aprobada no es requisito; la calcula el backend) gana a todo
-        if (x.finalizada) return { key: 'finalizada', programada: true, validada: !!x.validada, skytec: true, label: 'FINALIZADA', kind: 'final', icon: 'check' };
+        if (x.finalizada) return { key: 'finalizada', programada: true, validada: !!x.validada, skytec: true, entregada: !!x.entregada, label: x.entregada ? 'FINALIZADA · ENTREGADA' : 'FINALIZADA', kind: 'final', icon: 'check' };   // v1.4.111: + ENTREGADA (entregada a almacén)
         const falta = ['r1', 'r2', 'r3'].filter((r) => !x[r]).map((r) => r.toUpperCase());
         const sm = x.sin_mac || [];
         if (falta.includes('R1') || falta.includes('R2')) return { key: 'incompleta', label: 'Falta ' + falta.join(', '), kind: 'warn', icon: 'alert' };
@@ -227,8 +227,12 @@
     function tarjetaProgramada(t) { const x = t || {}; return !!(x.r1 && x.r2 && x.r3) && ['r1', 'r2', 'r3'].every((r) => programada(conFw(x, r))); }
     /** Filtro por estado: 'programada' es derivado; el resto usa estadoTarjeta().key. */
     // 'validada' = t.validada del backend (v1.3.65: confirmada en Pruebas y validación › Placas validadas)
-    const cumpleEstado = (t, key) => !key || (key === 'programada' ? tarjetaProgramada(t) : key === 'r1r2' ? r1r2Programadas(t) : key === 'validada' ? !!(t && t.validada) : key === 'finalizada' ? !!(t && t.finalizada) : estadoTarjeta(t).key === key);
-    const TARJETA_ESTADOS = [{ key: 'incompleta', label: 'Falta placa' }, { key: 'sin_mac', label: 'Sin MAC' }, { key: 'r1r2', label: 'R1 y R2 programadas' }, { key: 'programada', label: 'Programadas (R1+R2+R3)' }, { key: 'validada', label: 'Validadas' }, { key: 'completa', label: 'Completas' }, { key: 'finalizada', label: 'Finalizadas' }];
+    // v1.4.111: «Completas» incluye FINALIZADAS (y ENTREGADAS); «Sin MAC» incluye las que además les falta placa.
+    const ESTADOS_FILTRO = { programada: tarjetaProgramada, r1r2: r1r2Programadas, validada: (t) => !!(t && t.validada), finalizada: (t) => !!(t && t.finalizada),
+        entregada: (t) => !!(t && t.entregada), sin_mac: (t) => !!(t && (t.sin_mac || []).length),
+        completa: (t) => ['completa', 'finalizada'].includes(estadoTarjeta(t).key), incompleta: (t) => estadoTarjeta(t).key === 'incompleta' || (!!t && !t.finalizada && ['r1', 'r2', 'r3'].some((r) => !t[r])) };
+    const cumpleEstado = (t, key) => !key || (ESTADOS_FILTRO[key] ? ESTADOS_FILTRO[key](t) : estadoTarjeta(t).key === key);
+    const TARJETA_ESTADOS = [{ key: 'incompleta', label: 'Falta placa' }, { key: 'sin_mac', label: 'Sin MAC' }, { key: 'r1r2', label: 'R1 y R2 programadas' }, { key: 'programada', label: 'Programadas (R1+R2+R3)' }, { key: 'validada', label: 'Validadas' }, { key: 'completa', label: 'Completas' }, { key: 'finalizada', label: 'Finalizadas' }, { key: 'entregada', label: 'Entregadas' }];
     /** v1.4.98: la R3 no lleva MAC ni versión de firmware visible: solo «programada» (firmware interno no vacío) y «aprobada». */
     const r3Programada = (p) => !!(p && String(p.firmware || '').trim());
     const MOTIVO_FALTA = { falta: 'Sin placa asignada', sin_mac: 'Falta MAC', sin_skytec: 'Falta el candado en Skytec', sin_prueba_tqt: 'Falta prueba TQT aprobada' };
@@ -376,7 +380,8 @@
         b.appendChild(document.createTextNode(text));
         return b;
     }
-    const tarjetaBadge = (t) => { const e = estadoTarjeta(t); return badge(e.label, e.kind, e.icon); };
+    // v1.4.111: FINALIZADA y, a su lado, ENTREGADA (entregada a almacén)
+    const tarjetaBadge = (t) => { const e = estadoTarjeta(t); return e.entregada ? h('span', { class: 'badge-par', title: `Entregada a almacén el ${t.fecha_real}` }, badge('FINALIZADA', 'final', 'check'), badge('ENTREGADA', 'entregada', 'box')) : badge(e.label, e.kind, e.icon); };
     /** R1/R2 con MAC y firmware guardados = programada (v1.3.40). La R3 no lleva MAC: programada = tiene firmware (v1.3.44). */
     // v1.4.8: mismo criterio que el servidor (_R1R2_PROGRAMADAS): valores con solo espacios no cuentan.
     const lleno = (v) => v != null && String(v).trim() !== '';
@@ -912,22 +917,26 @@
     // ---------------------------------------------------------------- estatus de la tarjeta (v1.3.43, Consultar móvil y escritorio)
     const ymdHoy = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
     const fechaCorta = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? `${+m[3]} ${MESES[+m[2] - 1].slice(0, 3).toLowerCase()} ${m[1]}` : ''; };
-    /** Estatus de la tarjeta en el ciclo: emparejada → programada (MAC + firmware) → completa → entregada. */
+    /** v1.4.111: línea de tiempo Llegada → Programada → FINALIZADA → ENTREGADA (sin «Proyectada»). Antes usaba
+     *  estadoTarjeta().key === 'completa', que es falso para las FINALIZADAS, y las mostraba como «Incompleta». */
     function estatusCiclo(t) {
         const e = estadoTarjeta(t);
         const prog = tarjetaProgramada(t);
+        const fin = !!t.finalizada, ent = !!t.entregada;
         const pasos = [
-            { k: 'emp', t: 'Emparejada', ok: true, f: (t.created_at || '').slice(0, 10) },
-            { k: 'prog', t: 'Programada', ok: prog, f: !prog && r1r2Programadas(t) ? 'R1 y R2 · falta R3' : '' },
-            { k: 'comp', t: 'Completa', ok: e.key === 'completa', f: t.fecha_finalizado || '' },
-            { k: 'ent', t: 'Entregada', ok: e.key === 'completa' && !!t.fecha_real, f: t.fecha_real || '' },
+            { k: 'lle', t: 'Llegada', ok: !!t.fecha_llegada, f: t.fecha_llegada || '' },
+            { k: 'prog', t: 'Programada', ok: prog || fin, f: !prog && r1r2Programadas(t) ? 'R1 y R2 · falta R3' : '' },
+            { k: 'fin', t: 'Finalizada', ok: fin, f: fin ? (t.fecha_finalizado || '') : '' },
+            { k: 'ent', t: 'Entregada', ok: ent, f: ent ? (t.fecha_real || '') : '' },
         ];
         let actual;
-        if (pasos[3].ok) actual = { label: 'Entregada', kind: 'ok', icon: 'check' };
-        else if (pasos[2].ok) actual = { label: 'Completa · por entregar', kind: 'ok', icon: 'clock' };
-        else if (e.key === 'sin_mac') actual = { label: 'En programación', kind: 'info', icon: 'clock' };
+        if (ent) actual = { label: 'FINALIZADA · ENTREGADA', kind: 'final', icon: 'check' };
+        else if (fin) actual = { label: 'FINALIZADA · por entregar', kind: 'final', icon: 'clock' };
+        else if (prog) actual = { label: 'Programada · por finalizar', kind: 'ok', icon: 'clock' };
+        else if (e.key === 'sin_mac' || r1r2Programadas(t)) actual = { label: 'En programación', kind: 'info', icon: 'clock' };
+        else if (e.key === 'completa') actual = { label: 'Completa · por programar', kind: 'info', icon: 'clock' };
         else actual = { label: 'Incompleta', kind: 'warn', icon: 'alert' };
-        return { pasos, actual, completa: e.key === 'completa', detalle: e.label };
+        return { pasos, actual, completa: fin, finalizada: fin, entregada: ent, detalle: e.label };
     }
     /** Panel "Estatus": pasos, fechas y (si está completa y el rol puede editar) la fecha real de entrega y el gabinete.
      *  opts.onGuardado(tarjeta) se llama al guardar. */
@@ -940,16 +949,16 @@
             h('i', { 'aria-hidden': 'true' }, p.ok ? icon('check') : String(i + 1)), h('span', null, p.t), p.f ? h('small', { class: 'mono' }, fechaCorta(p.f)) : null,
             h('span', { class: 'sr-only' }, p.ok ? ' (hecho)' : ' (pendiente)')))));
         const dato = (l, v) => h('div', null, h('dt', null, l), h('dd', null, v || h('span', { class: 'muted' }, '—')));
-        sec.append(h('dl', { class: 'estatus-datos' }, dato('Llegada', fechaCorta(t.fecha_llegada)), dato('Finalizada', fechaCorta(t.fecha_finalizado)),
-            dato('Proyectada', fechaCorta(t.fecha_proyectada)), dato('Entrega', fechaCorta(t.fecha_real)), dato('Gabinete', t.gabinete)));
+        sec.append(h('dl', { class: 'estatus-datos' }, dato('Llegada', fechaCorta(t.fecha_llegada)), dato('Finalizada', c.finalizada ? fechaCorta(t.fecha_finalizado) : ''),
+            dato('Entrega', c.entregada ? fechaCorta(t.fecha_real) : ''), dato('Gabinete', t.gabinete)));
         if (!c.completa) return sec;
-        if (acceso.rol === 'consultor') { sec.append(h('p', { class: 'hint' }, icon('lock'), ' La fecha de entrega la registra una cuenta General o Administrador.')); return sec; }
+        if (acceso.rol === 'consultor') { sec.append(h('p', { class: 'hint' }, icon('lock'), ' La entrega a almacén la registra una cuenta General o Administrador.')); return sec; }
         const idF = 'entF' + t.id, idG = 'entG' + t.id;
-        const fecha = h('input', { class: 'input mono', type: 'date', id: idF, value: t.fecha_real || t.fecha_proyectada || ymdHoy() });
+        const fecha = h('input', { class: 'input mono', type: 'date', id: idF, value: (c.entregada && t.fecha_real) || ymdHoy() });
         const gab = h('select', { class: 'input', id: idG }, h('option', { value: '' }, 'Sin definir'),
             ['Quintalock', 'Translock'].map((g) => h('option', { value: g, selected: t.gabinete === g ? '' : null }, g)));
         const msg = h('span', { class: 'hint', role: 'status', 'aria-live': 'polite' });
-        const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, icon('check'), t.fecha_real ? 'Actualizar entrega' : 'Guardar entrega');
+        const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, icon('check'), c.entregada ? 'Actualizar entrega' : 'Marcar ENTREGADA');
         const form = h('form', { class: 'estatus-entrega', onsubmit: async (e) => {
             e.preventDefault();
             if (!fecha.value) { msg.textContent = 'Elige la fecha de entrega.'; fecha.focus(); return; }
@@ -961,8 +970,8 @@
             toast(`Entrega de la tarjeta ${t.id_tarjeta_num} guardada`, { kind: 'ok' });
             if (opts.onGuardado) opts.onGuardado(r.data);
         } },
-            h('div', { class: 'estatus-entrega-t' }, h('b', null, t.fecha_real ? 'Entrega registrada' : '¿Cuándo se entrega?'),
-                h('span', { class: 'hint' }, t.fecha_real ? 'Puedes corregir la fecha o el gabinete.' : 'Tiene R1, R2, R3 y las MAC: indica la fecha real de entrega y el gabinete.')),
+            h('div', { class: 'estatus-entrega-t' }, h('b', null, c.entregada ? 'Entregada a almacén' : '¿Cuándo se entrega a almacén?'),
+                h('span', { class: 'hint' }, c.entregada ? 'Puedes corregir la fecha o el gabinete.' : 'Está FINALIZADA: indica la fecha de entrega a almacén y el gabinete.')),
             h('div', { class: 'field' }, h('label', { for: idF }, 'Fecha de entrega'), fecha),
             h('div', { class: 'field' }, h('label', { for: idG }, 'Gabinete'), gab),
             h('div', { class: 'estatus-entrega-b' }, btn, msg));

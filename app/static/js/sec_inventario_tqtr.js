@@ -26,7 +26,7 @@
             const cab = h('div', { class: 'esc-h' }, h('h2', null, 'Materiales'), T.badge(et[0], et[1], et[2]));
             if (!f.items.length) {
                 cont.replaceChildren(cab, h('p', { class: 'muted' }, f.tarjeta.estado === 'anterior'
-                    ? `Se completó antes del ${f.consumo_desde}, fecha desde la que se descuenta material.` : 'Los materiales se descuentan por evento: los de R1/R2 cuando ambas quedan programadas (MAC + firmware), los de R3 al asignarla a la TQT y la caja, el actuador y el armado final al colocar el gabinete.'));
+                    ? `Quedó FINALIZADA antes del ${f.consumo_desde}, fecha desde la que se descuenta material.` : 'Los materiales se descuentan solo cuando la tarjeta queda FINALIZADA (R1, R2 y R3 programadas, candados en Skytec y prueba TQT aprobada): los de R1/R2 y R3 y, con gabinete, la caja, el actuador y el armado final. Si deja de estar FINALIZADA, el consumo se revierte.'));
                 return;
             }
             const inputs = new Map();
@@ -37,7 +37,7 @@
                 if (inp) inputs.set(i.id, inp);
                 return h('tr', { dataset: { estado: i.estado } },
                     h('td', null, h('div', { class: 'itq-mat' }, i.descripcion), i.nota ? h('span', { class: 'muted' }, i.nota) : null),
-                    h('td', { class: 'c-3' }, ({ placas: 'R1/R2 programadas', r3: 'R3 asignada', gabinete: 'Gabinete' })[i.origen] || i.origen),
+                    h('td', { class: 'c-3' }, ({ placas: 'R1/R2', r3: 'R3', gabinete: 'Gabinete' })[i.origen] || i.origen),
                     h('td', { class: 'num mono' }, numF(i.cantidad_estandar), ' ', h('span', { class: 'muted' }, i.unidad || '')),
                     h('td', { class: 'num' }, inp || h('span', { class: 'mono' }, numF(i.cantidad_real))),
                     h('td', { class: 'num mono', dataset: { k: i.merma > 0 ? 'bad' : i.merma < 0 ? 'ok' : '' } }, i.merma ? (i.merma > 0 ? '+' : '') + numF(i.merma) : '—'),
@@ -185,7 +185,7 @@
                         kpi('Costo por armado', mxn(cs.armado.total), 'info', 'R1 + R2 + R3 + gabinete y actuador'),
                         kpi('Inventario en existencia', mxn(cs.valor_existencia), '', 'disponible × costo unitario'),
                         kpi('Armados que alcanzan', cs.armados_posibles.cantidad, kindN(cs.armados_posibles.cantidad), `cuestan ${mxn(cs.armados_posibles.costo)}`),
-                        kpi('Producido', mxn(cs.producido.costo), '', `${cs.producido.tarjetas} tarjeta${cs.producido.tarjetas === 1 ? '' : 's'} completa${cs.producido.tarjetas === 1 ? '' : 's'}`))));
+                        kpi('Producido', mxn(cs.producido.costo), '', `${cs.producido.tarjetas} tarjeta${cs.producido.tarjetas === 1 ? '' : 's'} finalizada${cs.producido.tarjetas === 1 ? '' : 's'}`))));
                 }
                 if (d.consumo) {
                     out.push(bloque(`Consumo de materiales por tarjeta (desde ${d.consumo.consumo_desde})`, h('div', { class: 'esc-kpis', dataset: { n: 4 } },
@@ -465,7 +465,7 @@
                     kpi('Inventario en existencia', mxn(cs.valor_existencia), '', 'disponible × costo unitario (MXN)'),
                     kpi('Armados que alcanzan', cs.armados_posibles.cantidad, kindN(cs.armados_posibles.cantidad), `producto final y gabinete ${par.producto}`),
                     kpi('Costo de esos armados', mxn(cs.armados_posibles.costo), ''),
-                    kpi('Producido', mxn(cs.producido.costo), '', `${cs.producido.tarjetas} tarjetas completas${Object.keys(cs.producido.por_gabinete).length ? ' · ' + Object.entries(cs.producido.por_gabinete).map(([g, n]) => `${g} ${n}`).join(', ') : ''}`))));
+                    kpi('Producido', mxn(cs.producido.costo), '', `${cs.producido.tarjetas} tarjetas finalizadas${Object.keys(cs.producido.por_gabinete).length ? ' · ' + Object.entries(cs.producido.por_gabinete).map(([g, n]) => `${g} ${n}`).join(', ') : ''}`))));
                 if (cs.sin_componente.length) out.push(T.banner('warn', 'alert', h('b', null, 'Costos sin componente del inventario: '), cs.sin_componente.join(', '), '. No suman al valor en existencia.'));
                 if (cs.componentes_sin_costo.length) out.push(T.banner('warn', 'alert', h('b', null, 'Componentes sin costo: '), cs.componentes_sin_costo.join(', '), '.'));
                 const COLS = [
@@ -680,13 +680,13 @@
                 if (!valor) { toast('Elige una fecha.', { kind: 'bad' }); return; }
                 const r = await api(`${B}/consumos/parametros`, { method: 'PATCH', body: { consumo_desde: valor } });
                 if (!r.ok) { toast(r.error, { kind: 'bad' }); return; }
-                toast(`Se descuenta material de los eventos desde el ${valor}`, { kind: 'ok' }); st.cons = r.data; st.dash = null; st.conf = null; cargar();
+                toast(`Se descuenta material de las tarjetas FINALIZADAS desde el ${valor}`, { kind: 'ok' }); st.cons = r.data; st.dash = null; st.conf = null; cargar();
             }
             function vistaConsumo() {
                 const cs = st.cons; const t = cs.totales;
                 const desde = h('input', { class: 'input', type: 'date', id: 'itqDesdeC', value: cs.consumo_desde || '' });
                 const out = [h('div', { class: 'esc-bar' },
-                    h('p', { class: 'muted grow' }, 'Los materiales se descuentan por evento: R1/R2 al quedar programadas (MAC + firmware), R3 al asignarla a su TQT y la caja (Quintalock/Translock), el actuador y el armado final al colocar el gabinete. Si se quita el evento, se desempareja o se borra, solo vuelven la caja y el actuador.'),
+                    h('p', { class: 'muted grow' }, 'Los materiales se descuentan solo cuando la tarjeta queda FINALIZADA (R1, R2 y R3 programadas, candados en Skytec y prueba TQT aprobada): los de R1/R2 y R3 y, según su gabinete, la caja (Quintalock/Translock), el actuador y el armado final. Si deja de estar FINALIZADA, el consumo se revierte; si se borra, solo vuelven la caja y el actuador.'),
                     h('label', { class: 'itq-fecha', for: 'itqDesdeC' }, h('span', { class: 'muted' }, 'Contar desde'), desde),
                     h('button', { class: 'btn', type: 'button', onclick: () => guardarDesde(desde.value) }, 'Aplicar'))];
                 out.push(h('div', { class: 'esc-kpis', dataset: { n: 4 } },
@@ -696,7 +696,7 @@
                 const COLS = [
                     { id: 'tarjeta_num', titulo: 'Tarjeta', cel: (x) => (x.estado === 'borrada' ? h('span', { class: 'mono' }, x.tarjeta_num) : h('a', { class: 'mono', href: `#/tarjetas?id=${x.tarjeta_id}` }, x.tarjeta_num)) },
                     { id: 'gabinete', titulo: 'Gabinete', cel: (x) => x.gabinete || muted('sin gabinete') },
-                    { id: 'fecha_finalizado', titulo: 'Completada', cls: 'c-2', cel: (x) => h('span', { class: 'mono' }, x.fecha_finalizado || '—') },
+                    { id: 'fecha_finalizado', titulo: 'Finalizada', cls: 'c-2', cel: (x) => h('span', { class: 'mono' }, x.fecha_finalizado || '—') },
                     { id: 'estado', titulo: 'Estado', cel: (x) => { const e = ESTADOS_TARJETA[x.estado] || ESTADOS_TARJETA.pendiente; return T.badge(e[0], e[1], e[2]); } },
                     { id: 'costo_estandar', titulo: 'Costo estándar', cls: 'num', cel: (x) => h('span', { class: 'mono' }, mxn(x.costo_estandar)) },
                     { id: 'costo_real', titulo: 'Costo real', cls: 'num', cel: (x) => h('span', { class: 'mono' }, mxn(x.costo_real)) },
@@ -707,7 +707,7 @@
                 st.usort = st.usort || { id: 'fecha_finalizado', dir: 'desc' };
                 const pintarT = () => util.pintarTabla(tw, { cols: COLS, rows: cs.items, key: (x) => x.tarjeta_id, sort: st.usort, onSort: (id) => { st.usort = util.alternarOrden(st.usort, id); pintarT(); },
                     onOpen: abrirFicha, label: (x) => `Tarjeta ${x.tarjeta_num}`, caption: 'Consumo de material por tarjeta',
-                    vacio: { icono: 'list', titulo: 'Todavía no hay consumos', texto: `Aparecen cuando se programan R1/R2, se asigna una R3 o se coloca un gabinete a partir del ${cs.consumo_desde}.` } });
+                    vacio: { icono: 'list', titulo: 'Todavía no hay consumos', texto: `Aparecen cuando una tarjeta queda FINALIZADA a partir del ${cs.consumo_desde}.` } });
                 pintarT();
                 out.push(tw);
                 return out;
@@ -766,7 +766,7 @@
                     h('ul', { class: 'itq-lista itq-compacta' }, st.conf.modelos.map((m) => h('li', null, m))));
                 const dIn = h('input', { class: 'input', type: 'date', id: 'cfgDesde', value: st.conf.consumo_desde || '', 'aria-label': 'Fecha desde la que se descuenta material' });
                 const consumo = h('section', { class: 'esc-card' }, h('div', { class: 'esc-h' }, h('h2', null, 'Consumo por tarjeta')),
-                    h('p', { class: 'muted' }, 'Las tarjetas completadas antes de esta fecha no descuentan material del inventario.'),
+                    h('p', { class: 'muted' }, 'Las tarjetas FINALIZADAS antes de esta fecha no descuentan material del inventario.'),
                     h('div', { class: 'row' }, dIn, h('button', { class: 'btn', type: 'button', onclick: () => guardarDesde(dIn.value) }, 'Aplicar')));
                 const cv = st.conf.conversiones || {};
                 const cvIn = (id, k) => h('input', { class: 'input mono', type: 'number', id, min: '0', step: 'any', value: cv[k] ?? '' });

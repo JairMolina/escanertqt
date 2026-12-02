@@ -220,10 +220,18 @@ def avisar_fin_prueba(jid: str) -> None:
         logging.getLogger(__name__).warning("No se pudo avisar el fin de la prueba %s: %s", jid, e)
 
 
+def _conciliar_finalizada() -> None:
+    """v1.4.111: una prueba TQT o el alta en Skytec pueden dejar la tarjeta FINALIZADA (o quitárselo): sella/limpia
+    `fecha_finalizado` y concilia el consumo de materiales del Inventario TQTR. Nunca rompe la operación que lo llama."""
+    from app.services import inventario_tqtr   # import diferido: evita ciclos
+    inventario_tqtr.consumir_por_evento()
+
+
 @router.post("/web/runs/{jid}/result")
 def web_result(jid: str, body: dict, req: Request):
     res = run(svc.web_finish, operator(req), jid, body)
     avisar_fin_prueba(jid)
+    _conciliar_finalizada()
     return res
 
 
@@ -262,7 +270,9 @@ def alta_skytec(tarjeta_id: int, req: Request):
 
 def alta_skytec_tarjeta(tarjeta_id: int, operador: str):
     try:
-        return skytec.alta_tarjeta(tarjeta_id, operador)
+        res = skytec.alta_tarjeta(tarjeta_id, operador)
+        _conciliar_finalizada()
+        return res
     except skytec.TarjetaNoEncontrada as e:
         raise HTTPException(404, str(e))
     except (skytec.SkytecNoConfigurado, skytec.SkytecError) as e:
@@ -518,4 +528,5 @@ def events(jid: str, body: Events, st=Depends(station_token)):
 def finish(jid: str, body: dict, st=Depends(station_token)):
     res = run(svc.finish, st["id"], jid, body)
     avisar_fin_prueba(jid)
+    _conciliar_finalizada()
     return res

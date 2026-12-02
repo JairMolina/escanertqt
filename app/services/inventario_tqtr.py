@@ -979,6 +979,9 @@ def editar_parametros_costos(datos: Dict[str, Any], db_path: Optional[Path] = No
 
 
 # ----------------------------------------------------------------------------- consumo por tarjeta (v1.3.38)
+# v1.4.111: REGLA VIGENTE: los materiales se consumen SOLO cuando la tarjeta está FINALIZADA (3 placas programadas + Skytec + prueba
+# TQT aprobada, `db._SQL_FINALIZADA`); `fecha_finalizado` es el día en que quedó FINALIZADA. Si una tarjeta que existe deja de estar
+# FINALIZADA, su consumo se revierte (se borran sus filas: no resta existencia). Lo de abajo describe el histórico.
 # Al quedar COMPLETA una tarjeta (R1+R2+R3 y MAC de R1/R2, `fecha_finalizado` sellada) se consumen los materiales estándar de
 # R1+R2+R3 (origen 'placas'); con gabinete asignado, además caja + actuador + accesorios (origen 'gabinete'). Cambiar de gabinete
 # devuelve una caja y consume la otra. Si la tarjeta deja de estar completa o se borra, solo vuelven al inventario la caja y el
@@ -989,7 +992,7 @@ NOTA_DISUELTA = "Consumo de tarjeta disuelta"
 NOTA_DEVUELTO = "Devuelto al inventario"
 
 
-# v1.4.6: cada material se descuenta en su evento (`origen`):
+# v1.4.6: cada material se descuenta en su evento (`origen`) — desde v1.4.111 los tres eventos exigen además la tarjeta FINALIZADA:
 #   placas   = materiales de R1/R2: cuando la R1 y la R2 de la tarjeta quedan programadas (MAC + firmware);
 #   r3       = materiales de R3: cuando la R3 se asigna a su TQT;
 #   gabinete = caja (Quintalock/Translock), actuador y lo demás del armado final: cuando se coloca el gabinete.
@@ -1035,16 +1038,50 @@ def _consumo_desde(c) -> str:
 def _tarjetas(c) -> Dict[int, Dict[str, Any]]:
     if not _tabla_existe(c, "tarjetas_produccion"):
         return {}
-    return {r["id"]: dict(r) for r in c.execute(
+    fin = db.ids_finalizadas(c)
+    out = {r["id"]: dict(r) for r in c.execute(
         f"SELECT id, id_tarjeta_num, lote_id, gabinete, fecha_finalizado, CASE WHEN {_TARJETA_COMPLETA} THEN 1 ELSE 0 END AS completa, "
         f"CASE WHEN {_R1R2_PROGRAMADAS} THEN 1 ELSE 0 END AS programada, CASE WHEN pcb_r3_id IS NOT NULL THEN 1 ELSE 0 END AS con_r3 "
         "FROM tarjetas_produccion")}
+    for tid, t in out.items():
+        t["finalizada"] = tid in fin
+    return out
 
 
 
 
 def _condiciones(t: Dict[str, Any]) -> Dict[str, bool]:
-    return {"placas": bool(t["programada"]), "r3": bool(t["con_r3"]), "gabinete": t["gabinete"] in VARIANTES}
+    """v1.4.111: ningún evento consume si la tarjeta no está FINALIZADA (FINALIZADA ya implica R1/R2 programadas y R3)."""
+    fin = bool(t.get("finalizada"))
+    return {"placas": fin and bool(t["programada"]), "r3": fin and bool(t["con_r3"]), "gabinete": fin and t["gabinete"] in VARIANTES}
+
+
+MIGR_FINALIZADA = "inv_tqtr_consumo_finalizada_v1_4_111"
+
+
+def _migrar_finalizada(c, tarjetas: Dict[int, Dict[str, Any]]) -> None:
+    """v1.4.111, una sola vez (marca en `ajustes`): las tarjetas que existen y NO están FINALIZADAS dejan de consumir. Sus filas se
+    borran en la conciliación; aquí además se quita su línea base de los eventos que sí tenían consumo registrado (esa base solo
+    existía porque ya se había descontado), para que se descuenten al FINALIZAR. La base de eventos sin consumo se conserva.
+    Guarda «tarjetas/filas» revertidas."""
+    if not tarjetas:
+        return
+    c.execute("CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, "
+              "updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))")
+    if c.execute("SELECT 1 FROM ajustes WHERE clave = ?", (MIGR_FINALIZADA,)).fetchone():
+        return
+    n_t = n_f = 0
+    for tid, t in tarjetas.items():
+        if t["finalizada"]:
+            continue
+        origenes = [r["origen"] for r in c.execute("SELECT origen, COUNT(*) AS n FROM inv_tqtr_consumos WHERE tarjeta_id=? GROUP BY origen", (tid,))]
+        if not origenes:
+            continue
+        for o in origenes:
+            c.execute("DELETE FROM inv_tqtr_consumo_base WHERE tarjeta_id=? AND origen=?", (tid, o))
+        n_f += c.execute("DELETE FROM inv_tqtr_consumos WHERE tarjeta_id=?", (tid,)).rowcount
+        n_t += 1
+    c.execute("INSERT INTO ajustes (clave, valor) VALUES (?, ?)", (MIGR_FINALIZADA, f"{n_t}/{n_f}"))
 
 
 def _migrar_146(c, tarjetas: Dict[int, Dict[str, Any]]) -> None:
@@ -1069,14 +1106,16 @@ def _migrar_146(c, tarjetas: Dict[int, Dict[str, Any]]) -> None:
 def _sincronizar(c) -> Dict[str, int]:
     _asegurar_trigger(c)  # por si la BD de producción se creó después de preparar el inventario
     desde = _consumo_desde(c)
+    db.conciliar_fecha_finalizado(c)   # v1.4.111: fecha_finalizado = día en que quedó FINALIZADA (o vacía)
     tarjetas = _tarjetas(c)
     _migrar_146(c, tarjetas)
+    _migrar_finalizada(c, tarjetas)
     base = {(r["tarjeta_id"], r["origen"]): r["valor"] for r in c.execute("SELECT * FROM inv_tqtr_consumo_base")}
     est = _estandar(c)
     filas: Dict[int, List[Dict[str, Any]]] = {}
     for r in c.execute("SELECT * FROM inv_tqtr_consumos"):
         filas.setdefault(r["tarjeta_id"], []).append(dict(r))
-    cambios = {"creados": 0, "reactivados": 0, "devueltos": 0, "disueltos": 0, "excluidos": 0}
+    cambios = {"creados": 0, "reactivados": 0, "devueltos": 0, "disueltos": 0, "excluidos": 0, "revertidos": 0}
 
     def poner(fila, estado, nota=None):
         c.execute("UPDATE inv_tqtr_consumos SET estado=?, nota=CASE WHEN ? IS NULL THEN nota ELSE ? END, actualizado_en=datetime('now') WHERE id=?",
@@ -1113,6 +1152,10 @@ def _sincronizar(c) -> Dict[str, int]:
         t = tarjetas.get(tid); lista = filas.get(tid, [])
         if t is None:  # tarjeta borrada (disuelta): sus consumos huérfanos son la señal
             disolver(lista)
+            continue
+        if not t["finalizada"]:   # v1.4.111: solo consume la tarjeta FINALIZADA; si dejó de estarlo, su consumo se revierte
+            if lista:
+                c.execute("DELETE FROM inv_tqtr_consumos WHERE tarjeta_id=?", (tid,)); cambios["revertidos"] += len(lista)
             continue
         if t["fecha_finalizado"] and t["fecha_finalizado"] < desde:  # anterior a la activación: no cuenta
             if lista:

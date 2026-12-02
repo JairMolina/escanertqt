@@ -243,40 +243,69 @@ class TestConsumoTarjetas(unittest.TestCase):
     def disp(self, desc):
         return next(f for f in svc.dashboard(db_path=self.path)["componentes"] if f["descripcion"] == desc)["disponible"]
 
-    def tarjeta(self, r3=True, firmware=True):
-        """Tarjeta NUEVA con MAC; `firmware=True` programa R1 y R2 (evento «placas»). Antes se asegura la migración v1.4.6
-        (primer sync) para que la tarjeta no caiga en la línea base."""
+    def tarjeta(self, r3=True, finalizar=True):
+        """Tarjeta NUEVA con MAC; `finalizar=True` la deja FINALIZADA (v1.4.111: único momento en que consume material).
+        Antes se asegura la migración v1.4.6 (primer sync) para que la tarjeta no caiga en la línea base."""
         from _aislamiento import crear_par
-        from app.database import inventario as inv
         svc.sincronizar_consumos(self.path)
         t = crear_par(r3=r3, path=self.path)
-        if firmware:
-            self.programar(t)
+        if finalizar:
+            self.finalizar(t)
         return t
 
-    def programar(self, t, fw="1.0"):
+    def programar(self, t, fw="1.0", r3=True):
         from app.database import inventario as inv
-        for k in ("pcb_r1_id", "pcb_r2_id"):
-            inv.set_firmware(t[k], fw, db_path=self.path)
+        for k in ("pcb_r1_id", "pcb_r2_id") + (("pcb_r3_id",) if r3 else ()):
+            if t.get(k):
+                inv.set_firmware(t[k], fw, db_path=self.path)
+
+    def skytec(self, t):
+        from app.database import db
+        with db.transaction(self.path) as c:
+            for slot in ("R1", "R2"):
+                mac = c.execute("SELECT upper(mac) FROM pcb_inventario WHERE id=?", (t[f"pcb_{slot.lower()}_id"],)).fetchone()[0]
+                c.execute("INSERT OR REPLACE INTO skytec_candados (tarjeta_id, slot, nombre, mac, estado) VALUES (?,?,?,?,'creado')",
+                          (t["id"], slot, f"TQT {slot}", mac))
+
+    def aprobar(self, t, si=True):
+        from app.database import db
+        with db.transaction(self.path) as c:
+            if si:
+                c.execute("INSERT OR REPLACE INTO tqt_prueba_confirmada VALUES (?, 'prueba de test', 'test', datetime('now','localtime'))", (t["id"],))
+            else:
+                c.execute("DELETE FROM tqt_prueba_confirmada WHERE tarjeta_id=?", (t["id"],))
+
+    def finalizar(self, t, fw="1.0"):
+        """FINALIZADA = 3 placas programadas + candados Skytec + prueba TQT aprobada; luego concilia como el hook de la app."""
+        self.programar(t, fw)
+        self.skytec(t)
+        self.aprobar(t)
+        svc.sincronizar_consumos(self.path)
+
+    def fecha(self, tid):
+        from app.database import db
+        with db.get_db(self.path) as c:
+            return c.execute("SELECT fecha_finalizado FROM tarjetas_produccion WHERE id=?", (tid,)).fetchone()[0]
 
     def estados(self, tid):
         return {i["descripcion"]: i["estado"] for i in svc.materiales_tarjeta(tid, db_path=self.path)["items"]}
 
-    def test_01_programar_descuenta_placas_y_r3(self):
-        """v1.4.6: R1+R2 con MAC y firmware descuentan placas; la R3 asignada, sus materiales."""
-        from app.database import inventario as inv
+    def test_01_solo_finalizada_consume(self):
+        """v1.4.111: completa y programada (incluso con Skytec) NO consume; al quedar FINALIZADA consume placas y R3 una sola vez."""
+        from datetime import date
         D = ("PCB TQT-R1 V2.0 | PRINCIPAL", "Cable calibre 22 | R3 | Rojo", "Relevador automotriz 12 VCD", ACT)
         base = {d: self.disp(d) for d in D}
-        t = self.tarjeta(firmware=False)  # MAC sin firmware: solo la R3 asignada consume
-        self.assertEqual(self.disp("PCB TQT-R1 V2.0 | PRINCIPAL"), base["PCB TQT-R1 V2.0 | PRINCIPAL"])
-        self.assertEqual(self.disp("Relevador automotriz 12 VCD"), base["Relevador automotriz 12 VCD"])
-        self.assertAlmostEqual(self.disp("Cable calibre 22 | R3 | Rojo"), base["Cable calibre 22 | R3 | Rojo"] - 0.55)
-        inv.set_firmware(t["pcb_r1_id"], "1.0", db_path=self.path)  # solo R1 programada: aún no
-        self.assertEqual(self.disp("PCB TQT-R1 V2.0 | PRINCIPAL"), base["PCB TQT-R1 V2.0 | PRINCIPAL"])
-        inv.set_firmware(t["pcb_r2_id"], "1.0", db_path=self.path)
+        t = self.tarjeta(finalizar=False)
+        self.programar(t); self.skytec(t)   # completa, programada y en Skytec, sin prueba TQT aprobada
+        self.assertEqual({d: self.disp(d) for d in D}, base)
+        self.assertIsNone(self.fecha(t["id"]))
+        self.assertEqual(svc.materiales_tarjeta(t["id"], db_path=self.path)["tarjeta"]["estado"], "pendiente")
+        self.aprobar(t)
         self.assertEqual(self.disp("PCB TQT-R1 V2.0 | PRINCIPAL"), base["PCB TQT-R1 V2.0 | PRINCIPAL"] - 1)
         self.assertEqual(self.disp("Relevador automotriz 12 VCD"), base["Relevador automotriz 12 VCD"] - 6)  # v1.4.64: 2 R1 + 4 R2 juntos
+        self.assertAlmostEqual(self.disp("Cable calibre 22 | R3 | Rojo"), base["Cable calibre 22 | R3 | Rojo"] - 0.55)
         self.assertEqual(self.disp(ACT), base[ACT])  # sin gabinete no se toca el actuador
+        self.assertEqual(self.fecha(t["id"]), date.today().isoformat())   # fecha_finalizado = día en que quedó FINALIZADA
         f = svc.materiales_tarjeta(t["id"], db_path=self.path)
         self.assertTrue(f["editable"])
         self.assertEqual({i["origen"] for i in f["items"]}, {"placas", "r3"})
@@ -307,34 +336,29 @@ class TestConsumoTarjetas(unittest.TestCase):
         with self.assertRaises(ValueError):
             svc.editar_materiales_tarjeta(t["id"], [{"id": cab["id"], "cantidad_real": -1}], db_path=self.path)
 
-    def test_04_desemparejar_y_borrar_devuelven_solo_actuador_y_gabinete(self):
+    def test_04_quitar_placa_revierte_y_borrar_devuelve_solo_actuador_y_gabinete(self):
         from app.database import inventario as inv
-        base = {d: self.disp(d) for d in (ACT, CT, "PCB TQT-R3 V2.0 | TIMER", "PCB TQT-R1 V2.0 | PRINCIPAL")}
+        D = (ACT, CT, "PCB TQT-R3 V2.0 | TIMER", "PCB TQT-R1 V2.0 | PRINCIPAL")
+        base = {d: self.disp(d) for d in D}
         t = self.tarjeta()
         inv.actualizar_datos_tarjeta(t["id"], {"gabinete": "Translock"}, db_path=self.path)
-        self.assertEqual(self.disp(ACT), base[ACT] - 1)  # sincronizado con gabinete
-        inv.asignar_pcb(t["id"], "R3", None, db_path=self.path)  # sin R3: sus materiales quedan consumidos; el gabinete sigue puesto
-        self.assertEqual((self.disp(ACT), self.disp(CT)), (base[ACT] - 1, base[CT] - 1))
-        self.assertEqual(self.disp("PCB TQT-R3 V2.0 | TIMER"), base["PCB TQT-R3 V2.0 | TIMER"] - 1)  # queda consumida (disuelta)
-        self.assertTrue(any(i["estado"] == "disuelta" and i["nota"] == svc.NOTA_DISUELTA and i["origen"] == "r3"
-                            for i in svc.materiales_tarjeta(t["id"], db_path=self.path)["items"]))
-        inv.actualizar_datos_tarjeta(t["id"], {"gabinete": ""}, db_path=self.path)  # sin gabinete vuelve solo lo devolvible
-        self.assertEqual((self.disp(ACT), self.disp(CT)), (base[ACT], base[CT]))
+        self.assertEqual(self.disp(ACT), base[ACT] - 1)
+        self.assertEqual(self.disp("PCB TQT-R3 V2.0 | TIMER"), base["PCB TQT-R3 V2.0 | TIMER"] - 1)
+        inv.asignar_pcb(t["id"], "R3", None, db_path=self.path)  # sin R3 deja de estar FINALIZADA: todo su consumo se revierte
+        self.assertEqual({d: self.disp(d) for d in D}, base)
+        self.assertIsNone(self.fecha(t["id"]))
         f = svc.materiales_tarjeta(t["id"], db_path=self.path)
-        self.assertEqual(f["tarjeta"]["estado"], "activa")  # las placas siguen descontadas
-        # desemparejar R1: todo queda disuelto
-        inv.asignar_pcb(t["id"], "R1", None, db_path=self.path)
-        f = svc.materiales_tarjeta(t["id"], db_path=self.path)
-        self.assertEqual(f["tarjeta"]["estado"], "disuelta"); self.assertFalse(f["editable"])
-        self.assertEqual(self.disp("PCB TQT-R1 V2.0 | PRINCIPAL"), base["PCB TQT-R1 V2.0 | PRINCIPAL"] - 1)
-        # tarjeta borrada (disuelta desde Tarjetas)
+        self.assertEqual((f["items"], f["tarjeta"]["estado"], f["editable"]), ([], "pendiente", False))
+        # tarjeta FINALIZADA borrada (disuelta desde Tarjetas): vuelven caja y actuador; lo demás queda consumido
         t2 = self.tarjeta()
         inv.actualizar_datos_tarjeta(t2["id"], {"gabinete": "Translock"}, db_path=self.path)
-        a1 = self.disp(ACT)
+        a1, p1 = self.disp(ACT), self.disp("PCB TQT-R1 V2.0 | PRINCIPAL")
+        self.aprobar(t2, False)   # la confirmación de prueba tiene FK a la tarjeta; sin sincronizar, sigue con su consumo
         inv.disolver_tarjeta(t2["id"], forzar=True, db_path=self.path)
-        self.assertEqual(self.disp(ACT), a1 + 1)
+        self.assertEqual((self.disp(ACT), self.disp("PCB TQT-R1 V2.0 | PRINCIPAL")), (a1 + 1, p1))
         estados = {i["tarjeta_id"]: i["estado"] for i in svc.consumos(db_path=self.path)["items"]}
-        self.assertEqual((estados[t["id"]], estados[t2["id"]]), ("disuelta", "borrada"))
+        self.assertNotIn(t["id"], estados)
+        self.assertEqual(estados[t2["id"]], "borrada")
 
     def test_05_anteriores_a_consumo_desde_no_cuentan(self):
         from app.database import db
@@ -349,19 +373,19 @@ class TestConsumoTarjetas(unittest.TestCase):
         with self.assertRaises(ValueError):
             svc.editar_consumo_desde("31/12/2019", db_path=self.path)
 
-    def test_06_programada_y_desarmada_entre_sincronizaciones(self):
-        """Por evento: lo que se programa y se deshace sin que nadie sincronice entre medio nunca llegó a descontarse
-        (en la app cada cambio sincroniza); si se sincroniza mientras está programada, queda 'disuelta' al desarmar."""
-        from app.database import inventario as inv
-        base = self.disp("PCB TQT-R2 V2.0 | RESPALDO")
-        t = self.tarjeta(r3=False, firmware=False)
-        self.programar(t, "2.0"); inv.asignar_pcb(t["id"], "R1", None, db_path=self.path)
-        self.assertEqual(self.disp("PCB TQT-R2 V2.0 | RESPALDO"), base)
-        t2 = self.tarjeta(r3=False)
-        self.assertEqual(self.disp("PCB TQT-R2 V2.0 | RESPALDO"), base - 1)
-        inv.asignar_pcb(t2["id"], "R1", None, db_path=self.path)
-        self.assertEqual(self.disp("PCB TQT-R2 V2.0 | RESPALDO"), base - 1)
-        self.assertEqual(svc.materiales_tarjeta(t2["id"], db_path=self.path)["tarjeta"]["estado"], "disuelta")
+    def test_06_deja_de_estar_finalizada_y_vuelve(self):
+        """Quitar la prueba aprobada le quita FINALIZADA: se revierte el consumo y se limpia la fecha; al volver a aprobar se
+        descuenta otra vez una sola vez."""
+        pcb = "PCB TQT-R2 V2.0 | RESPALDO"
+        base = self.disp(pcb)
+        t = self.tarjeta()
+        self.assertEqual(self.disp(pcb), base - 1)
+        self.aprobar(t, False)
+        self.assertEqual(self.disp(pcb), base)
+        self.assertIsNone(self.fecha(t["id"]))
+        self.aprobar(t)
+        self.assertEqual(self.disp(pcb), base - 1)
+        self.assertIsNotNone(self.fecha(t["id"]))
 
     def test_08_borrada_sin_abrir_la_consola(self):
         from app.database import db, inventario as inv
@@ -369,8 +393,9 @@ class TestConsumoTarjetas(unittest.TestCase):
         t = self.tarjeta()
         inv.actualizar_datos_tarjeta(t["id"], {"gabinete": "Translock"}, db_path=self.path)
         self.assertEqual(self.disp(ACT), base[ACT] - 1)  # gabinete ya consumido
-        t2 = self.tarjeta()  # completada y borrada directo en BD, sin ninguna vista de por medio
+        t2 = self.tarjeta()  # finalizada y borrada directo en BD, sin ninguna vista de por medio
         with db.transaction(self.path) as c:
+            c.execute("DELETE FROM tqt_prueba_confirmada WHERE tarjeta_id IN (?, ?)", (t["id"], t2["id"]))   # FK a la tarjeta
             c.execute("DELETE FROM tarjetas_produccion WHERE id IN (?, ?)", (t["id"], t2["id"]))
             self.assertEqual(c.execute("SELECT COUNT(*) FROM inv_tqtr_tarjetas_borradas").fetchone()[0], 2)
         svc.sincronizar_consumos(self.path)
@@ -379,23 +404,27 @@ class TestConsumoTarjetas(unittest.TestCase):
         estados = {i["tarjeta_id"]: i["estado"] for i in svc.consumos(db_path=self.path)["items"]}
         self.assertEqual((estados[t["id"]], estados[t2["id"]]), ("borrada", "borrada"))
 
-    # ------------------------------------------------------------------ v1.4.6: consumo por evento
-    def test_10_r3_sin_placas_programadas(self):
+    # ------------------------------------------------------------------ v1.4.111: solo FINALIZADA consume
+    def test_10_sin_prueba_tqt_no_consume(self):
         base = {d: self.disp(d) for d in ("PCB TQT-R3 V2.0 | TIMER", "Silicón P-53 | R3", "PCB TQT-R1 V2.0 | PRINCIPAL")}
-        t = self.tarjeta(firmware=False)
+        t = self.tarjeta(finalizar=False)
+        self.programar(t)   # 3 placas programadas, sin Skytec ni prueba
+        self.assertEqual({d: self.disp(d) for d in base}, base)
+        self.skytec(t); self.aprobar(t)
         self.assertEqual(self.disp("PCB TQT-R3 V2.0 | TIMER"), base["PCB TQT-R3 V2.0 | TIMER"] - 1)
         self.assertEqual(self.disp("Silicón P-53 | R3"), base["Silicón P-53 | R3"] - 100)
-        self.assertEqual(self.disp("PCB TQT-R1 V2.0 | PRINCIPAL"), base["PCB TQT-R1 V2.0 | PRINCIPAL"])
-        self.assertEqual({i["origen"] for i in svc.materiales_tarjeta(t["id"], db_path=self.path)["items"]}, {"r3"})
-        t2 = self.tarjeta(r3=False)  # sin R3 no se descuenta nada de R3
-        self.assertEqual(self.disp("PCB TQT-R3 V2.0 | TIMER"), base["PCB TQT-R3 V2.0 | TIMER"] - 1)
-        self.assertEqual(svc.materiales_tarjeta(t2["id"], db_path=self.path)["tarjeta"]["estado"], "activa")  # sus placas sí
+        self.assertEqual(self.disp("PCB TQT-R1 V2.0 | PRINCIPAL"), base["PCB TQT-R1 V2.0 | PRINCIPAL"] - 1)
+        t2 = self.tarjeta(r3=False)  # sin R3 nunca queda FINALIZADA: no se descuenta nada
+        self.assertEqual(self.disp("PCB TQT-R1 V2.0 | PRINCIPAL"), base["PCB TQT-R1 V2.0 | PRINCIPAL"] - 1)
+        self.assertEqual(svc.materiales_tarjeta(t2["id"], db_path=self.path)["tarjeta"]["estado"], "pendiente")
 
-    def test_11_gabinete_sin_tarjeta_completa_y_cambio(self):
+    def test_11_gabinete_sin_finalizar_y_cambio(self):
         from app.database import inventario as inv
-        t = self.tarjeta(r3=False, firmware=False)  # ni programada ni con R3
+        t = self.tarjeta(finalizar=False)
         a0, q0, t0 = self.disp(ACT), self.disp(CQ), self.disp(CT)
         inv.actualizar_datos_tarjeta(t["id"], {"gabinete": "Quintalock"}, db_path=self.path)
+        self.assertEqual((self.disp(ACT), self.disp(CQ), self.disp(CT)), (a0, q0, t0))   # sin FINALIZADA no sale la caja
+        self.finalizar(t)
         self.assertEqual((self.disp(ACT), self.disp(CQ), self.disp(CT)), (a0 - 1, q0 - 1, t0))
         self.assertEqual(self.estados(t["id"])[CQ], "activo")
         inv.actualizar_datos_tarjeta(t["id"], {"gabinete": "Translock"}, db_path=self.path)  # vuelve la Quintalock, sale la Translock
@@ -403,20 +432,17 @@ class TestConsumoTarjetas(unittest.TestCase):
         est = self.estados(t["id"])
         self.assertEqual((est[CQ], est[CT], est[ACT]), ("devuelto", "activo", "activo"))
 
-    def test_12_quitar_firmware_deja_disuelta_y_reactiva_sin_duplicar(self):
+    def test_12_quitar_firmware_revierte_y_reprogramar_no_duplica(self):
         from app.database import inventario as inv
         pcb = "PCB TQT-R1 V2.0 | PRINCIPAL"
-        t = self.tarjeta(r3=False, firmware=False)
         d0 = self.disp(pcb)
-        self.programar(t)
+        t = self.tarjeta()
         self.assertEqual(self.disp(pcb), d0 - 1)
         n = len(svc.materiales_tarjeta(t["id"], db_path=self.path)["items"])
-        inv.set_firmware(t["pcb_r1_id"], "", db_path=self.path)  # se borra el firmware de R1
-        self.assertEqual(self.disp(pcb), d0 - 1)  # nada devolvible: sigue descontado
-        f = svc.materiales_tarjeta(t["id"], db_path=self.path)
-        self.assertEqual({i["estado"] for i in f["items"]}, {"disuelta"})
-        self.assertEqual(f["tarjeta"]["estado"], "disuelta")
-        self.programar(t, "3.0")  # vuelve a programar: se reactivan las mismas filas
+        inv.set_firmware(t["pcb_r1_id"], "", db_path=self.path)  # se borra el firmware de R1: deja de estar FINALIZADA
+        self.assertEqual(self.disp(pcb), d0)
+        self.assertEqual(svc.materiales_tarjeta(t["id"], db_path=self.path)["tarjeta"]["estado"], "pendiente")
+        self.programar(t, "3.0")  # vuelve a programar: FINALIZADA otra vez, mismas filas
         f = svc.materiales_tarjeta(t["id"], db_path=self.path)
         self.assertEqual((len(f["items"]), {i["estado"] for i in f["items"]}), (n, {"activo"}))
         self.assertEqual(self.disp(pcb), d0 - 1)  # no se descuenta dos veces
@@ -425,8 +451,7 @@ class TestConsumoTarjetas(unittest.TestCase):
         """Lo que ya cumplía un evento antes de la migración v1.4.6 no se descuenta; solo cambia la caja si cambia el gabinete."""
         from app.database import db, inventario as inv
         pcb = "PCB TQT-R1 V2.0 | PRINCIPAL"
-        t = self.tarjeta(firmware=False)
-        self.programar(t)
+        t = self.tarjeta()
         inv.actualizar_datos_tarjeta(t["id"], {"gabinete": "Translock"}, db_path=self.path)
         svc.sincronizar_consumos(self.path)
         with db.transaction(self.path) as c:  # simula una BD anterior a v1.4.6 con la tarjeta ya cumpliendo todo, sin consumos
@@ -443,6 +468,45 @@ class TestConsumoTarjetas(unittest.TestCase):
         inv.actualizar_datos_tarjeta(t["id"], {"gabinete": "Quintalock"}, db_path=self.path)  # cambia: solo la caja nueva
         self.assertEqual((self.disp(CT), self.disp(CQ), self.disp(ACT)), (d0[CT], d0[CQ] - 1, d0[ACT]))
         self.assertEqual(self.disp(pcb), d0[pcb])
+
+    def test_18_migracion_revierte_consumo_de_no_finalizadas(self):
+        """v1.4.111: una BD con consumos «por evento» de tarjetas que no están FINALIZADAS (y su fecha de «completa») se corrige una
+        vez: se borran esos consumos y su línea base, se limpia la fecha; las FINALIZADAS conservan su consumo. Al finalizar, consume."""
+        from app.database import db
+        pcb = "PCB TQT-R1 V2.0 | PRINCIPAL"
+        d0 = self.disp(pcb)
+        a = self.tarjeta()
+        b = self.tarjeta()
+        self.assertEqual(self.disp(pcb), d0 - 2)
+        with db.transaction(self.path) as c:   # estado previo (sin sincronizar): b ya no está FINALIZADA pero conserva consumo, base y fecha
+            c.execute("DELETE FROM tqt_prueba_confirmada WHERE tarjeta_id=?", (b["id"],))
+            c.execute("INSERT OR IGNORE INTO inv_tqtr_consumo_base (tarjeta_id, origen) VALUES (?, 'placas')", (b["id"],))
+            c.execute("INSERT OR IGNORE INTO inv_tqtr_consumo_base (tarjeta_id, origen) VALUES (?, 'gabinete')", (b["id"],))  # sin consumo: se queda
+            c.execute("UPDATE tarjetas_produccion SET fecha_finalizado='2026-10-05' WHERE id=?", (b["id"],))
+            c.execute("DELETE FROM ajustes WHERE clave IN ('fecha_finalizado_finalizada_v1_4_111', ?)", (svc.MIGR_FINALIZADA,))
+            filas_b = c.execute("SELECT COUNT(*) FROM inv_tqtr_consumos WHERE tarjeta_id=?", (b["id"],)).fetchone()[0]
+        db.init_db(self.path)   # migración de la fecha
+        self.assertIsNone(self.fecha(b["id"]))
+        self.assertIsNotNone(self.fecha(a["id"]))
+        self.assertEqual(self.disp(pcb), d0 - 1)   # migración del consumo (primer sync)
+        with db.get_db(self.path) as c:
+            marca = c.execute("SELECT valor FROM ajustes WHERE clave=?", (svc.MIGR_FINALIZADA,)).fetchone()[0]
+            bases = {r[0] for r in c.execute("SELECT origen FROM inv_tqtr_consumo_base WHERE tarjeta_id=?", (b["id"],))}
+        self.assertEqual(marca, f"1/{filas_b}")
+        self.assertEqual(bases, {"gabinete"})
+        self.assertEqual(svc.materiales_tarjeta(a["id"], db_path=self.path)["tarjeta"]["estado"], "activa")
+        self.aprobar(b)   # al quedar FINALIZADA consume (su base de placas ya no lo impide)
+        self.assertEqual(self.disp(pcb), d0 - 2)
+
+    def test_19_costo_producido_solo_finalizadas(self):
+        from app.database import inventario as inv
+        t = self.tarjeta(finalizar=False)
+        inv.actualizar_datos_tarjeta(t["id"], {"gabinete": "Quintalock"}, db_path=self.path)
+        self.programar(t)
+        self.assertEqual(svc.costos(db_path=self.path)["producido"]["tarjetas"], 0)
+        self.skytec(t); self.aprobar(t)
+        svc.sincronizar_consumos(self.path)
+        self.assertEqual(svc.costos(db_path=self.path)["producido"]["por_gabinete"], {"Quintalock": 1})
 
     def test_09_silicon_en_gabinete(self):
         from app.database import inventario as inv
@@ -477,13 +541,13 @@ class TestConsumoTarjetas(unittest.TestCase):
         svc.crear_costo({"descripcion": "Relevador R3", "grupo": "R3", "costo_unitario": 1, "moneda": "MXN",
                          "cantidad_armado": 2, "componente_id": comp["id"]}, db_path=self.path)
         r0 = self.disp(rel)
-        t = self.tarjeta(firmware=False)          # solo R3 asignada: 2
-        self.assertEqual(self.disp(rel), r0 - 2)
-        self.programar(t)                          # + placas: 6
+        t = self.tarjeta(finalizar=False)         # sin FINALIZADA: nada
+        self.assertEqual(self.disp(rel), r0)
+        self.finalizar(t)                          # R3 (2) + placas (6) al FINALIZAR
         self.assertEqual(self.disp(rel), r0 - 8)
         svc.sincronizar_consumos(self.path)
         self.assertEqual(self.disp(rel), r0 - 8)
-        t2 = self.tarjeta()                        # al revés: placas primero, R3 ya asignada al crear
+        t2 = self.tarjeta()
         self.assertEqual(self.disp(rel), r0 - 16)
 
     def test_17_migra_unique_antiguo_conservando_consumos(self):

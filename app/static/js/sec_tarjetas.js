@@ -12,13 +12,31 @@
         montar(host, ctx) {
             const { T, api, h, icon, toast, sheet, util } = ctx;
             const P = ctx.params();
-            const st = { tars: null, error: '', estado: ['completa', 'incompleta', 'sin_mac', 'r1r2', 'programada', 'validada', 'finalizada'].includes(P.get('estado')) ? P.get('estado') : '', q: P.get('q') || '', sort: { id: 'num', dir: 'asc' }, sug: null, limit: 200, abierta: P.get('id') ? +P.get('id') : null, sel: new Set() };
+            const st = { tars: null, error: '', estado: ['completa', 'incompleta', 'sin_mac', 'r1r2', 'programada', 'validada', 'finalizada', 'entregada'].includes(P.get('estado')) ? P.get('estado') : '', q: P.get('q') || '', sort: { id: 'num', dir: 'asc' }, sug: null, limit: 200, abierta: P.get('id') ? +P.get('id') : null, sel: new Set() };
             const conFw = T.conFw;   // v1.4.8: helper común
 
-            const q = h('input', { class: 'input', type: 'search', id: 'tarQ', placeholder: 'Número, serie o MAC', 'aria-label': 'Buscar tarjeta por número, nombre de placa o MAC', 'data-buscar': '1', value: st.q, autocomplete: 'off' });
+            const q = h('input', { class: 'input', type: 'search', id: 'tarQ', placeholder: 'Número, serie, MAC o gabinete', 'aria-label': 'Buscar tarjeta por número, nombre de placa o MAC', 'data-buscar': '1', value: st.q, autocomplete: 'off' });
             const opts = [['', 'Todas'], ...T.TARJETA_ESTADOS.map((g) => [g.key, g.label])];
             const segBtns = opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(st.estado === v), dataset: { v }, onclick: () => { st.estado = v; st.limit = 200; segBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v))); lista(); } }, l));
             const info = h('span', { class: 'info', role: 'status', 'aria-live': 'polite' });
+            // v1.4.111: filtro por gabinete y contador de tarjetas totales (del lote o de todos los lotes)
+            st.gab = ['Quintalock', 'Translock', 'sin'].includes(P.get('gabinete')) ? P.get('gabinete') : '';
+            const selGab = h('select', { class: 'input', id: 'tarGab', 'aria-label': 'Filtrar por gabinete', title: 'Filtrar por gabinete',
+                onchange: (e) => { st.gab = e.target.value; st.limit = 200; lista(); } },
+                h('option', { value: '' }, 'Todos los gabinetes'), h('option', { value: 'Quintalock' }, 'Quintalock'),
+                h('option', { value: 'Translock' }, 'Translock'), h('option', { value: 'sin' }, 'Sin gabinete'));
+            selGab.value = st.gab;
+            const totalN = h('b', { class: 'mono', style: 'font-size:18px' }, '—');
+            const totalDet = h('small', { class: 'muted' });
+            const contador = h('div', { class: 'esc-total', role: 'status', 'aria-live': 'polite', 'aria-label': 'Tarjetas totales',
+                style: 'display:flex;align-items:baseline;gap:6px;padding:4px 10px;border:1px solid var(--line, rgba(128,128,128,.35));border-radius:8px;white-space:nowrap' },
+                h('span', { class: 'muted' }, 'Total'), totalN, totalDet);
+            const pintarTotal = () => {
+                if (!st.tars) return;
+                const n = (g) => st.tars.filter((t) => (g === 'sin' ? !t.gabinete : t.gabinete === g)).length;
+                totalN.textContent = String(st.tars.length);
+                totalDet.textContent = `Quintalock ${n('Quintalock')} · Translock ${n('Translock')} · sin gabinete ${n('sin')}`;
+            };
             const sugBox = h('section', { class: 'esc-blk', 'aria-labelledby': 'sugT' }); const tw = h('div'); const split = h('div', { class: 'esc-split' }, tw);
             let panel = null;
             // v1.4.78: automático por defecto (como R1/R2). Clave nueva: el «manual» guardado antes ya no aplica.
@@ -36,9 +54,16 @@
 
             const norm = (s) => String(s || '').toLowerCase();
             function filtradas() {
+                // v1.4.111: número con o sin ceros (105 = 0105), nombre de placa, gabinete y MAC (solo con ≥4 hex o con «:»/«-»,
+                // para que «10» no traiga tarjetas por coincidencias sueltas en la MAC)
                 const txt = norm(st.q).trim(); const hex = txt.replace(/[^0-9a-f]/g, '');
+                const porMac = hex.length >= 4 || (/[:-]/.test(txt) && hex.length >= 2);
+                const numTxt = /^\d+$/.test(txt) ? String(+txt) : null;
                 return st.tars.filter((t) => (!st.dia || st.dia.has(t.id)) && T.cumpleEstado(t, st.estado)
-                    && (!txt || String(t.id_tarjeta_num).includes(txt) || [t.nombre_r1, t.nombre_r2, t.nombre_r3].some((n) => norm(n).includes(txt)) || (hex.length >= 2 && [t.mac_r1, t.mac_r2].some((m) => norm(m).replace(/:/g, '').includes(hex)))));
+                    && (!st.gab || (st.gab === 'sin' ? !t.gabinete : t.gabinete === st.gab))
+                    && (!txt || String(t.id_tarjeta_num).includes(txt) || (numTxt !== null && String(+t.id_tarjeta_num).includes(numTxt))
+                        || [t.nombre_r1, t.nombre_r2, t.nombre_r3, t.gabinete].some((n) => norm(n).includes(txt))
+                        || (porMac && [t.mac_r1, t.mac_r2].some((m) => norm(m).replace(/[:-]/g, '').includes(hex)))));
             }
             const COLS = [
                 { id: 'num', titulo: 'Tarjeta', cel: (t) => h('span', { class: 'mono', style: 'font-size:15px;font-weight:600' }, t.id_tarjeta_num,
@@ -46,7 +71,8 @@
                 { id: 'r1', titulo: 'R1', cel: (t) => util.placaCelda(conFw(t, 'r1'), 'R1'), valor: (t) => t.nombre_r1 },
                 { id: 'r2', titulo: 'R2', cel: (t) => util.placaCelda(conFw(t, 'r2'), 'R2'), valor: (t) => t.nombre_r2 },
                 { id: 'r3', titulo: 'R3', cls: 'c-2', cel: (t) => util.placaCelda(conFw(t, 'r3'), 'R3'), valor: (t) => t.nombre_r3 },
-                { id: 'entrega', titulo: 'Entrega', cls: 'c-3', cel: (t) => (t.fecha_real ? h('span', { class: 'mono' }, t.fecha_real) : h('span', { class: 'muted' }, '—')), valor: (t) => t.fecha_real || '' },
+                // v1.4.111: Entrega = fecha en que quedó ENTREGADA (FINALIZADA + entregada a almacén); una fecha sin FINALIZADA no se muestra
+                { id: 'entrega', titulo: 'Entrega', cls: 'c-3', cel: (t) => (t.entregada ? h('span', { class: 'mono' }, t.fecha_real) : h('span', { class: 'muted' }, '—')), valor: (t) => (t.entregada ? t.fecha_real : '') },
                 { id: 'gab', titulo: 'Gabinete', cls: 'c-3', cel: (t) => (t.gabinete ? T.badge(t.gabinete, 'info') : h('span', { class: 'muted' }, '—')), valor: (t) => t.gabinete || '' },
                 { id: 'estado', titulo: 'Estado', cel: (t) => T.tarjetaBadge(t), valor: (t) => T.estadoTarjeta(t).label },
                 { id: 'acc', titulo: '', sr: 'Acciones', sortable: false, cls: 'act c-3', cel: (t) => h('span', null,
@@ -56,23 +82,26 @@
             function lista() {
                 if (!st.tars) return;
                 const rows = filtradas();
+                pintarTotal();
                 const pintarInfo = () => { const n = st.sel.size; info.textContent = n ? `${n} seleccionada${n === 1 ? '' : 's'} de ${rows.length}` : `${rows.length} tarjeta${rows.length === 1 ? '' : 's'}${rows.length !== st.tars.length ? ` de ${st.tars.length}` : ''}`; barSel.hidden = !n; barSel.querySelector('.cnt').textContent = `${n} seleccionada${n === 1 ? '' : 's'}`; };
                 pintarInfo(); btnTodas.disabled = !st.tars.length;
                 util.pintarTabla(tw, { cols: COLS, rows, key: (t) => t.id, sel: st.sel, onSel: pintarInfo, sort: st.sort, onSort: (id) => { st.sort = util.alternarOrden(st.sort, id); lista(); },
                     onOpen: (t) => abrir(t.id, true), abierta: st.abierta, label: (t) => `Tarjeta ${t.id_tarjeta_num}, ${T.estadoTarjeta(t).label}`, limit: st.limit, onMas: () => { st.limit += 200; lista(); }, caption: 'Tarjetas del lote',
-                    vacio: { icono: 'card', titulo: st.tars.length ? 'Ninguna tarjeta coincide' : 'Este lote todavía no tiene tarjetas', texto: st.tars.length ? 'Cambia el estado o la búsqueda.' : 'Las placas por emparejar están arriba, en «Por emparejar». Pulsa «Emparejar completas» o arma una a mano.' } });
+                    vacio: { icono: 'card', titulo: st.tars.length ? 'Ninguna tarjeta coincide' : 'Este lote todavía no tiene tarjetas', texto: st.tars.length ? 'Cambia el estado, el gabinete o la búsqueda.' : 'Las placas por emparejar están arriba, en «Por emparejar». Pulsa «Emparejar completas» o arma una a mano.' } });
             }
             /** Fechas de llegada / finalizado / entrega y gabinete (Quintalock o Translock) de la tarjeta; se guardan en la base y salen al Excel. */
             function bloqueEntrega(t) {
                 if (T.acceso.rol === 'consultor') return h('p', { class: 'hint' }, icon('lock'), ' Las fechas y la entrega las registra una cuenta General o Administrador.');   // v1.3.44: solo lectura
                 const hoy = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
                 const fecha = (id, etq, v) => h('div', { class: 'field' }, h('label', { for: id }, etq), h('input', { class: 'input mono', type: 'date', id, value: v || '' }));
-                const iLle = fecha('entLle', 'Llegada', t.fecha_llegada), iFin = fecha('entFin', 'Finalizado', t.fecha_finalizado), iEnt = fecha('entEnt', 'Entrega', t.fecha_real);
+                const iLle = fecha('entLle', 'Llegada', t.fecha_llegada), iFin = fecha('entFin', 'Finalizado', t.fecha_finalizado), iEnt = fecha('entEnt', 'Entregada (almacén)', t.fecha_real);
+                // v1.4.111: la entrega a almacén solo se registra con la tarjeta FINALIZADA
+                if (!t.finalizada) { const ie = iEnt.querySelector('input'); ie.disabled = true; ie.title = 'Se habilita cuando la tarjeta queda FINALIZADA'; }
                 const gab = h('select', { class: 'input', id: 'entGab', 'aria-label': 'Gabinete' }, h('option', { value: '' }, 'Sin definir'),
                     ['Quintalock', 'Translock'].map((g) => h('option', { value: g, selected: t.gabinete === g ? '' : null }, g)));
                 async function guardar(extra) {
                     const val = (el) => el.querySelector('input').value;
-                    const body = Object.assign({ fecha_llegada: val(iLle), fecha_finalizado: val(iFin), fecha_real: val(iEnt), gabinete: gab.value }, extra || {});
+                    const body = Object.assign({ fecha_llegada: val(iLle), fecha_finalizado: val(iFin), gabinete: gab.value }, t.finalizada ? { fecha_real: val(iEnt) } : {}, extra || {});
                     const r = await api(`/api/tarjetas/${t.id}`, { method: 'PATCH', body });
                     if (!r.ok) { toast(r.error, { kind: 'bad' }); return; }
                     toast('Entrega guardada', { kind: 'ok' }); ctx.actualizar();
@@ -83,7 +112,8 @@
                     h('div', { class: 'field' }, h('label', { for: 'entGab' }, 'Se entrega como'), gab),
                     h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
                         h('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => guardar() }, icon('check'), 'Guardar'),
-                        h('button', { class: 'btn btn-sm', type: 'button', onclick: () => { if (!gab.value) { toast('Elige Quintalock o Translock antes de marcar la entrega', { kind: 'bad' }); gab.focus(); return; } guardar({ fecha_real: hoy() }); } }, icon('box'), 'Marcar entregada hoy')));
+                        t.finalizada ? null : h('p', { class: 'hint' }, 'La entrega a almacén (ENTREGADA) se marca cuando la tarjeta queda FINALIZADA.'),
+                        h('button', { class: 'btn btn-sm', type: 'button', disabled: t.finalizada ? null : '', onclick: () => { if (!gab.value) { toast('Elige Quintalock o Translock antes de marcar la entrega', { kind: 'bad' }); gab.focus(); return; } guardar({ fecha_real: hoy() }); } }, icon('box'), t.entregada ? 'Entregada: cambiar a hoy' : 'Marcar ENTREGADA hoy')));
             }
             // v1.4.61: el candado solo necesita R1 y R2 programadas (con MAC y firmware); no espera la R3.
             // v1.4.62: compara las tarjetas con la lista de Skytec y marca cuáles ya tienen sus candados (no crea nada).
@@ -103,8 +133,9 @@
                 return b;
             }
             // Texto para el ticket de entrega a almacén (función pura: recibe tarjetas, devuelve texto).
-            const TICKET_FIJO = `Actividad realizada:
-Se realiza el proceso de fabricación y ensamble de dispositivos Quintalock, utilizando las tarjetas TQT R1, TQT R2 y TQT R3.
+            // v1.4.111: el tipo de equipo sale del gabinete de cada tarjeta (antes «Quintalock» fijo: la 0105 Translock salió como Quintalock)
+            const ticketFijo = (eq) => `Actividad realizada:
+Se realiza el proceso de fabricación y ensamble de dispositivos ${eq}, utilizando las tarjetas TQT R1, TQT R2 y TQT R3.
 Como parte de la preparación del material, se cortan cables en longitudes de 10 cm y 50 cm, de acuerdo con las necesidades de conexión de cada una de las tarjetas.
 Posteriormente, se realiza la soldadura de los cables y componentes correspondientes sobre las PCB de las tarjetas TQT R1, TQT R2 y TQT R3.
 Una vez terminado el proceso de soldadura, las tarjetas son limpiadas utilizando alcohol isopropílico, con el objetivo de eliminar residuos generados durante el proceso de ensamble.
@@ -114,23 +145,23 @@ Una vez preparados los motores, sensores y tarjetas TQT, se realiza el ensamble 
 Después de validar el funcionamiento inicial, las tarjetas TQT R1 y TQT R2 se colocan dentro de sus respectivos moldes y se aplica caucho de silicón como material de protección y encapsulado.
 Se preparan y ensamblan los moldes necesarios para realizar correctamente el proceso de encapsulado de las tarjetas R1 y R2.
 Las tarjetas permanecen en los moldes hasta el día siguiente para permitir el correcto curado del caucho de silicón.
-Una vez finalizado el proceso de curado, las tarjetas son retiradas de los moldes, se realiza nuevamente el ensamble completo del Quintalock y se ejecuta una prueba final de funcionamiento.
+Una vez finalizado el proceso de curado, las tarjetas son retiradas de los moldes, se realiza nuevamente el ensamble completo del ${eq} y se ejecuta una prueba final de funcionamiento.
 Finalmente, se colocan las etiquetas de identificación correspondientes y los dispositivos terminados son entregados a almacén, junto con el registro de información de cada una de las tarjetas utilizadas.
 Pruebas realizadas:
 Se verifica individualmente la correcta programación y funcionamiento de las tarjetas TQT R1, TQT R2 y TQT R3 antes de realizar el ensamble completo.
 Se comprueba el funcionamiento de los sensores magnéticos instalados en los motores, verificando la detección de las posiciones de apertura y cierre.
 Se realiza una primera prueba funcional con las tres tarjetas TQT, motor y sensores ensamblados, para confirmar el correcto funcionamiento del sistema antes del proceso de encapsulado.
-Después del encapsulado de las tarjetas R1 y R2 con caucho de silicón y su posterior curado, se realiza nuevamente el ensamble completo de cada Quintalock.
+Después del encapsulado de las tarjetas R1 y R2 con caucho de silicón y su posterior curado, se realiza nuevamente el ensamble completo de cada ${eq}.
 Se efectúa una prueba final de funcionamiento para verificar que el proceso de encapsulado, desmolde y reensamble no haya afectado el funcionamiento eléctrico, electrónico o mecánico del dispositivo.
 Una vez aprobada la prueba final, se colocan las etiquetas correspondientes y se registran los identificadores de las tarjetas instaladas en cada equipo.
 Resultado de las pruebas:
-Se completa satisfactoriamente el proceso de preparación, soldadura, limpieza, programación, ensamble, encapsulado y prueba de los dispositivos Quintalock.
+Se completa satisfactoriamente el proceso de preparación, soldadura, limpieza, programación, ensamble, encapsulado y prueba de los dispositivos ${eq}.
 Las tarjetas TQT R1, TQT R2 y TQT R3 utilizadas en los equipos quedan correctamente programadas e integradas.
 Se valida el funcionamiento de los sensores magnéticos encargados de identificar las posiciones de apertura y cierre del motor.
 Después del proceso de encapsulado con caucho de silicón, los dispositivos continúan funcionando correctamente durante las pruebas finales.
 Las tarjetas R1 y R2 quedan protegidas mediante el encapsulado de silicón, proporcionando mayor protección física a la electrónica.
 Los equipos terminados son identificados mediante sus respectivas etiquetas y registrados con la información de las tarjetas utilizadas.
-Finalmente, los Quintalock aprobados son entregados a almacén como unidades completas y funcionales.
+Finalmente, los ${eq} aprobados son entregados a almacén como unidades completas y funcionales.
 Equipos fabricados y registrados:
 `;
             function ticketTexto(tarjetas, hoyIso) {
@@ -138,14 +169,16 @@ Equipos fabricados y registrados:
                 const nombre = (t, k) => (t['nombre_' + k] || (t[k] && t[k].nombre));
                 const mac = (t, k) => (t['mac_' + k] || (t[k] && t[k].mac));
                 const lista = [...tarjetas].sort((a, b) => String(a.id_tarjeta_num).localeCompare(String(b.id_tarjeta_num), undefined, { numeric: true }));
-                const bloques = lista.map((t) => `Quintalock ${String(t.id_tarjeta_num).padStart(4, '0')}\n`
+                const gabs = [...new Set(lista.map((t) => t.gabinete).filter(Boolean))].sort((a, b) => (a === 'Quintalock' ? -1 : b === 'Quintalock' ? 1 : a.localeCompare(b)));
+                const eq = gabs.length ? gabs.join(' y ') : 'Quintalock';
+                const bloques = lista.map((t) => `${t.gabinete || eq} ${String(t.id_tarjeta_num).padStart(4, '0')}\n`
                     + `TQT R1: ${v(nombre(t, 'r1'))} | MAC: ${v(mac(t, 'r1'))} |\n`
                     + `TQT R2: ${v(nombre(t, 'r2'))} | MAC: ${v(mac(t, 'r2'))} |\n`
                     + `TQT R3: ${v(nombre(t, 'r3'))} |\n`).join('');
                 const fechas = lista.map((t) => t.fecha_real).filter(Boolean).sort();
                 const iso = fechas.length ? fechas[fechas.length - 1] : hoyIso;
                 const [y, m, d] = String(iso).slice(0, 10).split('-');
-                return `${TICKET_FIJO}${bloques}Fecha de publicación a productivo:\n`
+                return `${ticketFijo(eq)}${bloques}Fecha de publicación a productivo:\n`
                     + `Los dispositivos fueron finalizados, registrados y entregados a almacén el día ${d}-${m}-${y}.\n`
                     + 'Al tratarse de un proceso de fabricación y ensamble de hardware, no existe una publicación de software a productivo; la liberación corresponde a la entrega física de los equipos terminados y aprobados a almacén.\n';
             }
@@ -160,6 +193,7 @@ Equipos fabricados y registrados:
                     const lista = h('div', { class: 'stack', style: 'max-height:40vh;overflow:auto' }, todas.length ? todas.map((t) => {
                         const cb = h('input', { type: 'checkbox', id: 'tk' + t.id }); cb.checked = st.sel.has(t.id); marcas.set(t, cb);
                         return h('label', { class: 'row', for: 'tk' + t.id, style: 'gap:8px' }, cb, h('span', { class: 'mono' }, String(t.id_tarjeta_num).padStart(4, '0')),
+                            t.gabinete ? T.badge(t.gabinete, 'info') : h('span', { class: 'badge warn' }, 'Sin gabinete'),
                             h('small', { class: 'dim' }, [t.nombre_r1, t.nombre_r2, t.nombre_r3].filter(Boolean).join(' · ')));
                     }) : h('p', { class: 'muted' }, 'No hay tarjetas cargadas.'));
                     const area = h('textarea', { class: 'input mono', readonly: true, rows: 6, hidden: true, 'aria-label': 'Texto para Ticket' });
@@ -167,6 +201,9 @@ Equipos fabricados y registrados:
                     sheet({ title: 'Texto para Ticket', body, actions: [{ label: 'Cerrar', kind: 'ghost', onClick: () => true }, { label: 'Generar y copiar',keepOpen: 'always', onClick: async () => {
                         const sel = todas.filter((t) => marcas.get(t).checked);
                         if (!sel.length) { toast('Marca al menos una tarjeta', { kind: 'bad' }); return false; }
+                        // v1.4.111: sin gabinete no se sabe si es Quintalock o Translock: no se inventa
+                        const sinGab = sel.filter((t) => !t.gabinete).map((t) => String(t.id_tarjeta_num).padStart(4, '0'));
+                        if (sinGab.length) { toast(`Define el gabinete (Quintalock o Translock) de: ${sinGab.join(', ')}`, { kind: 'bad' }); return false; }
                         const d = new Date(), hoyIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
                         const txt = ticketTexto(sel, hoyIso);
                         area.value = txt; area.hidden = false;
@@ -450,12 +487,13 @@ Equipos fabricados y registrados:
                     h('div', { class: 'grow' }), btnQuitarDia, btnXls, btnMailDia),
                 diaRes);
             diaBox.addEventListener('toggle', () => { try { localStorage.setItem('tqt.tar.reporte', diaBox.open ? '1' : '0'); } catch (e) { /* nada */ } });
-            host.append(h('div', { class: 'esc-bar' }, h('div', { class: 'esc-buscar' }, icon('search'), q), h('div', { class: 'esc-seg', role: 'group', 'aria-label': 'Estado de la tarjeta' }, segBtns), h('div', { class: 'grow' }), selR3, btnEmp, btnTodas, info), diaBox, barSel, sugBox, split);
+            host.append(h('div', { class: 'esc-bar' }, contador, h('div', { class: 'esc-buscar' }, icon('search'), q), selGab, h('div', { class: 'esc-seg', role: 'group', 'aria-label': 'Estado de la tarjeta' }, segBtns), h('div', { class: 'grow' }), selR3, btnEmp, btnTodas, info), diaBox, barSel, sugBox, split);
             reporteDia();
             cargar(true);
             return {
                 actualizar() { cargar(false); },
-                parametros(p) { const id = +p.get('id') || null; if (id !== st.abierta) { st.abierta = id; lista(); pintarPanel(false); } if (p.get('estado') !== null) { st.estado = p.get('estado') || ''; segBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === st.estado))); lista(); } },
+                parametros(p) { const id = +p.get('id') || null; if (id !== st.abierta) { st.abierta = id; lista(); pintarPanel(false); } if (p.get('q') !== null && p.get('q') !== st.q) { st.q = p.get('q'); q.value = st.q; lista(); }
+                    if (p.get('estado') !== null) { st.estado = opts.some(([v]) => v === p.get('estado')) ? p.get('estado') : ''; segBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === st.estado))); lista(); } },
                 desmontar() { document.removeEventListener('keydown', onEsc); },
             };
         },

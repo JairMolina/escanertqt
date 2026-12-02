@@ -157,6 +157,22 @@ class TestR3AprobadaFinalizada(unittest.TestCase):
         t = self._tarjeta_api(tid)
         self.assertFalse(t["finalizada"])   # sin MAC (ni Skytec)
 
+    # v1.4.111: ENTREGADA = FINALIZADA + fecha de entrega a almacén (fecha_real)
+    def test_entregada_solo_si_finalizada(self):
+        tid, *_ = self._tarjeta()
+        inv.actualizar_datos_tarjeta(tid, {"fecha_real": "2026-11-27", "gabinete": "Translock"})
+        t = self._tarjeta_api(tid)
+        self.assertFalse(t["finalizada"])
+        self.assertFalse(t["entregada"])          # fecha sin FINALIZADA no cuenta
+        self._skytec(tid); self._prueba_tqt(tid)
+        t = self._tarjeta_api(tid)
+        self.assertTrue(t["finalizada"]); self.assertTrue(t["entregada"]); self.assertEqual(t["gabinete"], "Translock")
+        nums = {x["id"] for x in db.list_tarjetas(lote_id=0, limit=1000, estado_general="ENTREGADA")[0]}
+        self.assertIn(tid, nums)
+        inv.actualizar_datos_tarjeta(tid, {"fecha_real": ""})
+        self.assertFalse(self._tarjeta_api(tid)["entregada"])
+        nums = {x["id"] for x in db.list_tarjetas(lote_id=0, limit=1000, estado_general="ENTREGADA")[0]}
+        self.assertNotIn(tid, nums)
 
 if __name__ == "__main__":
     unittest.main()
