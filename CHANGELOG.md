@@ -2,8 +2,9 @@
 
 ## v1.4.113 — 2026-12-02
 
-- **FINALIZADA a mano (sin ENTREGADA):** tabla `tqt_finalizada_manual`. Migración única `finalizadas_manuales_v1_4_113` (solo si número y gabinete coinciden): Quintalock 0032, 0026, 0025, 0024, 0027, 0036, 0031, 0023 y Translock 0011, 0012, 0013, 0014, 0015, 0016, 0017, 0020, 0021, 0022, 0034, 0037. Se entregaron antes de Pruebas automáticas y de los estados nuevos: quedan FINALIZADAS pero **no** cuentan como ENTREGADAS aunque tengan fecha de entrega. Conservan su `fecha_finalizado` (si no tienen, la de entrega).
+- **FINALIZADA a mano (primeras tarjetas):** tabla `tqt_finalizada_manual`. Migración única `finalizadas_manuales_v1_4_113` (solo si número y gabinete coinciden): Quintalock 0032, 0026, 0025, 0024, 0027, 0036, 0031, 0023 y Translock 0011, 0012, 0013, 0014, 0015, 0016, 0017, 0020, 0021, 0022, 0034, 0037. Son las primeras tarjetas de la plataforma (entregadas antes de Pruebas automáticas y de los estados nuevos): **conservan su estado anterior** (p. ej. «Completa · programada · Skytec») y a su lado se muestran **FINALIZADA** y **ENTREGADA** (tienen fecha de entrega). Conservan su `fecha_finalizado` (si no tienen, la de entrega).
 - **Tarjeta «No sirve»:** la tarjeta completa se marca por la placa que falló (`PUT /api/tarjetas/{id}/no-sirve {ranura, motivo}`, `ranura` vacía quita la marca; botón «No sirve…» en el panel de la tarjeta; badge rojo «NO SIRVE · R2»). Nunca es FINALIZADA. Al desemparejarla, solo esa placa queda en **FALLA** (evento PCB_FALLA) y las demás vuelven sueltas (DISPONIBLE); cambiar esa placa en la ranura también la deja en FALLA y quita la marca. Migración única `no_sirve_v1_4_113`: tarjeta 0033 por su R2 (TQT-R2-V30-0033).
+- **Secciones relacionadas:** Dashboard con «No sirve» en Estado de las tarjetas (y en «necesitan atención») y FINALIZADAS incluye las confirmadas a mano; Tarjetas con filtro «No sirve»; Inventario de PCB marca «No sirve» en la placa culpable (`no_sirve` en `/api/pcb`).
 
 ## v1.4.112 — 2026-12-02
 

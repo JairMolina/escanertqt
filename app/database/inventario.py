@@ -39,6 +39,7 @@ _SELECT_PCB = """
                     WHEN t.pcb_r2_id = p.id THEN t.firmware_r2 END) AS firmware, p.estado_ciclo, p.estado_pcb, p.origen, p.operador,
            p.nota, p.recibida_en, p.confirmada_en, p.updated_at, p.lote_id AS recibida_lote_id,
            p.aprobada, p.aprobada_en, p.aprobada_por,
+           CASE WHEN t.no_sirve_pcb_id = p.id THEN 1 ELSE 0 END AS no_sirve,
            t.id AS tarjeta_id, t.id_tarjeta_num, t.lote_id AS tarjeta_lote_id,
            COALESCE(t.lote_id,p.lote_id) AS lote_id,
            (SELECT codigo_lote FROM lotes_mensuales WHERE id=COALESCE(t.lote_id,p.lote_id)) AS lote_codigo,
@@ -135,6 +136,8 @@ def pcb_a_dict(row: Optional[sqlite3.Row]) -> Optional[Dict[str, Any]]:
     if row is None:
         return None
     d = dict(row)
+    if "no_sirve" in d:   # v1.4.113: esta placa es la que hace que su tarjeta «no sirva»
+        d["no_sirve"] = bool(d["no_sirve"])
     if "aprobada" in d:   # v1.4.94: bool; solo la R3 se aprueba
         d["aprobada"] = bool(d["aprobada"]) and d.get("tipo") == "R3"
         if not d["aprobada"]:

@@ -211,6 +211,12 @@
         const x = t || {};
         // v1.4.113: la tarjeta no sirve por una de sus placas: gana a todo (nunca es FINALIZADA)
         if (x.no_sirve) return { key: 'no_sirve', label: 'NO SIRVE' + (x.no_sirve.placa ? ' · ' + x.no_sirve.placa : ''), kind: 'bad', icon: 'alert' };
+        // v1.4.113: FINALIZADA a mano (primeras tarjetas de la plataforma): conserva su estado anterior y a su lado FINALIZADA (+ ENTREGADA)
+        if (x.finalizada && x.finalizada_manual) {
+            const previo = estadoTarjeta(Object.assign({}, x, { finalizada: false, finalizada_manual: false }));
+            return { key: 'finalizada', programada: !!previo.programada, validada: !!x.validada, skytec: !!x.skytec, entregada: !!x.entregada, previo,
+                label: `${previo.label} · FINALIZADA${x.entregada ? ' · ENTREGADA' : ''}`, kind: 'final', icon: 'check' };
+        }
         // v1.4.94: FINALIZADA (3 placas programadas + Skytec + prueba TQT aprobada; la R3 aprobada no es requisito; la calcula el backend) gana a todo
         if (x.finalizada) return { key: 'finalizada', programada: true, validada: !!x.validada, skytec: true, entregada: !!x.entregada, label: x.entregada ? 'FINALIZADA · ENTREGADA' : 'FINALIZADA', kind: 'final', icon: 'check' };   // v1.4.112: + ENTREGADA (entregada a almacén)
         const falta = ['r1', 'r2', 'r3'].filter((r) => !x[r]).map((r) => r.toUpperCase());
@@ -234,7 +240,7 @@
         entregada: (t) => !!(t && t.entregada), sin_mac: (t) => !!(t && (t.sin_mac || []).length),
         completa: (t) => ['completa', 'finalizada'].includes(estadoTarjeta(t).key), incompleta: (t) => estadoTarjeta(t).key === 'incompleta' || (!!t && !t.finalizada && ['r1', 'r2', 'r3'].some((r) => !t[r])) };
     const cumpleEstado = (t, key) => !key || (ESTADOS_FILTRO[key] ? ESTADOS_FILTRO[key](t) : estadoTarjeta(t).key === key);
-    const TARJETA_ESTADOS = [{ key: 'incompleta', label: 'Falta placa' }, { key: 'sin_mac', label: 'Sin MAC' }, { key: 'r1r2', label: 'R1 y R2 programadas' }, { key: 'programada', label: 'Programadas (R1+R2+R3)' }, { key: 'validada', label: 'Validadas' }, { key: 'completa', label: 'Completas' }, { key: 'finalizada', label: 'Finalizadas' }, { key: 'entregada', label: 'Entregadas' }];
+    const TARJETA_ESTADOS = [{ key: 'incompleta', label: 'Falta placa' }, { key: 'sin_mac', label: 'Sin MAC' }, { key: 'r1r2', label: 'R1 y R2 programadas' }, { key: 'programada', label: 'Programadas (R1+R2+R3)' }, { key: 'validada', label: 'Validadas' }, { key: 'completa', label: 'Completas' }, { key: 'finalizada', label: 'Finalizadas' }, { key: 'entregada', label: 'Entregadas' }, { key: 'no_sirve', label: 'No sirve' }];
     /** v1.4.98: la R3 no lleva MAC ni versión de firmware visible: solo «programada» (firmware interno no vacío) y «aprobada». */
     const r3Programada = (p) => !!(p && String(p.firmware || '').trim());
     const MOTIVO_FALTA = { falta: 'Sin placa asignada', sin_mac: 'Falta MAC', sin_skytec: 'Falta el candado en Skytec', sin_prueba_tqt: 'Falta prueba TQT aprobada' };
@@ -383,7 +389,10 @@
         return b;
     }
     // v1.4.112: FINALIZADA y, a su lado, ENTREGADA (entregada a almacén)
-    const tarjetaBadge = (t) => { const e = estadoTarjeta(t); return e.entregada ? h('span', { class: 'badge-par', title: `Entregada a almacén el ${t.fecha_real}` }, badge('FINALIZADA', 'final', 'check'), badge('ENTREGADA', 'entregada', 'box')) : badge(e.label, e.kind, e.icon); };
+    const tarjetaBadge = (t) => { const e = estadoTarjeta(t);
+        if (e.previo) return h('span', { class: 'badge-par', title: 'Primeras tarjetas de la plataforma: estado anterior + FINALIZADA' + (e.entregada ? ` + ENTREGADA (${t.fecha_real})` : '') },
+            badge(e.previo.label, e.previo.kind, e.previo.icon), badge('FINALIZADA', 'final', 'check'), e.entregada ? badge('ENTREGADA', 'entregada', 'box') : null);
+        return e.entregada ? h('span', { class: 'badge-par', title: `Entregada a almacén el ${t.fecha_real}` }, badge('FINALIZADA', 'final', 'check'), badge('ENTREGADA', 'entregada', 'box')) : badge(e.label, e.kind, e.icon); };
     /** R1/R2 con MAC y firmware guardados = programada (v1.3.40). La R3 no lleva MAC: programada = tiene firmware (v1.3.44). */
     // v1.4.8: mismo criterio que el servidor (_R1R2_PROGRAMADAS): valores con solo espacios no cuentan.
     const lleno = (v) => v != null && String(v).trim() !== '';

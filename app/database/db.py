@@ -455,7 +455,8 @@ PRUEBAS_CONFIRMADAS = (
 
 
 # v1.4.113: tarjetas entregadas antes de Pruebas automáticas y de los estados nuevos, que el usuario confirma como FINALIZADAS.
-# Solo se marca FINALIZADA (tabla `tqt_finalizada_manual`): NO cuentan como ENTREGADA aunque tengan `fecha_real` (pedido del usuario).
+# Son las primeras tarjetas de la plataforma: conservan su estado anterior y a su lado se muestran FINALIZADA y ENTREGADA
+# (tabla `tqt_finalizada_manual`; ENTREGADA = FINALIZADA + `fecha_real`, como las demás).
 FINALIZADAS_MANUALES = (
     ("Quintalock", ("0032", "0026", "0025", "0024", "0027", "0036", "0031", "0023")),
     ("Translock", ("0011", "0012", "0013", "0014", "0015", "0016", "0017", "0020", "0021", "0022", "0034", "0037")),
@@ -1068,7 +1069,7 @@ def _fila_a_tarjeta(row: sqlite3.Row) -> Dict[str, Any]:
     d["sin_mac"] = [r.upper() for r in ("r1", "r2") if d[r] and not d[r]["mac"]]
     d["aprobada"] = bool(d.pop("_tqt_aprobada", 0))   # última prueba TQT = 'aprobado'
     lleno = lambda v: bool(str(v or "").strip())
-    d["finalizada_manual"] = bool(d.pop("_fin_manual", 0))   # v1.4.113: FINALIZADA confirmada a mano (no cuenta como ENTREGADA)
+    d["finalizada_manual"] = bool(d.pop("_fin_manual", 0))   # v1.4.113: FINALIZADA confirmada a mano (primeras tarjetas de la plataforma)
     ns_id = d.pop("no_sirve_pcb_id", None)
     ns_motivo, ns_en, ns_por = d.pop("no_sirve_motivo", None), d.pop("no_sirve_en", None), d.pop("no_sirve_por", None)
     d["no_sirve"] = None   # v1.4.113: la tarjeta no sirve por una de sus placas
@@ -1081,8 +1082,7 @@ def _fila_a_tarjeta(row: sqlite3.Row) -> Dict[str, Any]:
         and all(lleno(d[f"firmware_{r}"]) for r in ("r1", "r2", "r3")) and all(lleno(d[f"mac_{r}"]) for r in ("r1", "r2"))
         and d["skytec"] and d["aprobada"]))
     # v1.4.112: ENTREGADA = FINALIZADA + entregada a almacén (fecha_real). Una fecha_real sin FINALIZADA no cuenta.
-    # v1.4.113: las FINALIZADAS a mano no se muestran como ENTREGADA (pedido del usuario).
-    d["entregada"] = d["finalizada"] and not d["finalizada_manual"] and lleno(d.get("fecha_real"))
+    d["entregada"] = d["finalizada"] and lleno(d.get("fecha_real"))
     # v1.4.98: qué le falta para quedar FINALIZADA, por placa (misma regla que `finalizada`; vacío si ya lo está).
     # La R3 no lleva MAC ni versión visible: solo «programada» (firmware interno no vacío) y «aprobada».
     falt: List[Dict[str, str]] = []
@@ -1133,7 +1133,7 @@ def list_tarjetas(
             if filtro == "FINALIZADA":   # v1.4.94: estado derivado (R3 aprobada + prueba TQT aprobada + Skytec + 3 placas programadas)
                 where.append(_SQL_FINALIZADA)
             elif filtro in ("ENTREGADA", "ENTREGADO"):   # v1.4.112: FINALIZADA + entregada a almacén
-                where.append(f"{_SQL_FINALIZADA} AND NOT {_SQL_FIN_MANUAL} AND TRIM(COALESCE(t.fecha_real, '')) <> ''")
+                where.append(f"{_SQL_FINALIZADA} AND TRIM(COALESCE(t.fecha_real, '')) <> ''")
             elif filtro == "PENDIENTE":
                 where.append("COALESCE(pr.estado_general, 'PENDIENTE') = 'PENDIENTE'")
             else:

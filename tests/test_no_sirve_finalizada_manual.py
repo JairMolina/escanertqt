@@ -42,7 +42,7 @@ class TestNoSirveFinalizadaManual(unittest.TestCase):
         with db.get_db() as c:
             return c.execute("SELECT estado_ciclo FROM pcb_inventario WHERE id = ?", (pid,)).fetchone()[0]
 
-    def test_finalizada_manual_no_es_entregada(self):
+    def test_finalizada_manual_tambien_entregada(self):
         tid, *_ = self._tarjeta()
         with db.get_db() as c:
             c.execute("UPDATE tarjetas_produccion SET fecha_real = '2026-10-05', gabinete = 'Translock' WHERE id = ?", (tid,))
@@ -54,7 +54,7 @@ class TestNoSirveFinalizadaManual(unittest.TestCase):
         t = self._t(tid)
         self.assertTrue(t["finalizada"])
         self.assertTrue(t["finalizada_manual"])
-        self.assertFalse(t["entregada"])   # pedido del usuario: solo FINALIZADA
+        self.assertTrue(t["entregada"])   # primeras tarjetas: estado anterior + FINALIZADA + ENTREGADA
         self.assertEqual(t["faltantes"], [])
 
     def test_migracion_solo_numero_y_gabinete_coincidentes(self):
