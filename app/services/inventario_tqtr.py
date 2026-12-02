@@ -979,7 +979,7 @@ def editar_parametros_costos(datos: Dict[str, Any], db_path: Optional[Path] = No
 
 
 # ----------------------------------------------------------------------------- consumo por tarjeta (v1.3.38)
-# v1.4.111: REGLA VIGENTE: los materiales se consumen SOLO cuando la tarjeta está FINALIZADA (3 placas programadas + Skytec + prueba
+# v1.4.112: REGLA VIGENTE: los materiales se consumen SOLO cuando la tarjeta está FINALIZADA (3 placas programadas + Skytec + prueba
 # TQT aprobada, `db._SQL_FINALIZADA`); `fecha_finalizado` es el día en que quedó FINALIZADA. Si una tarjeta que existe deja de estar
 # FINALIZADA, su consumo se revierte (se borran sus filas: no resta existencia). Lo de abajo describe el histórico.
 # Al quedar COMPLETA una tarjeta (R1+R2+R3 y MAC de R1/R2, `fecha_finalizado` sellada) se consumen los materiales estándar de
@@ -992,7 +992,7 @@ NOTA_DISUELTA = "Consumo de tarjeta disuelta"
 NOTA_DEVUELTO = "Devuelto al inventario"
 
 
-# v1.4.6: cada material se descuenta en su evento (`origen`) — desde v1.4.111 los tres eventos exigen además la tarjeta FINALIZADA:
+# v1.4.6: cada material se descuenta en su evento (`origen`) — desde v1.4.112 los tres eventos exigen además la tarjeta FINALIZADA:
 #   placas   = materiales de R1/R2: cuando la R1 y la R2 de la tarjeta quedan programadas (MAC + firmware);
 #   r3       = materiales de R3: cuando la R3 se asigna a su TQT;
 #   gabinete = caja (Quintalock/Translock), actuador y lo demás del armado final: cuando se coloca el gabinete.
@@ -1051,7 +1051,7 @@ def _tarjetas(c) -> Dict[int, Dict[str, Any]]:
 
 
 def _condiciones(t: Dict[str, Any]) -> Dict[str, bool]:
-    """v1.4.111: ningún evento consume si la tarjeta no está FINALIZADA (FINALIZADA ya implica R1/R2 programadas y R3)."""
+    """v1.4.112: ningún evento consume si la tarjeta no está FINALIZADA (FINALIZADA ya implica R1/R2 programadas y R3)."""
     fin = bool(t.get("finalizada"))
     return {"placas": fin and bool(t["programada"]), "r3": fin and bool(t["con_r3"]), "gabinete": fin and t["gabinete"] in VARIANTES}
 
@@ -1060,7 +1060,7 @@ MIGR_FINALIZADA = "inv_tqtr_consumo_finalizada_v1_4_111"
 
 
 def _migrar_finalizada(c, tarjetas: Dict[int, Dict[str, Any]]) -> None:
-    """v1.4.111, una sola vez (marca en `ajustes`): las tarjetas que existen y NO están FINALIZADAS dejan de consumir. Sus filas se
+    """v1.4.112, una sola vez (marca en `ajustes`): las tarjetas que existen y NO están FINALIZADAS dejan de consumir. Sus filas se
     borran en la conciliación; aquí además se quita su línea base de los eventos que sí tenían consumo registrado (esa base solo
     existía porque ya se había descontado), para que se descuenten al FINALIZAR. La base de eventos sin consumo se conserva.
     Guarda «tarjetas/filas» revertidas."""
@@ -1106,7 +1106,7 @@ def _migrar_146(c, tarjetas: Dict[int, Dict[str, Any]]) -> None:
 def _sincronizar(c) -> Dict[str, int]:
     _asegurar_trigger(c)  # por si la BD de producción se creó después de preparar el inventario
     desde = _consumo_desde(c)
-    db.conciliar_fecha_finalizado(c)   # v1.4.111: fecha_finalizado = día en que quedó FINALIZADA (o vacía)
+    db.conciliar_fecha_finalizado(c)   # v1.4.112: fecha_finalizado = día en que quedó FINALIZADA (o vacía)
     tarjetas = _tarjetas(c)
     _migrar_146(c, tarjetas)
     _migrar_finalizada(c, tarjetas)
@@ -1153,7 +1153,7 @@ def _sincronizar(c) -> Dict[str, int]:
         if t is None:  # tarjeta borrada (disuelta): sus consumos huérfanos son la señal
             disolver(lista)
             continue
-        if not t["finalizada"]:   # v1.4.111: solo consume la tarjeta FINALIZADA; si dejó de estarlo, su consumo se revierte
+        if not t["finalizada"]:   # v1.4.112: solo consume la tarjeta FINALIZADA; si dejó de estarlo, su consumo se revierte
             if lista:
                 c.execute("DELETE FROM inv_tqtr_consumos WHERE tarjeta_id=?", (tid,)); cambios["revertidos"] += len(lista)
             continue

@@ -18,7 +18,7 @@
             const q = h('input', { class: 'input', type: 'search', id: 'tarQ', placeholder: 'Número, serie, MAC o gabinete', 'aria-label': 'Buscar tarjeta por número, nombre de placa o MAC', 'data-buscar': '1', value: st.q, autocomplete: 'off' });
             const opts = [['', 'Todas'], ...T.TARJETA_ESTADOS.map((g) => [g.key, g.label])];
             const segBtns = opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(st.estado === v), dataset: { v }, onclick: () => { st.estado = v; st.limit = 200; segBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v))); lista(); } }, l));
-            // v1.4.111: filtro por gabinete y contador de tarjetas totales (del lote o de todos los lotes)
+            // v1.4.112: filtro por gabinete y contador de tarjetas totales (del lote o de todos los lotes)
             st.gab = ['Quintalock', 'Translock', 'sin'].includes(P.get('gabinete')) ? P.get('gabinete') : '';
             const selGab = h('select', { class: 'input', id: 'tarGab', 'aria-label': 'Filtrar por gabinete', title: 'Filtrar por gabinete',
                 onchange: (e) => { st.gab = e.target.value; st.limit = 200; lista(); } },
@@ -52,7 +52,7 @@
 
             const norm = (s) => String(s || '').toLowerCase();
             function filtradas() {
-                // v1.4.111: número con o sin ceros (105 = 0105), nombre de placa, gabinete y MAC (solo con ≥4 hex o con «:»/«-»,
+                // v1.4.112: número con o sin ceros (105 = 0105), nombre de placa, gabinete y MAC (solo con ≥4 hex o con «:»/«-»,
                 // para que «10» no traiga tarjetas por coincidencias sueltas en la MAC)
                 const txt = norm(st.q).trim(); const hex = txt.replace(/[^0-9a-f]/g, '');
                 const porMac = hex.length >= 4 || (/[:-]/.test(txt) && hex.length >= 2);
@@ -69,7 +69,7 @@
                 { id: 'r1', titulo: 'R1', cel: (t) => util.placaCelda(conFw(t, 'r1'), 'R1'), valor: (t) => t.nombre_r1 },
                 { id: 'r2', titulo: 'R2', cel: (t) => util.placaCelda(conFw(t, 'r2'), 'R2'), valor: (t) => t.nombre_r2 },
                 { id: 'r3', titulo: 'R3', cls: 'c-2', cel: (t) => util.placaCelda(conFw(t, 'r3'), 'R3'), valor: (t) => t.nombre_r3 },
-                // v1.4.111: Entrega = fecha en que quedó ENTREGADA (FINALIZADA + entregada a almacén); una fecha sin FINALIZADA no se muestra
+                // v1.4.112: Entrega = fecha en que quedó ENTREGADA (FINALIZADA + entregada a almacén); una fecha sin FINALIZADA no se muestra
                 { id: 'entrega', titulo: 'Entrega', cls: 'c-3', cel: (t) => (t.entregada ? h('span', { class: 'mono' }, t.fecha_real) : h('span', { class: 'muted' }, '—')), valor: (t) => (t.entregada ? t.fecha_real : '') },
                 { id: 'gab', titulo: 'Gabinete', cls: 'c-3', cel: (t) => (t.gabinete ? T.badge(t.gabinete, 'info') : h('span', { class: 'muted' }, '—')), valor: (t) => t.gabinete || '' },
                 { id: 'estado', titulo: 'Estado', cel: (t) => T.tarjetaBadge(t), valor: (t) => T.estadoTarjeta(t).label },
@@ -94,7 +94,7 @@
                 const hoy = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
                 const fecha = (id, etq, v) => h('div', { class: 'field' }, h('label', { for: id }, etq), h('input', { class: 'input mono', type: 'date', id, value: v || '' }));
                 const iLle = fecha('entLle', 'Llegada', t.fecha_llegada), iFin = fecha('entFin', 'Finalizado', t.fecha_finalizado), iEnt = fecha('entEnt', 'Entregada (almacén)', t.fecha_real);
-                // v1.4.111: la entrega a almacén solo se registra con la tarjeta FINALIZADA
+                // v1.4.112: la entrega a almacén solo se registra con la tarjeta FINALIZADA
                 if (!t.finalizada) { const ie = iEnt.querySelector('input'); ie.disabled = true; ie.title = 'Se habilita cuando la tarjeta queda FINALIZADA'; }
                 const gab = h('select', { class: 'input', id: 'entGab', 'aria-label': 'Gabinete' }, h('option', { value: '' }, 'Sin definir'),
                     ['Quintalock', 'Translock'].map((g) => h('option', { value: g, selected: t.gabinete === g ? '' : null }, g)));
@@ -132,7 +132,7 @@
                 return b;
             }
             // Texto para el ticket de entrega a almacén (función pura: recibe tarjetas, devuelve texto).
-            // v1.4.111: el tipo de equipo sale del gabinete de cada tarjeta (antes «Quintalock» fijo: la 0105 Translock salió como Quintalock)
+            // v1.4.112: el tipo de equipo sale del gabinete de cada tarjeta (antes «Quintalock» fijo: la 0105 Translock salió como Quintalock)
             const ticketFijo = (eq) => `Actividad realizada:
 Se realiza el proceso de fabricación y ensamble de dispositivos ${eq}, utilizando las tarjetas TQT R1, TQT R2 y TQT R3.
 Como parte de la preparación del material, se cortan cables en longitudes de 10 cm y 50 cm, de acuerdo con las necesidades de conexión de cada una de las tarjetas.
@@ -200,7 +200,7 @@ Equipos fabricados y registrados:
                     sheet({ title: 'Texto para Ticket', body, actions: [{ label: 'Cerrar', kind: 'ghost', onClick: () => true }, { label: 'Generar y copiar',keepOpen: 'always', onClick: async () => {
                         const sel = todas.filter((t) => marcas.get(t).checked);
                         if (!sel.length) { toast('Marca al menos una tarjeta', { kind: 'bad' }); return false; }
-                        // v1.4.111: sin gabinete no se sabe si es Quintalock o Translock: no se inventa
+                        // v1.4.112: sin gabinete no se sabe si es Quintalock o Translock: no se inventa
                         const sinGab = sel.filter((t) => !t.gabinete).map((t) => String(t.id_tarjeta_num).padStart(4, '0'));
                         if (sinGab.length) { toast(`Define el gabinete (Quintalock o Translock) de: ${sinGab.join(', ')}`, { kind: 'bad' }); return false; }
                         const d = new Date(), hoyIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

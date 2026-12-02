@@ -1,5 +1,13 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.112 — 2026-12-02
+
+- **Ticket por gabinete:** el tipo de equipo sale del gabinete de cada tarjeta (la 0105 Translock salía como Quintalock por texto fijo); sin gabinete no se genera.
+- **Estado ENTREGADA** = FINALIZADA + `fecha_real` (entrega a almacén): badge FINALIZADA + ENTREGADA, filtro Entregadas, columna Entrega solo si está entregada. Una `fecha_real` sin FINALIZADA ya no cuenta como entregada.
+- **Tarjetas:** contador total con desglose por gabinete, filtro por gabinete (Todos/Quintalock/Translock/Sin gabinete), «Completas» incluye finalizadas, búsqueda 105 = 0105 y por MAC (≥4 hex). Contador «N tarjetas en total · M seleccionadas» en la fila de «Por emparejar»; se quitan la barra de selección (Desemparejar seleccionadas / Quitar selección) y el texto «x seleccionadas de y».
+- **Consultar:** línea de tiempo Llegada → Programada → Finalizada → Entregada (sin «Proyectada»).
+- **Inventario TQTR:** consume materiales solo cuando la tarjeta queda FINALIZADA; `fecha_finalizado` = día en que quedó FINALIZADA. Migraciones únicas `fecha_finalizado_finalizada_v1_4_111` e `inv_tqtr_consumo_finalizada_v1_4_111` (revierten consumos de tarjetas no finalizadas: las existencias suben).
+
 ## v1.4.111 — 2026-12-01
 
 - **Seguridad · Avast:** `/cert` y `/ca` (descarga de la autoridad certificadora raíz LOCAL) ya no se sirven por el dominio público: si la petición llega por Cloudflare (`CF-Ray`/`CF-Connecting-IP`) responden **404**. En la LAN (`http://IP:8080/cert`) siguen igual para instalarla en PCs y celulares. Un sitio de Internet que ofrece instalar un certificado raíz es una señal fuerte de sitio malicioso para los antivirus.

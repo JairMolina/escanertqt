@@ -210,7 +210,7 @@
     function estadoTarjeta(t) {
         const x = t || {};
         // v1.4.94: FINALIZADA (3 placas programadas + Skytec + prueba TQT aprobada; la R3 aprobada no es requisito; la calcula el backend) gana a todo
-        if (x.finalizada) return { key: 'finalizada', programada: true, validada: !!x.validada, skytec: true, entregada: !!x.entregada, label: x.entregada ? 'FINALIZADA · ENTREGADA' : 'FINALIZADA', kind: 'final', icon: 'check' };   // v1.4.111: + ENTREGADA (entregada a almacén)
+        if (x.finalizada) return { key: 'finalizada', programada: true, validada: !!x.validada, skytec: true, entregada: !!x.entregada, label: x.entregada ? 'FINALIZADA · ENTREGADA' : 'FINALIZADA', kind: 'final', icon: 'check' };   // v1.4.112: + ENTREGADA (entregada a almacén)
         const falta = ['r1', 'r2', 'r3'].filter((r) => !x[r]).map((r) => r.toUpperCase());
         const sm = x.sin_mac || [];
         if (falta.includes('R1') || falta.includes('R2')) return { key: 'incompleta', label: 'Falta ' + falta.join(', '), kind: 'warn', icon: 'alert' };
@@ -227,7 +227,7 @@
     function tarjetaProgramada(t) { const x = t || {}; return !!(x.r1 && x.r2 && x.r3) && ['r1', 'r2', 'r3'].every((r) => programada(conFw(x, r))); }
     /** Filtro por estado: 'programada' es derivado; el resto usa estadoTarjeta().key. */
     // 'validada' = t.validada del backend (v1.3.65: confirmada en Pruebas y validación › Placas validadas)
-    // v1.4.111: «Completas» incluye FINALIZADAS (y ENTREGADAS); «Sin MAC» incluye las que además les falta placa.
+    // v1.4.112: «Completas» incluye FINALIZADAS (y ENTREGADAS); «Sin MAC» incluye las que además les falta placa.
     const ESTADOS_FILTRO = { programada: tarjetaProgramada, r1r2: r1r2Programadas, validada: (t) => !!(t && t.validada), finalizada: (t) => !!(t && t.finalizada),
         entregada: (t) => !!(t && t.entregada), sin_mac: (t) => !!(t && (t.sin_mac || []).length),
         completa: (t) => ['completa', 'finalizada'].includes(estadoTarjeta(t).key), incompleta: (t) => estadoTarjeta(t).key === 'incompleta' || (!!t && !t.finalizada && ['r1', 'r2', 'r3'].some((r) => !t[r])) };
@@ -380,7 +380,7 @@
         b.appendChild(document.createTextNode(text));
         return b;
     }
-    // v1.4.111: FINALIZADA y, a su lado, ENTREGADA (entregada a almacén)
+    // v1.4.112: FINALIZADA y, a su lado, ENTREGADA (entregada a almacén)
     const tarjetaBadge = (t) => { const e = estadoTarjeta(t); return e.entregada ? h('span', { class: 'badge-par', title: `Entregada a almacén el ${t.fecha_real}` }, badge('FINALIZADA', 'final', 'check'), badge('ENTREGADA', 'entregada', 'box')) : badge(e.label, e.kind, e.icon); };
     /** R1/R2 con MAC y firmware guardados = programada (v1.3.40). La R3 no lleva MAC: programada = tiene firmware (v1.3.44). */
     // v1.4.8: mismo criterio que el servidor (_R1R2_PROGRAMADAS): valores con solo espacios no cuentan.
@@ -917,7 +917,7 @@
     // ---------------------------------------------------------------- estatus de la tarjeta (v1.3.43, Consultar móvil y escritorio)
     const ymdHoy = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
     const fechaCorta = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? `${+m[3]} ${MESES[+m[2] - 1].slice(0, 3).toLowerCase()} ${m[1]}` : ''; };
-    /** v1.4.111: línea de tiempo Llegada → Programada → FINALIZADA → ENTREGADA (sin «Proyectada»). Antes usaba
+    /** v1.4.112: línea de tiempo Llegada → Programada → FINALIZADA → ENTREGADA (sin «Proyectada»). Antes usaba
      *  estadoTarjeta().key === 'completa', que es falso para las FINALIZADAS, y las mostraba como «Incompleta». */
     function estatusCiclo(t) {
         const e = estadoTarjeta(t);

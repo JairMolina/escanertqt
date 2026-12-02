@@ -244,7 +244,7 @@ class TestConsumoTarjetas(unittest.TestCase):
         return next(f for f in svc.dashboard(db_path=self.path)["componentes"] if f["descripcion"] == desc)["disponible"]
 
     def tarjeta(self, r3=True, finalizar=True):
-        """Tarjeta NUEVA con MAC; `finalizar=True` la deja FINALIZADA (v1.4.111: único momento en que consume material).
+        """Tarjeta NUEVA con MAC; `finalizar=True` la deja FINALIZADA (v1.4.112: único momento en que consume material).
         Antes se asegura la migración v1.4.6 (primer sync) para que la tarjeta no caiga en la línea base."""
         from _aislamiento import crear_par
         svc.sincronizar_consumos(self.path)
@@ -291,7 +291,7 @@ class TestConsumoTarjetas(unittest.TestCase):
         return {i["descripcion"]: i["estado"] for i in svc.materiales_tarjeta(tid, db_path=self.path)["items"]}
 
     def test_01_solo_finalizada_consume(self):
-        """v1.4.111: completa y programada (incluso con Skytec) NO consume; al quedar FINALIZADA consume placas y R3 una sola vez."""
+        """v1.4.112: completa y programada (incluso con Skytec) NO consume; al quedar FINALIZADA consume placas y R3 una sola vez."""
         from datetime import date
         D = ("PCB TQT-R1 V2.0 | PRINCIPAL", "Cable calibre 22 | R3 | Rojo", "Relevador automotriz 12 VCD", ACT)
         base = {d: self.disp(d) for d in D}
@@ -404,7 +404,7 @@ class TestConsumoTarjetas(unittest.TestCase):
         estados = {i["tarjeta_id"]: i["estado"] for i in svc.consumos(db_path=self.path)["items"]}
         self.assertEqual((estados[t["id"]], estados[t2["id"]]), ("borrada", "borrada"))
 
-    # ------------------------------------------------------------------ v1.4.111: solo FINALIZADA consume
+    # ------------------------------------------------------------------ v1.4.112: solo FINALIZADA consume
     def test_10_sin_prueba_tqt_no_consume(self):
         base = {d: self.disp(d) for d in ("PCB TQT-R3 V2.0 | TIMER", "Silicón P-53 | R3", "PCB TQT-R1 V2.0 | PRINCIPAL")}
         t = self.tarjeta(finalizar=False)
@@ -470,7 +470,7 @@ class TestConsumoTarjetas(unittest.TestCase):
         self.assertEqual(self.disp(pcb), d0[pcb])
 
     def test_18_migracion_revierte_consumo_de_no_finalizadas(self):
-        """v1.4.111: una BD con consumos «por evento» de tarjetas que no están FINALIZADAS (y su fecha de «completa») se corrige una
+        """v1.4.112: una BD con consumos «por evento» de tarjetas que no están FINALIZADAS (y su fecha de «completa») se corrige una
         vez: se borran esos consumos y su línea base, se limpia la fecha; las FINALIZADAS conservan su consumo. Al finalizar, consume."""
         from app.database import db
         pcb = "PCB TQT-R1 V2.0 | PRINCIPAL"

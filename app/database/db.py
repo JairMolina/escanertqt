@@ -378,7 +378,7 @@ _R1R2_PROGRAMADAS = ("tarjetas_produccion.pcb_r1_id IS NOT NULL AND tarjetas_pro
 def _asegurar_fechas_entrega(conn: sqlite3.Connection) -> None:
     """Fechas de llegada / finalizado y gabinete de la tarjeta (la entrega es `fecha_real`):
       * llegada    = fecha en que se confirmó la recepción de sus placas (la más antigua; hoy si no hay), por disparador;
-      * finalizado = v1.4.111: el día en que la tarjeta quedó FINALIZADA (ver `conciliar_fecha_finalizado`). Antes la sellaban
+      * finalizado = v1.4.112: el día en que la tarjeta quedó FINALIZADA (ver `conciliar_fecha_finalizado`). Antes la sellaban
         disparadores al quedar «completa» (R1+R2+R3 y MAC de R1/R2), pero FINALIZADA depende de otras tablas (Skytec, prueba TQT),
         así que los disparadores de sellado se eliminan.
     Después se pueden corregir a mano (PATCH /api/tarjetas/{id}). Idempotente; conserva los datos."""
@@ -390,7 +390,7 @@ def _asegurar_fechas_entrega(conn: sqlite3.Connection) -> None:
         if col not in cols:
             conn.execute(f"ALTER TABLE tarjetas_produccion ADD COLUMN {col} TEXT")
             nuevas = True
-    for viejo in ("trg_tarjeta_fechas_alta", "trg_tarjeta_fechas_placas", "trg_tarjeta_fechas_mac"):   # v1.4.111: sellaban «completa»
+    for viejo in ("trg_tarjeta_fechas_alta", "trg_tarjeta_fechas_placas", "trg_tarjeta_fechas_mac"):   # v1.4.112: sellaban «completa»
         conn.execute(f"DROP TRIGGER IF EXISTS {viejo}")
     conn.execute("CREATE TRIGGER IF NOT EXISTS trg_tarjeta_llegada_alta AFTER INSERT ON tarjetas_produccion BEGIN "
                  "UPDATE tarjetas_produccion SET fecha_llegada = COALESCE(fecha_llegada, (SELECT date(MIN(confirmada_en)) FROM pcb_inventario "
@@ -877,7 +877,7 @@ _SQL_FINALIZADA = (
     f"AND TRIM(COALESCE(p3.firmware, '')) <> '' AND {_SKYTEC_OK} AND {_SQL_TQT_APROBADA})")
 
 
-# ----------------------------------------------------------------------------- v1.4.111: fecha_finalizado = día en que quedó FINALIZADA
+# ----------------------------------------------------------------------------- v1.4.112: fecha_finalizado = día en que quedó FINALIZADA
 # FINALIZADA depende de pcb_inventario, skytec_candados, tqt_test_runs y tqt_prueba_confirmada: un disparador no lo ve todo, así que se
 # concilia en Python al arrancar, en cada lectura/evento del Inventario TQTR y al cerrar una prueba TQT o registrar Skytec.
 # Fecha = la evidencia más reciente de las condiciones de FINALIZADA: primera prueba TQT aprobada (o, si solo hay prueba confirmada a
@@ -906,7 +906,7 @@ def ids_finalizadas(conn: sqlite3.Connection) -> set:
 
 def conciliar_fecha_finalizado(conn: sqlite3.Connection, recalcular: bool = False) -> Dict[str, int]:
     """Sella `fecha_finalizado` en las tarjetas FINALIZADAS que no la tienen y la limpia en las que ya no lo están (idempotente).
-    `recalcular=True` (migración v1.4.111) vuelve a fechar también las FINALIZADAS que ya tenían fecha (era la de «completa»),
+    `recalcular=True` (migración v1.4.112) vuelve a fechar también las FINALIZADAS que ya tenían fecha (era la de «completa»),
     tomando la más reciente entre esa fecha y la evidencia. Devuelve {'selladas', 'limpiadas'}."""
     if not _hay_tablas_finalizada(conn) or "fecha_finalizado" not in {r[1] for r in conn.execute("PRAGMA table_info(tarjetas_produccion)")}:
         return {"selladas": 0, "limpiadas": 0}
@@ -1007,7 +1007,7 @@ def _fila_a_tarjeta(row: sqlite3.Row) -> Dict[str, Any]:
         all(d[r] for r in ("r1", "r2", "r3"))
         and all(lleno(d[f"firmware_{r}"]) for r in ("r1", "r2", "r3")) and all(lleno(d[f"mac_{r}"]) for r in ("r1", "r2"))
         and d["skytec"] and d["aprobada"])
-    # v1.4.111: ENTREGADA = FINALIZADA + entregada a almacén (fecha_real). Una fecha_real sin FINALIZADA no cuenta.
+    # v1.4.112: ENTREGADA = FINALIZADA + entregada a almacén (fecha_real). Una fecha_real sin FINALIZADA no cuenta.
     d["entregada"] = d["finalizada"] and lleno(d.get("fecha_real"))
     # v1.4.98: qué le falta para quedar FINALIZADA, por placa (misma regla que `finalizada`; vacío si ya lo está).
     # La R3 no lleva MAC ni versión visible: solo «programada» (firmware interno no vacío) y «aprobada».
@@ -1058,7 +1058,7 @@ def list_tarjetas(
         if filtro:
             if filtro == "FINALIZADA":   # v1.4.94: estado derivado (R3 aprobada + prueba TQT aprobada + Skytec + 3 placas programadas)
                 where.append(_SQL_FINALIZADA)
-            elif filtro in ("ENTREGADA", "ENTREGADO"):   # v1.4.111: FINALIZADA + entregada a almacén
+            elif filtro in ("ENTREGADA", "ENTREGADO"):   # v1.4.112: FINALIZADA + entregada a almacén
                 where.append(f"{_SQL_FINALIZADA} AND TRIM(COALESCE(t.fecha_real, '')) <> ''")
             elif filtro == "PENDIENTE":
                 where.append("COALESCE(pr.estado_general, 'PENDIENTE') = 'PENDIENTE'")

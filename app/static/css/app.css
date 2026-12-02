@@ -282,7 +282,7 @@ button.brand-sub:hover { color: var(--text); }
 .badge[data-k="bad"] { color: var(--bad); }
 .badge[data-k="info"] { color: var(--info); }
 .badge[data-k="accent"] { color: var(--accent-text); }
-/* v1.4.111: ENTREGADA (entregada a almacén) junto a FINALIZADA */
+/* v1.4.112: ENTREGADA (entregada a almacén) junto a FINALIZADA */
 .badge[data-k="entregada"] { color: var(--ok); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 55%, transparent); }
 .badge-par { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 /* v1.4.97: FINALIZADA en fucsia (el dorado se confundía con el ámbar de «Falta R3 · R1 y R2 programadas»; el fucsia no lo usa ningún otro estado ni placa) con destello que cruza y dos brillitos */

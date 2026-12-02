@@ -1023,7 +1023,7 @@ def actualizar_datos_tarjeta(tarjeta_id: int, datos: Dict[str, Any], operador: O
                 except ValueError:
                     raise ValueError(f"{k}: fecha inválida '{v}'. Usa el formato YYYY-MM-DD.")
             cambios[k] = None if v == "" else v
-        # v1.4.111: fecha_real se sigue aceptando (captura/Excel), pero solo cuenta como ENTREGADA si la tarjeta está
+        # v1.4.112: fecha_real se sigue aceptando (captura/Excel), pero solo cuenta como ENTREGADA si la tarjeta está
         # FINALIZADA (`_fila_a_tarjeta`); la interfaz solo deja marcar la entrega en tarjetas FINALIZADAS.
         if cambios:
             sets = ", ".join(f"{k} = ?" for k in cambios)  # las claves salen de la lista blanca _CAMPOS_DATOS

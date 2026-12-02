@@ -622,7 +622,7 @@
         EXCEL_IMPORTADO: () => ['info', 'Excel importado'],
         SYNC_EXCEL_COMPLETO: () => ['info', 'Excel sincronizado'],
     };
-    // v1.4.111: tarjetas FINALIZADAS que aún no tienen fecha de entrega a almacén (ENTREGADA):
+    // v1.4.112: tarjetas FINALIZADAS que aún no tienen fecha de entrega a almacén (ENTREGADA):
     // se pide la fecha en una hoja. "Más tarde" las pospone solo en esta pestaña; al guardar salen de la lista y van al Excel.
     const POSPUESTAS = 'tqt.entrega.pospuesta';
     const leerPospuestas = () => { try { return JSON.parse(sessionStorage.getItem(POSPUESTAS) || '[]'); } catch (e) { return []; } };
@@ -630,7 +630,7 @@
         if (!S.lote || document.querySelector('.sheet')) return;
         const r = await api(`/api/tarjetas?lote_id=${S.lote.id}&limit=500`); if (!r.ok || !r.data) return;
         const pospuestas = leerPospuestas();
-        const pend = (r.data.items || []).filter((t) => !t.fecha_real && t.finalizada && !pospuestas.includes(t.id))   // v1.4.111: solo las FINALIZADAS se entregan a almacén
+        const pend = (r.data.items || []).filter((t) => !t.fecha_real && t.finalizada && !pospuestas.includes(t.id))   // v1.4.112: solo las FINALIZADAS se entregan a almacén
             .sort((a, b) => String(a.id_tarjeta_num).localeCompare(String(b.id_tarjeta_num)));
         if (!pend.length) return;
         const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

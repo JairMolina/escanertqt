@@ -32,7 +32,7 @@ class TestEntregaFechas(unittest.TestCase):
         self.hoy = date.today().isoformat()
 
     def finalizar(self, t, conciliar=True):
-        """v1.4.111: FINALIZADA = R1/R2/R3 programadas + candados Skytec + prueba TQT aprobada (aquí, confirmada)."""
+        """v1.4.112: FINALIZADA = R1/R2/R3 programadas + candados Skytec + prueba TQT aprobada (aquí, confirmada)."""
         for k in ("pcb_r1_id", "pcb_r2_id", "pcb_r3_id"):
             if t.get(k):
                 inv.set_firmware(t[k], "1.0", db_path=self.path)
@@ -45,7 +45,7 @@ class TestEntregaFechas(unittest.TestCase):
                 db.conciliar_fecha_finalizado(c)
 
     def test_01_llegada_y_finalizado_automaticos(self):
-        """v1.4.111: fecha_finalizado = día en que la tarjeta quedó FINALIZADA (no al quedar completa); se limpia si deja de estarlo."""
+        """v1.4.112: fecha_finalizado = día en que la tarjeta quedó FINALIZADA (no al quedar completa); se limpia si deja de estarlo."""
         t = crear_par(self.lote, num="0011", r3=True, macs=False, path=self.path)
         self.assertEqual(t["fecha_llegada"], self.hoy)           # recepción confirmada hoy
         self.assertIsNone(t["fecha_finalizado"])
@@ -111,7 +111,7 @@ class TestEntregaFechas(unittest.TestCase):
                 c.execute(f"ALTER TABLE tarjetas_produccion DROP COLUMN {col}")
         db.init_db(p)   # migra
         r = db.get_tarjeta_by_id(t["id"], db_path=p)
-        self.assertEqual(r["fecha_llegada"], self.hoy); self.assertIsNone(r["fecha_finalizado"])   # v1.4.111: completa, no FINALIZADA
+        self.assertEqual(r["fecha_llegada"], self.hoy); self.assertIsNone(r["fecha_finalizado"])   # v1.4.112: completa, no FINALIZADA
 
 class TestFmtFecha(unittest.TestCase):
     """v1.3.19: la importación del Excel solo acepta fechas reales; lo demás se ignora en vez de guardar basura."""

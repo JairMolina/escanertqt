@@ -351,7 +351,7 @@ async def sincronizar_skytec(request: Request):
     operador = usuarios.validar_sesion(request.cookies.get(usuarios.COOKIE))['email']
     try:
         res = await run_in_threadpool(skytec.sincronizar, operador)
-        await run_in_threadpool(inventario_tqtr.consumir_por_evento)   # v1.4.111: Skytec puede dejar tarjetas FINALIZADAS
+        await run_in_threadpool(inventario_tqtr.consumir_por_evento)   # v1.4.112: Skytec puede dejar tarjetas FINALIZADAS
         return res
     except (skytec.SkytecNoConfigurado, skytec.SkytecError) as e:
         raise HTTPException(status_code=503, detail=str(e))

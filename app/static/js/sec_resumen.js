@@ -116,7 +116,7 @@
                 const sinPlaca = tars.filter((t) => !t.r1 || !t.r2 || !t.r3).length;
                 const sinMac = pcbs.filter((p) => p.tipo !== 'R3' && !p.mac && ['RECIBIDA', 'ASIGNADA', 'DISPONIBLE'].includes(p.estado_ciclo)).length;   // misma regla que ?sin_mac=1 del servidor
                 // Entrega y etiquetas DYMO (v1.3.19+): una etiqueta cuenta como impresa si su firma guardada sigue vigente (misma regla que dymo.js)
-                const fin = tars.filter((t) => t.finalizada).length, ent = tars.filter((t) => t.entregada).length;   // v1.4.111: ENTREGADA = FINALIZADA + entrega a almacén
+                const fin = tars.filter((t) => t.finalizada).length, ent = tars.filter((t) => t.entregada).length;   // v1.4.112: ENTREGADA = FINALIZADA + entrega a almacén
                 const porEntregar = tars.filter((t) => t.finalizada && !t.entregada).length;
                 const conEtq = tars.filter((t) => t.r1 && t.r2 && t.nombre_r1 && t.nombre_r2);
                 const etqImp = conEtq.filter((t) => t.etiqueta_firma === `${(t.sin_mac || []).length ? 'IDENTIFICACION' : 'FINAL'}|${t.nombre_r1}|${t.nombre_r2}`).length;

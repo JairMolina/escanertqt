@@ -221,7 +221,7 @@ def avisar_fin_prueba(jid: str) -> None:
 
 
 def _conciliar_finalizada() -> None:
-    """v1.4.111: una prueba TQT o el alta en Skytec pueden dejar la tarjeta FINALIZADA (o quitárselo): sella/limpia
+    """v1.4.112: una prueba TQT o el alta en Skytec pueden dejar la tarjeta FINALIZADA (o quitárselo): sella/limpia
     `fecha_finalizado` y concilia el consumo de materiales del Inventario TQTR. Nunca rompe la operación que lo llama."""
     from app.services import inventario_tqtr   # import diferido: evita ciclos
     inventario_tqtr.consumir_por_evento()

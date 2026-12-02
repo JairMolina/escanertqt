@@ -29,8 +29,14 @@ class TestR3AprobadaFinalizada(unittest.TestCase):
 
     # ---- utilidades
     def _tarjeta(self, mac_ok=True, fw_r3="1.0"):
-        n = next(_serie)
-        serie = f"{n:04d}"
+        # La clase base se carga dos veces en la suite (tests.test_r3_… y test_r3_… vía subclases), cada copia con su
+        # contador: se saltan las series que ya existen en la BD de pruebas para no chocar con la otra copia.
+        with db.get_db() as c:
+            while True:
+                n = next(_serie)
+                serie = f"{n:04d}"
+                if not c.execute("SELECT 1 FROM tarjetas_produccion WHERE id_tarjeta_num=? UNION ALL SELECT 1 FROM pcb_inventario WHERE serie=?", (serie, serie)).fetchone():
+                    break
         with db.get_db() as c:
             r1 = inv.asegurar_pcb(c, "R1", "30", serie, mac=f"70:4B:CA:{n % 256:02X}:00:01" if mac_ok else None)
             r2 = inv.asegurar_pcb(c, "R2", "30", serie, mac=f"70:4B:CA:{n % 256:02X}:00:02" if mac_ok else None)
@@ -157,7 +163,7 @@ class TestR3AprobadaFinalizada(unittest.TestCase):
         t = self._tarjeta_api(tid)
         self.assertFalse(t["finalizada"])   # sin MAC (ni Skytec)
 
-    # v1.4.111: ENTREGADA = FINALIZADA + fecha de entrega a almacén (fecha_real)
+    # v1.4.112: ENTREGADA = FINALIZADA + fecha de entrega a almacén (fecha_real)
     def test_entregada_solo_si_finalizada(self):
         tid, *_ = self._tarjeta()
         inv.actualizar_datos_tarjeta(tid, {"fecha_real": "2026-11-27", "gabinete": "Translock"})
