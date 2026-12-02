@@ -1,5 +1,9 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.111 — 2026-12-01
+
+- **Seguridad · Avast:** `/cert` y `/ca` (descarga de la autoridad certificadora raíz LOCAL) ya no se sirven por el dominio público: si la petición llega por Cloudflare (`CF-Ray`/`CF-Connecting-IP`) responden **404**. En la LAN (`http://IP:8080/cert`) siguen igual para instalarla en PCs y celulares. Un sitio de Internet que ofrece instalar un certificado raíz es una señal fuerte de sitio malicioso para los antivirus.
+
 ## v1.4.110 — 2026-12-01
 
 - **Seguridad · señales anti-phishing (Avast marcaba el sitio):** `next` del login solo acepta rutas internas (un único «/», sin «//», «\\», esquema ni caracteres de control) en el servidor (`destino_seguro`) y en `login.js`; se cierra el desvío `next=/%09/evil.com`, que el navegador convertía en `//evil.com` tras iniciar sesión.

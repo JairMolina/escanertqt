@@ -651,7 +651,18 @@ def favicon():
     return Response(status_code=204, headers={"Cache-Control": "public, max-age=86400"})
 
 
-def _ca_publica() -> FileResponse:
+def _via_internet(request: Request) -> bool:
+    """v1.4.111: la petición llegó por Cloudflare (dominio público), no por la LAN. Cloudflare siempre añade CF-Ray y
+    CF-Connecting-IP; las estaciones y celulares de la LAN (http://IP:8080) no las mandan."""
+    return bool(request.headers.get("cf-ray") or request.headers.get("cf-connecting-ip"))
+
+
+def _ca_publica(request: Request) -> FileResponse:
+    """v1.4.111: la autoridad certificadora LOCAL solo se ofrece en la LAN. Por el dominio público (Let's Encrypt vía
+    Cloudflare) no hace falta, y un sitio de Internet que invita a instalar un certificado raíz es justo lo que Avast y
+    otros filtros marcan como peligroso: ahí responde 404."""
+    if _via_internet(request):
+        raise HTTPException(status_code=404, detail="Not Found")
     from app.ssl_cert import ca_paths
     ca = ca_paths()[0]
     if not ca.exists():
@@ -660,15 +671,15 @@ def _ca_publica() -> FileResponse:
 
 
 @app.get("/cert", include_in_schema=False)
-async def descargar_certificado():
+async def descargar_certificado(request: Request):
     """Autoridad certificadora LOCAL (solo la parte pública, nunca la llave). Instalarla como confiable en la PC y en los
     celulares hace desaparecer el aviso de "sitio no seguro"; sigue valiendo aunque cambie la IP."""
-    return _ca_publica()
+    return _ca_publica(request)
 
 
 @app.get("/ca", include_in_schema=False)
-async def descargar_autoridad():
-    return _ca_publica()
+async def descargar_autoridad(request: Request):
+    return _ca_publica(request)
 
 
 @app.get("/api/config", tags=["Config"])
