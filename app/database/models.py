@@ -719,6 +719,12 @@ class TarjetaDatos(BaseModel):
     operador: Optional[str] = Field(None, max_length=60)
 
 
+class TarjetaDevolucion(BaseModel):
+    """v1.4.114: devolución de almacén por falla en campo."""
+    motivo: str = Field(..., min_length=1, max_length=300)
+    fecha: Optional[str] = Field(None, max_length=10)
+
+
 class TarjetaNoSirve(BaseModel):
     """v1.4.113: la tarjeta no sirve por la placa de `ranura` (R1/R2/R3); `ranura` vacía quita la marca."""
     ranura: Optional[str] = Field(None, max_length=2)

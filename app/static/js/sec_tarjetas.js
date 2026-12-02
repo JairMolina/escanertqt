@@ -12,7 +12,7 @@
         montar(host, ctx) {
             const { T, api, h, icon, toast, sheet, util } = ctx;
             const P = ctx.params();
-            const st = { tars: null, error: '', estado: ['completa', 'incompleta', 'sin_mac', 'r1r2', 'programada', 'validada', 'finalizada', 'entregada', 'no_sirve'].includes(P.get('estado')) ? P.get('estado') : '', q: P.get('q') || '', sort: { id: 'num', dir: 'asc' }, sug: null, limit: 200, abierta: P.get('id') ? +P.get('id') : null, sel: new Set() };
+            const st = { tars: null, error: '', estado: ['completa', 'incompleta', 'sin_mac', 'r1r2', 'programada', 'validada', 'finalizada', 'entregada', 'devuelta', 'no_sirve'].includes(P.get('estado')) ? P.get('estado') : '', q: P.get('q') || '', sort: { id: 'num', dir: 'asc' }, sug: null, limit: 200, abierta: P.get('id') ? +P.get('id') : null, sel: new Set() };
             const conFw = T.conFw;   // v1.4.8: helper común
 
             const q = h('input', { class: 'input', type: 'search', id: 'tarQ', placeholder: 'Número, serie, MAC o gabinete', 'aria-label': 'Buscar tarjeta por número, nombre de placa o MAC', 'data-buscar': '1', value: st.q, autocomplete: 'off' });

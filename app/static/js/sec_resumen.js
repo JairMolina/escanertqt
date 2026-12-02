@@ -109,7 +109,7 @@
                 const c = (s) => pcbs.filter((p) => p.estado_ciclo === s).length;
                 const prog = tars.filter(T.tarjetaProgramada).length;
                 const progR = tars.filter(T.r1r2Programadas).length;   // v1.3.79: avance sin esperar la R3
-                const tot = tars.length, comp = g('completa') + g('finalizada'), finl = g('finalizada'), inc = g('incompleta'), sm = g('sin_mac'), nsv = g('no_sirve');   // v1.4.113
+                const tot = tars.length, comp = g('completa') + g('finalizada'), finl = g('finalizada'), inc = g('incompleta'), sm = g('sin_mac'), nsv = g('no_sirve'), dev = g('devuelta');   // v1.4.113 / v1.4.114
                 // Conteos independientes (una tarjeta puede estar a la vez sin R3 y con MAC al día)
                 const conMacAl = tars.filter((t) => t.r1 && t.r2 && !(t.sin_mac || []).length).length;
                 const sinMacAl = tars.filter((t) => (t.sin_mac || []).length).length;
@@ -144,7 +144,7 @@
                         kpi('Asignadas', c('ASIGNADA'), 'ok', 'montadas en tarjetas', () => ({ desc: 'Placas ya montadas en una tarjeta.', filas: pcbs.filter((p) => p.estado_ciclo === 'ASIGNADA').map(filaP), ver: { id: 'inventario', label: 'Abrir Inventario de PCB' } })), kpi('En falla', c('FALLA'), 'bad', 'apartadas', () => ({ desc: 'Placas apartadas por falla.', filas: pcbs.filter((p) => p.estado_ciclo === 'FALLA').map(filaP), ver: { id: 'inventario', label: 'Abrir Inventario de PCB' } })), kpi('R3 aprobadas', r3Apr.length, 'ok', 'aprobadas con el celular', () => ({ desc: 'R3 aprobadas escaneándolas en el celular.', filas: r3Apr.map((p) => Object.assign(filaP(p), { sub: p.estado_ciclo === 'ASIGNADA' ? 'en tarjeta' : 'en stock' })), ver: { id: 'inventario', label: 'Abrir Inventario de PCB' } })), kpi('Sin MAC (R1/R2)', sinMac, 'warn', 'por capturar', () => ({ desc: 'R1 y R2 activas a las que falta capturar la MAC.', filas: pcbs.filter((p) => p.tipo !== 'R3' && !p.mac && ['RECIBIDA', 'ASIGNADA', 'DISPONIBLE'].includes(p.estado_ciclo)).map(filaP), ver: { id: 'macs', label: 'Abrir MAC y firmware' } })))),
                     bloque('Avance por tipo', h('div', { class: 'esc-3' }, av.map((a) => a.card)), tabla),
                     h('div', { class: 'esc-2' },
-                        partes('Estado de las tarjetas', [{ l: 'Completas', v: comp, c: 'ok' }, { l: 'Sin MAC', v: sm, c: 'info' }, { l: 'Falta placa', v: inc, c: 'warn' }, { l: 'No sirve', v: nsv, c: 'bad' }], tot, 'Todavía no hay tarjetas en este lote.'),
+                        partes('Estado de las tarjetas', [{ l: 'Completas', v: comp, c: 'ok' }, { l: 'Sin MAC', v: sm, c: 'info' }, { l: 'Falta placa', v: inc, c: 'warn' }, { l: 'Devueltas', v: dev, c: 'warn' }, { l: 'No sirve', v: nsv, c: 'bad' }], tot, 'Todavía no hay tarjetas en este lote.'),
                         partes('Estado de las placas', [{ l: 'Asignadas', v: c('ASIGNADA'), c: 'ok' }, { l: 'Sueltas', v: c('DISPONIBLE'), c: 'info' }, { l: 'Sin confirmar', v: c('RECIBIDA'), c: 'warn' }, { l: 'En falla', v: c('FALLA'), c: 'bad' }], pcbs.length, 'Todavía no hay placas recibidas.')),
                     h('div', { class: 'esc-2 esc-2-lado' },
                         bloque('Tarjetas que necesitan atención', atencion()),

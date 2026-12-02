@@ -17,6 +17,7 @@ from app.database.models import (
     AprobarPCB,
     AsignarPCB,
     TarjetaNoSirve,
+    TarjetaDevolucion,
     DisolverMasivo,
     ConfirmarRecepcion,
     EmparejarAuto,
@@ -382,6 +383,30 @@ async def no_sirve_tarjeta(tarjeta_id: int, payload: TarjetaNoSirve, request: Re
     await run_in_threadpool(inventario_tqtr.consumir_por_evento)   # puede dejar de ser FINALIZADA
     await _notificar_tarjeta(tarjeta)
     return tarjeta
+
+
+@router.post("/tarjetas/{tarjeta_id}/devolucion", summary="Registrar la devolución de almacén de una TQT entregada (revisión)")
+async def devolucion_tarjeta(tarjeta_id: int, payload: TarjetaDevolucion, request: Request):
+    """v1.4.114: la tarjeta queda DEVUELTA · EN REVISIÓN; se cierra sola con una prueba TQT aprobada posterior."""
+    operador = usuarios.validar_sesion(request.cookies.get(usuarios.COOKIE))['email']
+    tarjeta = await _run(inv.registrar_devolucion, tarjeta_id, payload.motivo, payload.fecha, operador)
+    await run_in_threadpool(inventario_tqtr.consumir_por_evento)
+    await _notificar_tarjeta(tarjeta, "TARJETA_ACTUALIZADA", f"Tarjeta #{tarjeta['id_tarjeta_num']} devuelta por almacén para revisión.")
+    return tarjeta
+
+
+@router.delete("/tarjetas/{tarjeta_id}/devolucion", summary="Cancelar una devolución registrada por error")
+async def cancelar_devolucion_tarjeta(tarjeta_id: int, request: Request):
+    operador = usuarios.validar_sesion(request.cookies.get(usuarios.COOKIE))['email']
+    tarjeta = await _run(inv.cancelar_devolucion, tarjeta_id, operador)
+    await run_in_threadpool(inventario_tqtr.consumir_por_evento)
+    await _notificar_tarjeta(tarjeta)
+    return tarjeta
+
+
+@router.get("/tarjetas/{tarjeta_id}/devoluciones", summary="Historial de devoluciones de una tarjeta")
+async def devoluciones_tarjeta(tarjeta_id: int):
+    return await _run(inv.historial_devoluciones, tarjeta_id)
 
 
 @router.post("/tarjetas/disolver", summary="Desemparejar varias tarjetas (elegidas o todas las del lote)")

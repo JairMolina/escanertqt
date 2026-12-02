@@ -1,5 +1,11 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.114 — 2026-12-02
+
+- **Devolución de almacén por revisión:** al escanear o consultar una TQT FINALIZADA y ENTREGADA aparece «Devolución por revisión» (Consultar, ficha rápida del escáner y Consultar móvil; motivo obligatorio y fecha). La tarjeta queda **DEVUELTA · EN REVISIÓN** (badge ámbar, filtro «Devueltas», segmento en el Dashboard), deja de ser FINALIZADA, su entrega anterior pasa al historial (`tqt_devoluciones`) y se limpia `fecha_real`; conserva su consumo de Inventario TQTR. Se cierra sola con una **prueba TQT aprobada posterior** (vuelve a FINALIZADA y se registra la nueva entrega). «Cancelar devolución» si se registró por error. API: `POST/DELETE /api/tarjetas/{id}/devolucion`, `GET /api/tarjetas/{id}/devoluciones`; evento `TARJETA_DEVUELTA`.
+- **Desemparejar tarjetas con pruebas TQT:** daba «FOREIGN KEY constraint failed» (500), p. ej. la 0033. `tqt_test_runs`, `tqt_resistencia` y `tqt_prueba_confirmada` se reconstruyen una vez (`db._fk_tarjeta_sin_bloqueo`) para que la referencia a la tarjeta quede en NULL (historial conservado). Con una prueba o campaña en curso responde 409.
+- Estatus de Consultar muestra «NO SIRVE» y «DEVUELTA»; «no sirve» solo cuenta mientras la placa culpable siga en la tarjeta; la migración de la 0033 exige la placa `TQT-R2-V30-0033`; con el panel abierto los badges de Estado se apilan en vez de cortarse.
+
 ## v1.4.113 — 2026-12-02
 
 - **FINALIZADA a mano (primeras tarjetas):** tabla `tqt_finalizada_manual`. Migración única `finalizadas_manuales_v1_4_113` (solo si número y gabinete coinciden): Quintalock 0032, 0026, 0025, 0024, 0027, 0036, 0031, 0023 y Translock 0011, 0012, 0013, 0014, 0015, 0016, 0017, 0020, 0021, 0022, 0034, 0037. Son las primeras tarjetas de la plataforma (entregadas antes de Pruebas automáticas y de los estados nuevos): **conservan su estado anterior** (p. ej. «Completa · programada · Skytec») y a su lado se muestran **FINALIZADA** y **ENTREGADA** (tienen fecha de entrega). Conservan su `fecha_finalizado` (si no tienen, la de entrega).

@@ -211,6 +211,8 @@
         const x = t || {};
         // v1.4.113: la tarjeta no sirve por una de sus placas: gana a todo (nunca es FINALIZADA)
         if (x.no_sirve) return { key: 'no_sirve', label: 'NO SIRVE' + (x.no_sirve.placa ? ' · ' + x.no_sirve.placa : ''), kind: 'bad', icon: 'alert' };
+        // v1.4.114: almacén la devolvió por falla en campo: en revisión hasta una prueba TQT aprobada posterior
+        if (x.devolucion) return { key: 'devuelta', label: 'DEVUELTA · EN REVISIÓN', kind: 'warn', icon: 'refresh' };
         // v1.4.113: FINALIZADA a mano (primeras tarjetas de la plataforma): conserva su estado anterior y a su lado FINALIZADA (+ ENTREGADA)
         if (x.finalizada && x.finalizada_manual) {
             const previo = estadoTarjeta(Object.assign({}, x, { finalizada: false, finalizada_manual: false }));
@@ -240,7 +242,7 @@
         entregada: (t) => !!(t && t.entregada), sin_mac: (t) => !!(t && (t.sin_mac || []).length),
         completa: (t) => ['completa', 'finalizada'].includes(estadoTarjeta(t).key), incompleta: (t) => estadoTarjeta(t).key === 'incompleta' || (!!t && !t.finalizada && ['r1', 'r2', 'r3'].some((r) => !t[r])) };
     const cumpleEstado = (t, key) => !key || (ESTADOS_FILTRO[key] ? ESTADOS_FILTRO[key](t) : estadoTarjeta(t).key === key);
-    const TARJETA_ESTADOS = [{ key: 'incompleta', label: 'Falta placa' }, { key: 'sin_mac', label: 'Sin MAC' }, { key: 'r1r2', label: 'R1 y R2 programadas' }, { key: 'programada', label: 'Programadas (R1+R2+R3)' }, { key: 'validada', label: 'Validadas' }, { key: 'completa', label: 'Completas' }, { key: 'finalizada', label: 'Finalizadas' }, { key: 'entregada', label: 'Entregadas' }, { key: 'no_sirve', label: 'No sirve' }];
+    const TARJETA_ESTADOS = [{ key: 'incompleta', label: 'Falta placa' }, { key: 'sin_mac', label: 'Sin MAC' }, { key: 'r1r2', label: 'R1 y R2 programadas' }, { key: 'programada', label: 'Programadas (R1+R2+R3)' }, { key: 'validada', label: 'Validadas' }, { key: 'completa', label: 'Completas' }, { key: 'finalizada', label: 'Finalizadas' }, { key: 'entregada', label: 'Entregadas' }, { key: 'devuelta', label: 'Devueltas' }, { key: 'no_sirve', label: 'No sirve' }];
     /** v1.4.98: la R3 no lleva MAC ni versión de firmware visible: solo «programada» (firmware interno no vacío) y «aprobada». */
     const r3Programada = (p) => !!(p && String(p.firmware || '').trim());
     const MOTIVO_FALTA = { falta: 'Sin placa asignada', sin_mac: 'Falta MAC', sin_skytec: 'Falta el candado en Skytec', sin_prueba_tqt: 'Falta prueba TQT aprobada' };
@@ -941,13 +943,50 @@
             { k: 'ent', t: 'Entregada', ok: ent, f: ent ? (t.fecha_real || '') : '' },
         ];
         let actual;
-        if (ent) actual = { label: 'FINALIZADA · ENTREGADA', kind: 'final', icon: 'check' };
+        if (e.key === 'no_sirve') actual = { label: e.label, kind: 'bad', icon: 'alert' };   // v1.4.113
+        else if (e.key === 'devuelta') actual = { label: e.label, kind: 'warn', icon: 'refresh' };   // v1.4.114
+        else if (ent) actual = { label: 'FINALIZADA · ENTREGADA', kind: 'final', icon: 'check' };
         else if (fin) actual = { label: 'FINALIZADA · por entregar', kind: 'final', icon: 'clock' };
         else if (prog) actual = { label: 'Programada · por finalizar', kind: 'ok', icon: 'clock' };
         else if (e.key === 'sin_mac' || r1r2Programadas(t)) actual = { label: 'En programación', kind: 'info', icon: 'clock' };
         else if (e.key === 'completa') actual = { label: 'Completa · por programar', kind: 'info', icon: 'clock' };
         else actual = { label: 'Incompleta', kind: 'warn', icon: 'alert' };
         return { pasos, actual, completa: fin, finalizada: fin, entregada: ent, detalle: e.label };
+    }
+    /** v1.4.114: devolución de almacén. Entregada → botón «Devolución por revisión»; devuelta → aviso + «Cancelar devolución». */
+    function bloqueDevolucion(t, c, opts) {
+        const puede = acceso.rol !== 'consultor';
+        const listo = (r, ok) => { if (!r.ok) { toast(r.error || 'No se pudo guardar', { kind: 'bad' }); return false; } toast(ok, { kind: 'ok' }); if (opts.onGuardado) opts.onGuardado(r.data); return true; };
+        const dv = t.devolucion;
+        if (dv) {
+            const cancelar = puede ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => {
+                sheet({ title: `¿Cancelar la devolución de la tarjeta ${t.id_tarjeta_num}?`, body: [h('p', null, 'Úsalo solo si se registró por error: vuelve a quedar ENTREGADA' + (dv.previa ? ` (${fechaCorta(dv.previa)})` : '') + '.')],
+                    actions: [{ label: 'Conservar', kind: 'ghost', onClick: () => true }, { label: 'Cancelar devolución', kind: 'danger', onClick: async () => listo(await api(`/api/tarjetas/${t.id}/devolucion`, { method: 'DELETE' }), `Devolución de la tarjeta ${t.id_tarjeta_num} cancelada`) }] });
+            } }, 'Cancelar devolución') : null;
+            return h('div', { class: 'estatus-dev', role: 'note' }, icon('refresh'), h('div', null,
+                h('b', null, `Devuelta por almacén el ${fechaCorta(dv.fecha)} · en revisión`),
+                h('span', null, `Motivo: ${dv.motivo}` + (dv.previa ? ` · entregada antes el ${fechaCorta(dv.previa)}` : '')),
+                h('span', { class: 'hint' }, 'Revisa o repara la tarjeta y vuelve a hacer la prueba TQT. Al aprobarse queda FINALIZADA otra vez y registras la nueva entrega.'),
+                cancelar));
+        }
+        if (!c.entregada || !puede) return null;
+        const btn = h('button', { class: 'btn', type: 'button', onclick: () => {
+            const idM = 'devM' + t.id, idF = 'devF' + t.id;
+            const motivo = h('textarea', { class: 'input', id: idM, rows: 3, maxlength: 300, required: true });
+            const fecha = h('input', { class: 'input mono', type: 'date', id: idF, value: ymdHoy() });
+            const err = h('div', { class: 'hint err', role: 'alert' });
+            sheet({ title: `Devolución por revisión · tarjeta ${t.id_tarjeta_num}`, body: [
+                h('p', null, 'Almacén regresa esta TQT porque falló en campo. Queda DEVUELTA · EN REVISIÓN: deja de contar como FINALIZADA y su entrega anterior se guarda en el historial.'),
+                h('div', { class: 'field' }, h('label', { for: idM }, 'Motivo (qué falló en campo)'), motivo),
+                h('div', { class: 'field' }, h('label', { for: idF }, 'Fecha en que almacén la regresó'), fecha), err],
+            actions: [{ label: 'Cancelar', kind: 'ghost', onClick: () => true }, { label: 'Registrar devolución', kind: 'primary', keepOpen: true, onClick: async () => {
+                if (!motivo.value.trim()) { err.textContent = 'Escribe el motivo de la devolución.'; motivo.focus(); return false; }
+                const r = await api(`/api/tarjetas/${t.id}/devolucion`, { method: 'POST', body: { motivo: motivo.value.trim(), fecha: fecha.value || null } });
+                if (!r.ok) { err.textContent = r.error || 'No se pudo registrar'; return false; }
+                return listo(r, `Tarjeta ${t.id_tarjeta_num} devuelta: en revisión`);
+            } }] });
+        } }, icon('refresh'), 'Devolución por revisión');
+        return h('div', { class: 'estatus-dev-acc' }, btn, h('span', { class: 'hint' }, '¿Almacén la regresó por una falla en campo?'));
     }
     /** Panel "Estatus": pasos, fechas y (si está completa y el rol puede editar) la fecha real de entrega y el gabinete.
      *  opts.onGuardado(tarjeta) se llama al guardar. */
@@ -961,7 +1000,8 @@
             h('span', { class: 'sr-only' }, p.ok ? ' (hecho)' : ' (pendiente)')))));
         const dato = (l, v) => h('div', null, h('dt', null, l), h('dd', null, v || h('span', { class: 'muted' }, '—')));
         sec.append(h('dl', { class: 'estatus-datos' }, dato('Llegada', fechaCorta(t.fecha_llegada)), dato('Finalizada', c.finalizada ? fechaCorta(t.fecha_finalizado) : ''),
-            dato('Entrega', c.entregada ? fechaCorta(t.fecha_real) : ''), dato('Gabinete', t.gabinete)));
+            dato('Entrega', c.entregada ? fechaCorta(t.fecha_real) : ''), dato('Gabinete', t.gabinete), t.devoluciones ? dato('Devoluciones', String(t.devoluciones)) : null));
+        sec.append(bloqueDevolucion(t, c, opts));   // v1.4.114
         if (!c.completa) return sec;
         if (acceso.rol === 'consultor') { sec.append(h('p', { class: 'hint' }, icon('lock'), ' La entrega a almacén la registra una cuenta General o Administrador.')); return sec; }
         const idF = 'entF' + t.id, idG = 'entG' + t.id;

@@ -8,6 +8,7 @@ duplicar una PCB ni una MAC. Las funciones aceptan `conn` (para componer transac
 """
 import re
 import sqlite3
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -1130,6 +1131,12 @@ def disolver_tarjeta(tarjeta_id: int, forzar: bool = False, operador: Optional[s
         t = db.get_tarjeta_by_id(tarjeta_id, c)
         if not t:
             raise NoEncontradoError(f"Tarjeta con ID {tarjeta_id} no encontrada.")
+        # v1.4.114: con una prueba TQT o una campaña en curso no se desempareja (la prueba usa sus placas)
+        if c.execute("SELECT 1 FROM tqt_test_runs WHERE (requested_card = ? OR tarjeta_id = ?) AND state IN ('queued', 'running')",
+                     (tarjeta_id, tarjeta_id)).fetchone() or (
+                c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tqt_resistencia'").fetchone()
+                and c.execute("SELECT 1 FROM tqt_resistencia WHERE tarjeta_id = ? AND estado IN ('activa', 'pausada')", (tarjeta_id,)).fetchone()):
+            raise ConflictoError(f"La tarjeta {t['id_tarjeta_num']} tiene una prueba TQT o una campaña en curso: termínala o detenla antes de desemparejar.")
         avanzadas = [k for k in ETAPA_KEYS if t[k] != "PENDIENTE"]
         if avanzadas and not forzar:
             raise ConflictoError(f"La tarjeta {t['id_tarjeta_num']} ya tiene pruebas registradas ({', '.join(avanzadas)}). "
@@ -1149,6 +1156,65 @@ def disolver_tarjeta(tarjeta_id: int, forzar: bool = False, operador: Optional[s
                       ", ".join(liberadas) + (f" · FALLA: {', '.join(fallas)}" if fallas else ""), operador, conn=c)
         return {"id": tarjeta_id, "id_tarjeta_num": t["id_tarjeta_num"], "lote_id": t["lote_id"], "liberadas": liberadas, "fallas": fallas}
     return db._con_conn(conn, db_path, _e, escribe=True)
+
+
+def registrar_devolucion(tarjeta_id: int, motivo: str, fecha: Optional[str] = None, operador: Optional[str] = None,
+                         conn: Optional[sqlite3.Connection] = None, db_path: Optional[Path] = None) -> Dict[str, Any]:
+    """v1.4.114: almacén regresa una TQT ENTREGADA que falló en campo. Queda DEVUELTA · EN REVISIÓN (deja de ser FINALIZADA);
+    la fecha de entrega anterior se guarda en el historial (`tqt_devoluciones`) y se limpia `fecha_real`. La devolución se cierra
+    sola cuando la tarjeta tiene una prueba TQT aprobada posterior (db.conciliar_devoluciones) y después se registra la nueva entrega."""
+    mot = (motivo or "").strip()[:300]
+    if not mot:
+        raise ValueError("Indica el motivo de la devolución (qué falló en campo).")
+    dia = (fecha or "").strip() or datetime.now().strftime("%Y-%m-%d")
+    try:
+        datetime.strptime(dia, "%Y-%m-%d")
+    except ValueError:
+        raise ValueError("Fecha de recepción inválida (AAAA-MM-DD).")
+
+    def _e(c):
+        t = db.get_tarjeta_by_id(tarjeta_id, c)
+        if not t:
+            raise NoEncontradoError(f"Tarjeta con ID {tarjeta_id} no encontrada.")
+        if t.get("devolucion"):
+            raise ConflictoError(f"La tarjeta {t['id_tarjeta_num']} ya está devuelta y en revisión.")
+        if not t.get("entregada"):
+            raise ConflictoError(f"La tarjeta {t['id_tarjeta_num']} no está FINALIZADA y ENTREGADA: solo se registran devoluciones de tarjetas entregadas.")
+        c.execute("INSERT INTO tqt_devoluciones (tarjeta_id, id_tarjeta_num, motivo, fecha_entrega_previa, recibida_fecha, recibida_en, "
+                  "recibida_ts, recibida_por) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                  (tarjeta_id, t["id_tarjeta_num"], mot, t.get("fecha_real"), dia, _ahora(), time.time(), operador or ""))
+        c.execute("UPDATE tarjetas_produccion SET fecha_real = NULL, updated_at = ? WHERE id = ?", (_ahora(), tarjeta_id))
+        db.log_evento("TARJETA_DEVUELTA", t["lote_id"], t["id_tarjeta_num"], f"Devuelta por almacén el {dia}: {mot}", operador, conn=c)
+        db.conciliar_fecha_finalizado(c)
+        return db.get_tarjeta_by_id(tarjeta_id, c)
+    return db._con_conn(conn, db_path, _e, escribe=True)
+
+
+def cancelar_devolucion(tarjeta_id: int, operador: Optional[str] = None,
+                        conn: Optional[sqlite3.Connection] = None, db_path: Optional[Path] = None) -> Dict[str, Any]:
+    """v1.4.114: anula una devolución registrada por error: vuelve la fecha de entrega anterior y la cierra como «cancelada»."""
+    def _e(c):
+        t = db.get_tarjeta_by_id(tarjeta_id, c)
+        if not t:
+            raise NoEncontradoError(f"Tarjeta con ID {tarjeta_id} no encontrada.")
+        dv = t.get("devolucion")
+        if not dv:
+            raise ConflictoError(f"La tarjeta {t['id_tarjeta_num']} no tiene una devolución abierta.")
+        c.execute("UPDATE tqt_devoluciones SET cerrada_en = ?, cerrada_por = ?, cierre = 'cancelada (registrada por error)' WHERE id = ?",
+                  (_ahora(), operador or "", dv["id"]))
+        c.execute("UPDATE tarjetas_produccion SET fecha_real = ?, updated_at = ? WHERE id = ?", (dv.get("previa"), _ahora(), tarjeta_id))
+        db.log_evento("TARJETA_DEVUELTA", t["lote_id"], t["id_tarjeta_num"], "Devolución cancelada (registrada por error)", operador, conn=c)
+        db.conciliar_fecha_finalizado(c)
+        return db.get_tarjeta_by_id(tarjeta_id, c)
+    return db._con_conn(conn, db_path, _e, escribe=True)
+
+
+def historial_devoluciones(tarjeta_id: int, conn: Optional[sqlite3.Connection] = None,
+                           db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """v1.4.114: devoluciones de la tarjeta, la más reciente primero."""
+    return db._con_conn(conn, db_path, lambda c: [dict(r) for r in c.execute(
+        "SELECT id, motivo, fecha_entrega_previa, recibida_fecha, recibida_en, recibida_por, cerrada_en, cerrada_por, cierre "
+        "FROM tqt_devoluciones WHERE tarjeta_id = ? ORDER BY id DESC", (tarjeta_id,))])
 
 
 def marcar_no_sirve(tarjeta_id: int, ranura: Optional[str], motivo: Optional[str] = None, operador: Optional[str] = None,

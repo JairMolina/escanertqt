@@ -462,11 +462,17 @@ FINALIZADAS_MANUALES = (
     ("Translock", ("0011", "0012", "0013", "0014", "0015", "0016", "0017", "0020", "0021", "0022", "0034", "0037")),
 )
 # v1.4.113: tarjetas que no sirven por una placa (n.º de tarjeta, ranura, motivo). Al desemparejar solo esa placa queda FALLA.
-NO_SIRVE_INICIAL = (("0033", "R2", "La R2 falló: no sirve (confirmado por el usuario, 2026-12-02)."),)
+NO_SIRVE_INICIAL = (("0033", "R2", "TQT-R2-V30-0033", "La R2 falló: no sirve (confirmado por el usuario, 2026-12-02)."),)
 
 
 def _asegurar_tablas_v1_4_113(conn: sqlite3.Connection) -> None:
-    """Tabla de FINALIZADAS a mano y columnas «no sirve» de la tarjeta (idempotente)."""
+    """Tabla de FINALIZADAS a mano, columnas «no sirve» de la tarjeta y (v1.4.114) devoluciones de almacén (idempotente)."""
+    conn.execute("CREATE TABLE IF NOT EXISTS tqt_devoluciones (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                 "tarjeta_id INTEGER REFERENCES tarjetas_produccion(id) ON DELETE SET NULL, id_tarjeta_num TEXT NOT NULL, "
+                 "motivo TEXT NOT NULL, fecha_entrega_previa TEXT, recibida_fecha TEXT NOT NULL, recibida_en TEXT NOT NULL, "
+                 "recibida_ts REAL NOT NULL, recibida_por TEXT, cerrada_en TEXT, cerrada_por TEXT, cierre TEXT)")
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_tqt_devoluciones_tarjeta ON tqt_devoluciones(tarjeta_id, cerrada_en)")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_tqt_devolucion_abierta ON tqt_devoluciones(tarjeta_id) WHERE cerrada_en IS NULL")
     conn.execute("CREATE TABLE IF NOT EXISTS tqt_finalizada_manual (tarjeta_id INTEGER PRIMARY KEY REFERENCES tarjetas_produccion(id) "
                  "ON DELETE CASCADE, motivo TEXT NOT NULL, marcada_por TEXT NOT NULL, marcada_en TEXT NOT NULL)")
     cols = {r[1] for r in conn.execute("PRAGMA table_info(tarjetas_produccion)")}
@@ -494,18 +500,18 @@ def _migrar_v1_4_113(conn: sqlite3.Connection) -> None:
         conn.execute("INSERT INTO ajustes (clave, valor) VALUES ('finalizadas_manuales_v1_4_113', ?)", (str(hechas),))
     if not conn.execute("SELECT 1 FROM ajustes WHERE clave = 'no_sirve_v1_4_113'").fetchone():
         hechas = 0
-        for num, ranura, motivo in NO_SIRVE_INICIAL:
+        for num, ranura, placa, motivo in NO_SIRVE_INICIAL:   # número de tarjeta + nombre exacto de la placa en esa ranura
             col = {"R1": "pcb_r1_id", "R2": "pcb_r2_id", "R3": "pcb_r3_id"}[ranura]
             hechas += conn.execute(f"UPDATE tarjetas_produccion SET no_sirve_pcb_id = {col}, no_sirve_motivo = ?, no_sirve_en = ?, "
-                                   f"no_sirve_por = 'migración v1.4.113' WHERE id_tarjeta_num = ? AND {col} IS NOT NULL "
-                                   "AND no_sirve_pcb_id IS NULL", (motivo, ahora, num)).rowcount
+                                   f"no_sirve_por = 'migración v1.4.113' WHERE id_tarjeta_num = ? AND no_sirve_pcb_id IS NULL "
+                                   f"AND {col} = (SELECT id FROM pcb_inventario WHERE nombre = ?)", (motivo, ahora, num, placa)).rowcount
         conn.execute("INSERT INTO ajustes (clave, valor) VALUES ('no_sirve_v1_4_113', ?)", (str(hechas),))
 
 
 def _registrar_pruebas_confirmadas(conn: sqlite3.Connection) -> None:
     """v1.4.107, una sola vez: registra PRUEBAS_CONFIRMADAS (cuentan como prueba TQT aprobada para FINALIZADA y la
     leyenda «Aprobada») y aprueba la R3 programada de esas tarjetas. Solo tarjetas con ese número y esa fecha de entrega."""
-    conn.execute("CREATE TABLE IF NOT EXISTS tqt_prueba_confirmada (tarjeta_id INTEGER PRIMARY KEY REFERENCES tarjetas_produccion(id), "
+    conn.execute("CREATE TABLE IF NOT EXISTS tqt_prueba_confirmada (tarjeta_id INTEGER PRIMARY KEY REFERENCES tarjetas_produccion(id) ON DELETE CASCADE, "
                  "motivo TEXT NOT NULL, confirmada_por TEXT NOT NULL, confirmada_en TEXT NOT NULL)")
     conn.execute("CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, "
                  "updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))")
@@ -579,7 +585,8 @@ def _asegurar_columnas(conn: sqlite3.Connection) -> None:
                      "BEGIN UPDATE pcb_inventario SET aprobada = 0, aprobada_en = NULL, aprobada_por = NULL WHERE id = new.id; END")
     # la subconsulta «última prueba TQT» de las tarjetas necesita la tabla aunque nadie haya usado Pruebas TQT (mismo DDL que test_station.init)
     conn.execute("CREATE TABLE IF NOT EXISTS tqt_test_runs(id TEXT PRIMARY KEY, station TEXT NOT NULL REFERENCES stm32_stations(id), "
-                 "requested_card INTEGER NOT NULL REFERENCES tarjetas_produccion(id), tarjeta_id INTEGER REFERENCES tarjetas_produccion(id), "
+                 "requested_card INTEGER REFERENCES tarjetas_produccion(id) ON DELETE SET NULL, "
+                 "tarjeta_id INTEGER REFERENCES tarjetas_produccion(id) ON DELETE SET NULL, "
                  "operator TEXT NOT NULL, state TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL, "
                  "inventory TEXT NOT NULL, report TEXT, result TEXT, cancel INTEGER NOT NULL DEFAULT 0)")
     _aprobar_r3_anteriores(conn)
@@ -643,6 +650,60 @@ def asegurar_macs_mayusculas(conn: sqlite3.Connection) -> Dict[str, int]:
     return cambiadas
 
 
+# v1.4.114: referencias a la tarjeta que impedían desemparejar una tarjeta con pruebas TQT o campañas («FOREIGN KEY constraint
+# failed»). Se reconstruyen esas tablas para que al borrar la tarjeta la referencia quede en NULL (el historial se conserva).
+_FK_TARJETA_SET_NULL = {
+    "tqt_test_runs": (r"requested_card\s+INTEGER\s+NOT\s+NULL\s+REFERENCES\s+tarjetas_produccion\(id\)",
+                      r"tarjeta_id\s+INTEGER\s+REFERENCES\s+tarjetas_produccion\(id\)"),
+    "tqt_resistencia": (r"tarjeta_id\s+INTEGER\s+NOT\s+NULL\s+REFERENCES\s+tarjetas_produccion\(id\)",),
+    "tqt_prueba_confirmada": (r"tarjeta_id\s+INTEGER\s+PRIMARY\s+KEY\s+REFERENCES\s+tarjetas_produccion\(id\)",),
+}
+
+
+def _fk_tarjeta_sin_bloqueo(conn: sqlite3.Connection) -> List[str]:
+    """Reconstruye (una vez, idempotente) las tablas de _FK_TARJETA_SET_NULL cuya FK a tarjetas_produccion aún es NO ACTION:
+    columna sin NOT NULL y `ON DELETE SET NULL` (CASCADE en tqt_prueba_confirmada, que es por tarjeta). Mismo procedimiento
+    de 12 pasos de SQLite: FK desactivadas, tabla nueva, copia, borrado, renombrado e índices/disparadores. Fuera de transacción."""
+    import re
+    hechas = []
+    for tabla, patrones in _FK_TARJETA_SET_NULL.items():
+        fila = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (tabla,)).fetchone()
+        if not fila:
+            continue
+        fks = [f for f in conn.execute(f"PRAGMA foreign_key_list('{tabla}')") if f[2] == "tarjetas_produccion"]
+        if fks and all(f[6] in ("SET NULL", "CASCADE") for f in fks):
+            continue
+        sql = fila[0]
+        for pat in patrones:
+            def _sin_bloqueo(m, tabla=tabla):
+                txt = re.sub(r"\s+NOT\s+NULL", "", m.group(0))
+                return txt + (" ON DELETE CASCADE" if tabla == "tqt_prueba_confirmada" else " ON DELETE SET NULL")
+            sql = re.sub(pat + r"(?!\s+ON\s+DELETE)", _sin_bloqueo, sql, count=1)
+        nueva = f"_fknueva_{tabla}"
+        sql_nueva = re.sub(r"^CREATE\s+TABLE\s+(IF\s+NOT\s+EXISTS\s+)?[\"\[`]?" + tabla + r"[\"\]`]?", f"CREATE TABLE {nueva}", sql, count=1)
+        if sql_nueva == sql:
+            continue
+        extras = [r[0] for r in conn.execute("SELECT sql FROM sqlite_master WHERE tbl_name=? AND type IN ('index','trigger') AND sql IS NOT NULL", (tabla,))]
+        conn.execute("PRAGMA foreign_keys = OFF")
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            conn.execute(f"DROP TABLE IF EXISTS {nueva}")
+            conn.execute(sql_nueva)
+            conn.execute(f"INSERT INTO {nueva} SELECT * FROM {tabla}")
+            conn.execute(f"DROP TABLE {tabla}")
+            conn.execute(f"ALTER TABLE {nueva} RENAME TO {tabla}")
+            for x in extras:
+                conn.execute(x)
+            _commit(conn)
+            hechas.append(tabla)
+        except BaseException:
+            _rollback(conn)
+            raise
+        finally:
+            conn.execute("PRAGMA foreign_keys = ON")
+    return hechas
+
+
 def init_db(db_path: Optional[Path] = None) -> None:
     """Inicializa esquema, migra bases existentes (v0/v1 -> v2) y crea el lote del mes actual si no hay ninguno."""
     target_path = Path(db_path or settings.DB_PATH)
@@ -663,6 +724,7 @@ def init_db(db_path: Optional[Path] = None) -> None:
             conn.executescript(SCHEMA)
         _asegurar_columnas(conn)
         asegurar_macs_mayusculas(conn)
+        _fk_tarjeta_sin_bloqueo(conn)   # v1.4.114
     finally:
         conn.close()
 
@@ -921,9 +983,14 @@ _SKYTEC_OK = ("(SELECT COUNT(*) FROM skytec_candados sk WHERE sk.tarjeta_id = t.
               "AND ((sk.slot = 'R1' AND sk.mac = upper(p1.mac)) OR (sk.slot = 'R2' AND sk.mac = upper(p2.mac)))) >= 2")
 # FINALIZADA = R1+R2+R3 presentes y programadas (R1/R2 con MAC y firmware, R3 con firmware) + Skytec + prueba TQT aprobada (la aprobación de la R3 es un estado aparte)
 _SQL_FIN_MANUAL = "EXISTS (SELECT 1 FROM tqt_finalizada_manual fm WHERE fm.tarjeta_id = t.id)"   # v1.4.113
+# v1.4.113: «no sirve» solo cuenta mientras la placa culpable siga montada en la tarjeta
+_SQL_NO_SIRVE = ("(t.no_sirve_pcb_id IS NOT NULL AND t.no_sirve_pcb_id IN "
+                 "(COALESCE(t.pcb_r1_id, -1), COALESCE(t.pcb_r2_id, -1), COALESCE(t.pcb_r3_id, -1)))")
+# v1.4.114: devolución de almacén abierta (se cierra sola con una prueba TQT aprobada posterior; ver conciliar_devoluciones)
+_SQL_DEVUELTA = "EXISTS (SELECT 1 FROM tqt_devoluciones dv WHERE dv.tarjeta_id = t.id AND dv.cerrada_en IS NULL)"
 # v1.4.113: también FINALIZADA a mano (`tqt_finalizada_manual`); una tarjeta que «no sirve» nunca lo está
 _SQL_FINALIZADA = (
-    f"(t.no_sirve_pcb_id IS NULL AND ({_SQL_FIN_MANUAL} OR "
+    f"(NOT {_SQL_NO_SIRVE} AND NOT {_SQL_DEVUELTA} AND ({_SQL_FIN_MANUAL} OR "
     "(p1.id IS NOT NULL AND p2.id IS NOT NULL AND p3.id IS NOT NULL "
     "AND TRIM(COALESCE(p1.firmware, t.firmware_r1, '')) <> '' AND TRIM(COALESCE(p1.mac, '')) <> '' "
     "AND TRIM(COALESCE(p2.firmware, t.firmware_r2, '')) <> '' AND TRIM(COALESCE(p2.mac, '')) <> '' "
@@ -943,7 +1010,7 @@ _SQL_FECHA_SKYTEC = "COALESCE((SELECT date(MAX(sk.creado_en)) FROM skytec_candad
 _FROM_FINALIZADA = ("FROM tarjetas_produccion t LEFT JOIN pcb_inventario p1 ON p1.id = t.pcb_r1_id "
                     "LEFT JOIN pcb_inventario p2 ON p2.id = t.pcb_r2_id LEFT JOIN pcb_inventario p3 ON p3.id = t.pcb_r3_id")
 _TABLAS_FINALIZADA = ("tarjetas_produccion", "pcb_inventario", "skytec_candados", "tqt_test_runs", "tqt_prueba_confirmada",
-                      "tqt_finalizada_manual")
+                      "tqt_finalizada_manual", "tqt_devoluciones")
 
 
 def _hay_tablas_finalizada(conn: sqlite3.Connection) -> bool:
@@ -959,12 +1026,34 @@ def ids_finalizadas(conn: sqlite3.Connection) -> set:
     return {r[0] for r in conn.execute(f"SELECT t.id {_FROM_FINALIZADA} WHERE {_SQL_FINALIZADA}")}
 
 
+def ids_devueltas(conn: sqlite3.Connection) -> set:
+    """v1.4.114: ids de tarjetas con una devolución de almacén abierta (en revisión). Vacío si falta la tabla."""
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tqt_devoluciones'").fetchone():
+        return set()
+    return {r[0] for r in conn.execute("SELECT DISTINCT tarjeta_id FROM tqt_devoluciones WHERE cerrada_en IS NULL AND tarjeta_id IS NOT NULL")}
+
+
+def conciliar_devoluciones(conn: sqlite3.Connection) -> int:
+    """v1.4.114: cierra las devoluciones abiertas cuya tarjeta ya tiene una prueba TQT aprobada (o con advertencias) POSTERIOR a la
+    recepción: la tarjeta se revisó y se volvió a probar, así que puede quedar FINALIZADA otra vez. Devuelve cuántas cerró."""
+    hay = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if not {"tqt_devoluciones", "tqt_test_runs"} <= hay:
+        return 0
+    ahora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    return conn.execute(
+        "UPDATE tqt_devoluciones SET cerrada_en = ?, cerrada_por = 'sistema', cierre = 'Prueba TQT aprobada después de la revisión' "
+        "WHERE cerrada_en IS NULL AND tarjeta_id IS NOT NULL AND EXISTS (SELECT 1 FROM tqt_test_runs r "
+        "WHERE (r.requested_card = tqt_devoluciones.tarjeta_id OR r.tarjeta_id = tqt_devoluciones.tarjeta_id) "
+        "AND r.result IN ('aprobado', 'aprobado_con_advertencias') AND r.created > tqt_devoluciones.recibida_ts)", (ahora,)).rowcount
+
+
 def conciliar_fecha_finalizado(conn: sqlite3.Connection, recalcular: bool = False) -> Dict[str, int]:
     """Sella `fecha_finalizado` en las tarjetas FINALIZADAS que no la tienen y la limpia en las que ya no lo están (idempotente).
     `recalcular=True` (migración v1.4.112) vuelve a fechar también las FINALIZADAS que ya tenían fecha (era la de «completa»),
     tomando la más reciente entre esa fecha y la evidencia. Devuelve {'selladas', 'limpiadas'}."""
     if not _hay_tablas_finalizada(conn) or "fecha_finalizado" not in {r[1] for r in conn.execute("PRAGMA table_info(tarjetas_produccion)")}:
         return {"selladas": 0, "limpiadas": 0}
+    conciliar_devoluciones(conn)   # v1.4.114: antes de calcular FINALIZADAS
     fin = sorted(ids_finalizadas(conn))
     previa = "COALESCE(t.fecha_finalizado, '')" if recalcular else "''"
     fecha = (f"MIN(date('now','localtime'), COALESCE(NULLIF(MAX({_SQL_FECHA_PRUEBA}, {_SQL_FECHA_SKYTEC}, {previa}), ''), "
@@ -1026,6 +1115,9 @@ _SELECT_TARJETA = f"""
         ({_SQL_TQT_APROBADA}) AS _tqt_aprobada,
         ({_SQL_FIN_MANUAL}) AS _fin_manual,
         t.no_sirve_pcb_id, t.no_sirve_motivo, t.no_sirve_en, t.no_sirve_por,
+        dv.id AS _dev_id, dv.motivo AS _dev_motivo, dv.recibida_fecha AS _dev_fecha, dv.recibida_por AS _dev_por,
+        dv.fecha_entrega_previa AS _dev_previa,
+        (SELECT COUNT(*) FROM tqt_devoluciones d2 WHERE d2.tarjeta_id = t.id) AS _dev_total,
         COALESCE(pr.soldadura, 'PENDIENTE') AS soldadura,
         COALESCE(pr.programacion, 'PENDIENTE') AS programacion,
         COALESCE(pr.prueba_pcb, 'PENDIENTE') AS prueba_pcb,
@@ -1037,6 +1129,7 @@ _SELECT_TARJETA = f"""
     LEFT JOIN pcb_inventario p2 ON p2.id = t.pcb_r2_id
     LEFT JOIN pcb_inventario p3 ON p3.id = t.pcb_r3_id
     LEFT JOIN pruebas_historial pr ON t.id = pr.tarjeta_id
+    LEFT JOIN tqt_devoluciones dv ON dv.tarjeta_id = t.id AND dv.cerrada_en IS NULL
 """
 
 
@@ -1073,11 +1166,15 @@ def _fila_a_tarjeta(row: sqlite3.Row) -> Dict[str, Any]:
     ns_id = d.pop("no_sirve_pcb_id", None)
     ns_motivo, ns_en, ns_por = d.pop("no_sirve_motivo", None), d.pop("no_sirve_en", None), d.pop("no_sirve_por", None)
     d["no_sirve"] = None   # v1.4.113: la tarjeta no sirve por una de sus placas
-    if ns_id:
-        placa = next((r for r in ("r1", "r2", "r3") if d[r] and d[r]["id"] == ns_id), None)
+    placa = next((r for r in ("r1", "r2", "r3") if ns_id and d[r] and d[r]["id"] == ns_id), None)
+    if placa:   # la marca solo vale mientras la placa culpable siga en la tarjeta
         d["no_sirve"] = {"pcb_id": ns_id, "placa": placa.upper() if placa else None, "nombre": d[placa]["nombre"] if placa else None,
                          "motivo": ns_motivo, "en": ns_en, "por": ns_por}
-    d["finalizada"] = not d["no_sirve"] and (d["finalizada_manual"] or bool(
+    dev_id = d.pop("_dev_id", None)   # v1.4.114: devolución de almacén abierta (en revisión)
+    dev = {k: d.pop(f"_dev_{k}", None) for k in ("motivo", "fecha", "por", "previa")}
+    d["devoluciones"] = d.pop("_dev_total", 0) or 0
+    d["devolucion"] = dict(dev, id=dev_id) if dev_id else None
+    d["finalizada"] = not d["no_sirve"] and not d["devolucion"] and (d["finalizada_manual"] or bool(
         all(d[r] for r in ("r1", "r2", "r3"))
         and all(lleno(d[f"firmware_{r}"]) for r in ("r1", "r2", "r3")) and all(lleno(d[f"mac_{r}"]) for r in ("r1", "r2"))
         and d["skytec"] and d["aprobada"]))

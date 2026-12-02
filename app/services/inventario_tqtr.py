@@ -1038,7 +1038,7 @@ def _consumo_desde(c) -> str:
 def _tarjetas(c) -> Dict[int, Dict[str, Any]]:
     if not _tabla_existe(c, "tarjetas_produccion"):
         return {}
-    fin = db.ids_finalizadas(c)
+    fin = db.ids_finalizadas(c) | db.ids_devueltas(c)   # v1.4.114: la devuelta en revisión conserva su consumo
     out = {r["id"]: dict(r) for r in c.execute(
         f"SELECT id, id_tarjeta_num, lote_id, gabinete, fecha_finalizado, CASE WHEN {_TARJETA_COMPLETA} THEN 1 ELSE 0 END AS completa, "
         f"CASE WHEN {_R1R2_PROGRAMADAS} THEN 1 ELSE 0 END AS programada, CASE WHEN pcb_r3_id IS NOT NULL THEN 1 ELSE 0 END AS con_r3 "

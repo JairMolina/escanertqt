@@ -181,6 +181,7 @@ EVENTOS: Dict[str, tuple] = {
     "FIRMWARE_CATALOGO": ("edicion", "Catálogo de firmware"),
     "TARJETA_DATOS": ("edicion", "Datos de la tarjeta"),
     "PCB_FALLA": ("edicion", "Placa marcada con falla"),
+    "TARJETA_DEVUELTA": ("edicion", "Tarjeta devuelta por almacén (revisión)"),
     "PCB_REEMPLAZO": ("edicion", "Placa reemplazada"),
     "PCB_ASIGNADA": ("edicion", "Placa asignada a una tarjeta"),
     "PCB_LIBERADA": ("edicion", "Placa sacada de una tarjeta"),

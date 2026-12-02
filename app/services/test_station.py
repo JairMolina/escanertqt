@@ -113,8 +113,8 @@ def init():
             """
         CREATE TABLE IF NOT EXISTS tqt_test_runs(
           id TEXT PRIMARY KEY, station TEXT NOT NULL REFERENCES stm32_stations(id),
-          requested_card INTEGER NOT NULL REFERENCES tarjetas_produccion(id),
-          tarjeta_id INTEGER REFERENCES tarjetas_produccion(id), operator TEXT NOT NULL,
+          requested_card INTEGER REFERENCES tarjetas_produccion(id) ON DELETE SET NULL,
+          tarjeta_id INTEGER REFERENCES tarjetas_produccion(id) ON DELETE SET NULL, operator TEXT NOT NULL,
           state TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL,
           inventory TEXT NOT NULL, report TEXT, result TEXT, cancel INTEGER NOT NULL DEFAULT 0);
         CREATE UNIQUE INDEX IF NOT EXISTS tqt_test_busy_station ON tqt_test_runs(station) WHERE state IN ('queued','running');

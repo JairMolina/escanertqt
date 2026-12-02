@@ -285,6 +285,10 @@ button.brand-sub:hover { color: var(--text); }
 /* v1.4.112: ENTREGADA (entregada a almacén) junto a FINALIZADA */
 .badge[data-k="entregada"] { color: var(--ok); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 55%, transparent); }
 .badge-par { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+/* v1.4.114: devolución de almacén en el estatus de la tarjeta */
+.estatus-dev { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--warn); border-radius: var(--r-2, 10px); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.estatus-dev > div { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; }
+.estatus-dev-acc { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
 /* v1.4.97: FINALIZADA en fucsia (el dorado se confundía con el ámbar de «Falta R3 · R1 y R2 programadas»; el fucsia no lo usa ningún otro estado ni placa) con destello que cruza y dos brillitos */
 .badge[data-k="final"] {
   --f: var(--final, #A3147F); position: relative; overflow: hidden; isolation: isolate; color: var(--f);

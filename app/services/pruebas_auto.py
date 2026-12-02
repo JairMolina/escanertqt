@@ -32,7 +32,7 @@ def init():
         CREATE TABLE IF NOT EXISTS tqt_resistencia(
           id TEXT PRIMARY KEY, nombre TEXT NOT NULL, firmware TEXT NOT NULL,
           station TEXT NOT NULL REFERENCES stm32_stations(id),
-          tarjeta_id INTEGER NOT NULL REFERENCES tarjetas_produccion(id),
+          tarjeta_id INTEGER REFERENCES tarjetas_produccion(id) ON DELETE SET NULL,
           ciclos INTEGER NOT NULL, pausa_s INTEGER NOT NULL, detener_en_falla INTEGER NOT NULL,
           estado TEXT NOT NULL, motivo TEXT, operador TEXT NOT NULL, creado REAL NOT NULL, actualizado REAL NOT NULL);
         CREATE UNIQUE INDEX IF NOT EXISTS tqt_resistencia_estacion ON tqt_resistencia(station) WHERE estado IN ('activa','pausada');
