@@ -1,5 +1,13 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.115 — 2026-12-02
+
+Auditoría de Inventario TQTR con 4 agentes (lógica de stock, API/validación, frontend, QA visual escritorio+móvil):
+- **Consumo perdido:** una tarjeta con línea base (las migradas en 1.4.6) que dejaba de estar FINALIZADA (quitar prueba, desemparejar, no sirve) perdía su consumo para siempre: al volver a FINALIZADA la base impedía descontarla. Ahora al revertir también se quita su base (como en la migración de 1.4.112).
+- **Números no finitos:** «inf»/«nan» en cantidades, cantidad real de una tarjeta, costos o factores de conversión se guardaban y dejaban el inventario sin poder leerse (error en cada consulta). Se rechazan con un mensaje claro.
+- Fechas como «2026-12-01abc» ya no se aceptan; no se quita un valor de categoría/condición/unidad en uso (antes solo movimiento); no se da de baja un componente con pedido en camino; recibir un pedido con dos clics simultáneos ya no crea dos entradas; el .xlsx exportado nunca guarda textos como fórmulas.
+- Interfaz: el consultor ya no ve botones de escritura en Inventario TQTR; los botones de guardar se desactivan mientras guardan; editar un movimiento con un tipo que ya no está en el catálogo no lo cambia en silencio; una respuesta vieja de filtros ya no pisa a la nueva; «1 disuelta» en singular; sin desborde de 1 px en Configuración móvil.
+
 ## v1.4.114 — 2026-12-02
 
 - **Devolución de almacén por revisión:** al escanear o consultar una TQT FINALIZADA y ENTREGADA aparece «Devolución por revisión» (Consultar, ficha rápida del escáner y Consultar móvil; motivo obligatorio y fecha). La tarjeta queda **DEVUELTA · EN REVISIÓN** (badge ámbar, filtro «Devueltas», segmento en el Dashboard), deja de ser FINALIZADA, su entrega anterior pasa al historial (`tqt_devoluciones`) y se limpia `fecha_real`; conserva su consumo de Inventario TQTR. Se cierra sola con una **prueba TQT aprobada posterior** (vuelve a FINALIZADA y se registra la nueva entrega). «Cancelar devolución» si se registró por error. API: `POST/DELETE /api/tarjetas/{id}/devolucion`, `GET /api/tarjetas/{id}/devoluciones`; evento `TARJETA_DEVUELTA`.

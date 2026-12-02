@@ -10,6 +10,9 @@
     const ESTADOS_TARJETA = { activa: ['Con consumo', 'ok', 'check'], disuelta: ['Disuelta', 'warn', 'unlink'], borrada: ['Borrada', 'bad', 'trash'], pendiente: ['Sin consumo aún', '', 'clock'], anterior: ['Antes del inicio', '', 'clock'] };
     const ESTADOS_MAT = { activo: ['Consumido', 'ok'], disuelta: ['Consumo de tarjeta disuelta', 'warn'], devuelto: ['Devuelto', ''] };
     const mxnF = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' }));
+    /** v1.4.115: el botón se desactiva mientras se guarda (un doble clic enviaba dos veces). */
+    const unaVez = (fn) => async (ev) => { const b = ev && ev.currentTarget; if (b && b.disabled) return; if (b) b.disabled = true;
+        try { await fn(ev); } finally { if (b) b.disabled = false; } };
     const numF = (v) => (v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('es-MX', { maximumFractionDigits: 3 }));
 
     /** Ficha de materiales de una tarjeta (estándar vs real, costo y merma). La usan la pestaña Consumo y el panel de Tarjetas. */
@@ -46,13 +49,13 @@
             });
             const t = f.totales;
             const err = h('div', { class: 'hint err', role: 'alert' });
-            const guardar = f.editable ? h('button', { class: 'btn btn-primary', type: 'button', onclick: async () => {
+            const guardar = f.editable ? h('button', { 'data-escribe': '', class: 'btn btn-primary', type: 'button', onclick: unaVez(async () => {
                 err.textContent = '';
                 const items = []; for (const [id, inp] of inputs) { const v = inp.value.trim(); if (v === '' || Number(v) < 0) { err.textContent = 'Las cantidades reales deben ser números iguales o mayores que cero.'; inp.focus(); return; } items.push({ id, cantidad_real: Number(v) }); }
                 const r = await api(`${B}/tarjetas/${tarjetaId}/materiales`, { method: 'PATCH', body: { items } });
                 if (!r.ok) { err.textContent = r.error; return; }
                 toast('Cantidades reales guardadas', { kind: 'ok' }); pintar(r.data); if (o.alGuardar) o.alGuardar(r.data);
-            } }, 'Guardar cantidades reales') : null;
+            }) }, 'Guardar cantidades reales') : null;
             cont.replaceChildren(cab,
                 h('div', { class: 'esc-tw' }, h('table', { class: 'esc-t itq-t' }, h('caption', { class: 'sr-only' }, `Materiales de la tarjeta ${f.tarjeta.id_tarjeta_num}`),
                     h('thead', null, h('tr', null, ['Material', 'Origen', 'Estándar', 'Real', 'Merma', 'Costo real', 'Estado'].map((x, i) => h('th', { scope: 'col', class: [null, 'c-3', 'num', 'num', 'num', 'num', 'c-2'][i] }, x)))),
@@ -116,7 +119,7 @@
                 if (j >= 0) { e.preventDefault(); irTab(PESTANAS[j][0]); tabs[j].focus(); }
             });
             const bExport = h('button', { class: 'btn', type: 'button', onclick: exportar }, icon('download'), h('span', null, 'Descargar .xlsx'));
-            const bNuevo = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => editarMov(null) }, icon('plus'), 'Nuevo movimiento');
+            const bNuevo = h('button', { 'data-escribe': '', class: 'btn btn-primary', type: 'button', onclick: () => editarMov(null) }, icon('plus'), 'Nuevo movimiento');
             host.append(h('div', { class: 'itq stack' }, h('div', { class: 'esc-bar itq-top' }, tablist, h('div', { class: 'grow' }), bExport, T.botonCorreo(() => ({ tipo: 'inventario_tqtr', titulo: 'Inventario TQTR' })), bNuevo), panel));
 
             function irTab(k) {
@@ -127,13 +130,17 @@
             }
 
             async function obtener(url) { const r = await api(url); if (!r.ok) throw new Error(r.error); return r.data; }
+            let nCarga = 0;
             async function cargar() {
+                const yo = ++nCarga;   // v1.4.115: una respuesta vieja (filtro anterior) ya no pisa a la nueva
                 try {
                     if (!st.conf) st.conf = await obtener(`${B}/configuracion`);
                     if (st.tab === 'dashboard') { st.dash = await obtener(`${B}/dashboard`); contarStock(st.dash.stock ? st.dash.stock.a_comprar : 0); }
                     else if (st.tab === 'registro') {
                         const q = new URLSearchParams({ limit: '5000' }); Object.entries(st.f).forEach(([k, v]) => { if (v) q.set(k, v); });
-                        st.regs = await obtener(`${B}/registros?${q}`);
+                        const regs = await obtener(`${B}/registros?${q}`);
+                        if (yo !== nCarga) return;
+                        st.regs = regs;
                     } else if (st.tab === 'stock') { st.stock = await obtener(`${B}/stock-minimo`); contarStock(st.stock.pendientes ?? st.stock.a_comprar.length); }
                     else if (st.tab === 'consumo') { st.cons = await obtener(`${B}/consumos`); }
                     // v1.4.103: siempre datos frescos (antes Costos y Componentes reusaban componentes/dashboard viejos)
@@ -142,7 +149,8 @@
                     else if (st.tab === 'componentes') { [st.comps, st.dash] = await Promise.all([obtener(`${B}/componentes`), obtener(`${B}/dashboard`)]); }
                     else st.conf = await obtener(`${B}/configuracion`);
                     st.error = '';
-                } catch (e) { st.error = e.message; }
+                } catch (e) { if (yo !== nCarga) return; st.error = e.message; }
+                if (yo !== nCarga) return;
                 pintar();
             }
             async function recargarTodo() { st.conf = null; st.dash = null; st.comps = null; st.costos = null; await cargar(); }
@@ -189,7 +197,7 @@
                 }
                 if (d.consumo) {
                     out.push(bloque(`Consumo de materiales por tarjeta (desde ${d.consumo.consumo_desde})`, h('div', { class: 'esc-kpis', dataset: { n: 4 } },
-                        kpi('Tarjetas con consumo', d.consumo.tarjetas, 'info', d.consumo.disueltas ? `${d.consumo.disueltas} disueltas` : 'ninguna disuelta'),
+                        kpi('Tarjetas con consumo', d.consumo.tarjetas, 'info', d.consumo.disueltas ? `${d.consumo.disueltas} disuelta${d.consumo.disueltas === 1 ? "" : "s"}` : 'ninguna disuelta'),
                         kpi('Costo estándar', mxn(d.consumo.costo_estandar), ''), kpi('Costo real', mxn(d.consumo.costo_real), ''),
                         kpi('Merma', mxn(d.consumo.merma_costo), d.consumo.merma_costo > 0 ? 'warn' : 'ok'))));
                 }
@@ -237,8 +245,8 @@
                 if (rev.length) {
                     out.push(bloque('Devueltas / en revisión (no suman a disponible)', h('ul', { class: 'itq-lista' }, rev.map((f) => h('li', null,
                         h('span', { class: 'grow' }, h('b', null, f.descripcion), h('br'), muted(`Disponible ${fmt(f.disponible)} · en revisión ${fmt(f.en_revision)} ${f.unidad || ''}`)),
-                        h('button', { class: 'btn btn-sm', type: 'button', onclick: () => reclasificar(f, 'disponible') }, icon('check'), 'Pasar a disponible'),
-                        h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => reclasificar(f, 'baja') }, icon('trash'), 'Dar de baja'))))));
+                        h('button', { 'data-escribe': '', class: 'btn btn-sm', type: 'button', onclick: () => reclasificar(f, 'disponible') }, icon('check'), 'Pasar a disponible'),
+                        h('button', { 'data-escribe': '', class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => reclasificar(f, 'baja') }, icon('trash'), 'Dar de baja'))))));
                 }
                 out.push(h('div', { class: 'itq-dash' }, izq, der));
                 return out;
@@ -279,7 +287,7 @@
                     { id: 'condicion', titulo: 'Condición', cls: 'c-3', cel: (r) => r.condicion || muted('—') },
                     { id: 'fecha_salida', titulo: 'Salida', cls: 'c-2', cel: (r) => (r.fecha_salida ? h('span', { class: 'mono' }, r.fecha_salida) : muted('—')) },
                     { id: 'destino', titulo: 'Ubicación / Destino', cel: (r) => r.destino || muted('—') },
-                    { id: 'acc', titulo: '', sr: 'Acciones', sortable: false, cls: 'act', cel: (r) => h('button', { class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Editar movimiento ${r.id}`, onclick: () => editarMov(r) }, icon('edit'), 'Editar') },
+                    { id: 'acc', titulo: '', sr: 'Acciones', sortable: false, cls: 'act', cel: (r) => h('button', { 'data-escribe': '', class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Editar movimiento ${r.id}`, onclick: () => editarMov(r) }, icon('edit'), 'Editar') },
                 ];
                 const tw = h('div');
                 const pintarT = () => util.pintarTabla(tw, { cols: COLS, rows: items, key: (r) => r.id, sort: st.sort, onSort: (id) => { st.sort = util.alternarOrden(st.sort, id); pintarT(); },
@@ -313,7 +321,7 @@
                 const c = {
                     fecha_entrada: h('input', { class: 'input', type: 'date', id: 'mFe', value: v.fecha_entrada || '' }),
                     modelo: sel('mMod', 'Tipo / Modelo', modelos, v.modelo, null, 'Elige el material o producto…'),
-                    movimiento: sel('mMov', 'Tipo de movimiento', valores('movimiento'), v.movimiento),
+                    movimiento: sel('mMov', 'Tipo de movimiento', !v.movimiento || valores('movimiento').includes(v.movimiento) ? valores('movimiento') : [v.movimiento, ...valores('movimiento')], v.movimiento),
                     cantidad: h('input', { class: 'input mono', type: 'number', id: 'mCant', min: '0', step: 'any', inputmode: 'decimal', value: v.cantidad ?? '' }),
                     unidad: sel('mUni', 'Unidad', valores('unidad'), v.unidad, null, 'La del componente'),
                     categoria: sel('mCat', 'Categoría', valores('categoria'), v.categoria, null, 'La del componente'),
@@ -384,7 +392,7 @@
                     { id: 'en_revision', titulo: 'En revisión', cls: 'num c-2', cel: (c) => (c.en_revision ? h('button', { class: 'btn btn-sm btn-ghost mono', type: 'button', title: 'Pasar a disponible', 'aria-label': `${c.en_revision} devueltas de ${c.descripcion}: pasar a disponible`, onclick: () => reclasificar(c, 'disponible') }, fmt(c.en_revision)) : muted('—')) },
                     { id: 'stock_minimo', titulo: 'Mínimo', cls: 'num c-2', cel: (c) => h('span', { class: 'mono' }, c.stock_minimo ? fmt(c.stock_minimo) : '—') },
                     { id: 'bom', titulo: 'En productos', cls: 'c-3', sortable: false, cel: (c) => h('span', { class: 'itq-bom' }, prods.map((p, i) => h('span', { class: 'mono', title: p, dataset: { on: c.bom[p] ? '1' : '' } }, c.bom[p] ? fmt(c.bom[p]) : '·'))) },
-                    { id: 'acc', titulo: '', sr: 'Acciones', sortable: false, cls: 'act', cel: (c) => h('button', { class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Editar ${c.descripcion}`, onclick: () => editarComp(c) }, icon('edit'), 'Editar') },
+                    { id: 'acc', titulo: '', sr: 'Acciones', sortable: false, cls: 'act', cel: (c) => h('button', { 'data-escribe': '', class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Editar ${c.descripcion}`, onclick: () => editarComp(c) }, icon('edit'), 'Editar') },
                 ];
                 const tw = h('div');
                 const pintarT = () => util.pintarTabla(tw, { cols: COLS, rows: st.comps.items, key: (c) => c.id, sort: st.csort, onSort: (id) => { st.csort = util.alternarOrden(st.csort, id); pintarT(); },
@@ -392,7 +400,7 @@
                 pintarT();
                 return [h('div', { class: 'esc-bar' }, h('p', { class: 'muted grow' }, 'BOM de materiales y cantidades por ensamble. "En productos" muestra la cantidad que lleva cada producto final, en este orden: ',
                     prods.map((p, i) => h('span', null, i ? ' · ' : '', h('b', null, `${i + 1}. `), p))),
-                h('button', { class: 'btn', type: 'button', onclick: () => editarComp(null) }, icon('plus'), 'Nuevo componente')), tw];
+                h('button', { 'data-escribe': '', class: 'btn', type: 'button', onclick: () => editarComp(null) }, icon('plus'), 'Nuevo componente')), tw];
             }
 
             function editarComp(cp) {
@@ -456,8 +464,8 @@
                 const out = [h('div', { class: 'esc-bar' },
                     h('span', { class: 'muted' }, 'Producto de costeo'), h('div', { class: 'esc-seg', role: 'group', 'aria-label': 'Producto de costeo' }, segProd),
                     h('label', { class: 'itq-fecha', for: 'itqTc' }, h('span', { class: 'muted' }, 'Tipo de cambio (MXN/USD)'), tcIn),
-                    h('button', { class: 'btn', type: 'button', onclick: () => guardarPar({ tipo_cambio: Number(tcIn.value) }) }, 'Aplicar'),
-                    h('div', { class: 'grow' }), h('button', { class: 'btn', type: 'button', onclick: () => editarCosto(null) }, icon('plus'), 'Nuevo costo'))];
+                    h('button', { 'data-escribe': '', class: 'btn', type: 'button', onclick: unaVez(() => guardarPar({ tipo_cambio: Number(tcIn.value) })) }, 'Aplicar'),
+                    h('div', { class: 'grow' }), h('button', { 'data-escribe': '', class: 'btn', type: 'button', onclick: () => editarCosto(null) }, icon('plus'), 'Nuevo costo'))];
                 out.push(bloque(`Costo por armado · ${par.producto} (juego R1 + R2 + R3)`, h('div', { class: 'esc-kpis', dataset: { n: 5 } },
                     kpi('Total por armado', mxn(a.total), 'info', par.variantes.filter((v) => v !== par.producto).map((v) => `${v}: ${mxn(cs.por_variante[v].total)}`).join(' · ')),
                     ...par.grupos.map((g) => kpi(g === 'Otros' ? 'Gabinete y actuador' : `Tarjeta ${g}`, mxn(a.por_grupo[g]), '', a.total ? `${((a.por_grupo[g] / a.total) * 100).toFixed(1)} % del armado` : '')))));
@@ -584,7 +592,7 @@
                 out.push(h('div', { class: 'esc-bar' },
                     h('p', { class: 'muted grow' }, `Cobertura = disponible ÷ consumo diario de los últimos ${sm.dias_ritmo} días. "Comprar" cubre los armados objetivo más el mínimo. Al cruzar el mínimo se avisa por correo a los administradores (una vez por cruce).`),
                     h('label', { class: 'itq-fecha', for: 'itqObj' }, h('span', { class: 'muted' }, 'Armados objetivo'), objIn),
-                    h('button', { class: 'btn', type: 'button', onclick: aplicarObj }, 'Aplicar')));
+                    h('button', { 'data-escribe': '', class: 'btn', type: 'button', onclick: unaVez(aplicarObj) }, 'Aplicar')));
                 out.push(h('div', { class: 'esc-kpis', dataset: { n: 4 } },
                     kpi('A comprar', porComprar, porComprar ? 'warn' : 'ok', (porComprar ? 'en o bajo el mínimo' : 'nada pendiente') + (enCamino ? ` · ${enCamino} en camino` : '')),
                     kpi('Agotados', comprar.filter((x) => x.disponible <= 0).length, comprar.some((x) => x.disponible <= 0) ? 'bad' : 'ok'),
@@ -688,9 +696,9 @@
                 const out = [h('div', { class: 'esc-bar' },
                     h('p', { class: 'muted grow' }, 'Los materiales se descuentan solo cuando la tarjeta queda FINALIZADA (R1, R2 y R3 programadas, candados en Skytec y prueba TQT aprobada): los de R1/R2 y R3 y, según su gabinete, la caja (Quintalock/Translock), el actuador y el armado final. Si deja de estar FINALIZADA, el consumo se revierte; si se borra, solo vuelven la caja y el actuador.'),
                     h('label', { class: 'itq-fecha', for: 'itqDesdeC' }, h('span', { class: 'muted' }, 'Contar desde'), desde),
-                    h('button', { class: 'btn', type: 'button', onclick: () => guardarDesde(desde.value) }, 'Aplicar'))];
+                    h('button', { 'data-escribe': '', class: 'btn', type: 'button', onclick: unaVez(() => guardarDesde(desde.value)) }, 'Aplicar'))];
                 out.push(h('div', { class: 'esc-kpis', dataset: { n: 4 } },
-                    kpi('Tarjetas con consumo', t.tarjetas, 'info', t.disueltas ? `${t.disueltas} disueltas o borradas` : 'ninguna disuelta'),
+                    kpi('Tarjetas con consumo', t.tarjetas, 'info', t.disueltas ? `${t.disueltas} ${t.disueltas === 1 ? "disuelta o borrada" : "disueltas o borradas"}` : 'ninguna disuelta'),
                     kpi('Costo estándar', mxn(t.costo_estandar), ''), kpi('Costo real', mxn(t.costo_real), ''),
                     kpi('Merma', mxn(t.merma_costo), t.merma_costo > 0 ? 'warn' : 'ok', 'real − estándar')));
                 const COLS = [
@@ -741,7 +749,7 @@
                             }) : null,
                             h('button', { class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Renombrar ${x.valor}`, onclick: () => renombrar(x) }, icon('edit')),
                             h('button', { class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Quitar ${x.valor}`, onclick: () => quitar(`${B}/configuracion/${x.id}`, x.valor) }, icon('trash'))))),
-                        h('div', { class: 'row' }, inp, ef, h('button', { class: 'btn', type: 'button', onclick: agregar }, icon('plus'), 'Agregar')));
+                        h('div', { class: 'row' }, inp, ef, h('button', { 'data-escribe': '', class: 'btn', type: 'button', onclick: agregar }, icon('plus'), 'Agregar')));
                 });
                 // valores de efecto en los selects de movimiento
                 tarjetas[1].querySelectorAll('select[id^="ef-"]').forEach((s, i) => {
@@ -758,7 +766,7 @@
                     h('p', { class: 'muted' }, 'Una salida de un producto final descuenta de cada componente la cantidad de su BOM.'),
                     h('ul', { class: 'itq-lista' }, st.conf.productos.map((p) => h('li', null, h('span', { class: 'grow' }, p.nombre),
                         h('button', { class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Quitar ${p.nombre}`, onclick: () => quitar(`${B}/productos/${p.id}`, p.nombre) }, icon('trash'))))),
-                    h('div', { class: 'row' }, pin, h('button', { class: 'btn', type: 'button', onclick: addProd }, icon('plus'), 'Agregar')));
+                    h('div', { class: 'row' }, pin, h('button', { 'data-escribe': '', class: 'btn', type: 'button', onclick: unaVez(addProd) }, icon('plus'), 'Agregar')));
                 const reglas = h('section', { class: 'esc-card' }, h('div', { class: 'esc-h' }, h('h2', null, 'Reglas de inventario')),
                     h('dl', { class: 'itq-reglas' }, (cat.regla || []).map((r) => [h('dt', null, r.valor), h('dd', null, r.descripcion)])));
                 const modelos = h('section', { class: 'esc-card' }, h('div', { class: 'esc-h' }, h('h2', null, 'Tipo / Modelo'), h('span', { class: 'muted' }, String(st.conf.modelos.length))),
@@ -767,18 +775,18 @@
                 const dIn = h('input', { class: 'input', type: 'date', id: 'cfgDesde', value: st.conf.consumo_desde || '', 'aria-label': 'Fecha desde la que se descuenta material' });
                 const consumo = h('section', { class: 'esc-card' }, h('div', { class: 'esc-h' }, h('h2', null, 'Consumo por tarjeta')),
                     h('p', { class: 'muted' }, 'Las tarjetas FINALIZADAS antes de esta fecha no descuentan material del inventario.'),
-                    h('div', { class: 'row' }, dIn, h('button', { class: 'btn', type: 'button', onclick: () => guardarDesde(dIn.value) }, 'Aplicar')));
+                    h('div', { class: 'row' }, dIn, h('button', { 'data-escribe': '', class: 'btn', type: 'button', onclick: unaVez(() => guardarDesde(dIn.value)) }, 'Aplicar')));
                 const cv = st.conf.conversiones || {};
                 const cvIn = (id, k) => h('input', { class: 'input mono', type: 'number', id, min: '0', step: 'any', value: cv[k] ?? '' });
                 const gIn = cvIn('cvG', 'conv_silicon_g_por_envase'); const mlIn = cvIn('cvMl', 'conv_catalizador_ml_por_envase'); const pIn = cvIn('cvP', 'precio_silicon_envase');
                 const conversion = h('section', { class: 'esc-card' }, h('div', { class: 'esc-h' }, h('h2', null, 'Silicón y catalizador')),
                     h('p', { class: 'muted' }, 'El silicón se maneja en gramos y el catalizador en ml. Lo registrado antes en litros o piezas se tomó como envases del kit P-53; ajusta los factores si la presentación real es otra y se recalcula todo.'),
                     h('div', { class: 'row wrap itq-form' }, campo('cvG', 'Gramos por envase de silicón', gIn), campo('cvMl', 'ml por envase de catalizador', mlIn), campo('cvP', 'Precio por envase de silicón (MXN)', pIn)),
-                    h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: async () => {
+                    h('div', { class: 'row' }, h('button', { 'data-escribe': '', class: 'btn', type: 'button', onclick: unaVez(async () => {
                         const r = await api(`${B}/conversiones`, { method: 'PATCH', body: { conv_silicon_g_por_envase: Number(gIn.value), conv_catalizador_ml_por_envase: Number(mlIn.value), precio_silicon_envase: Number(pIn.value) } });
                         if (!r.ok) { toast(r.error, { kind: 'bad' }); return; }
                         toast('Factores aplicados; existencias y costos recalculados', { kind: 'ok' }); recargarTodo();
-                    } }, 'Aplicar factores')));
+                    }) }, 'Aplicar factores')));
                 return [h('div', { class: 'itq-cfg' }, consumo, conversion, ...tarjetas, productos, reglas, modelos)];
             }
             function renombrar(x) {

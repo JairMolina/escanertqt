@@ -387,6 +387,25 @@ class TestConsumoTarjetas(unittest.TestCase):
         self.assertEqual(self.disp(pcb), base - 1)
         self.assertIsNotNone(self.fecha(t["id"]))
 
+    def test_20_con_linea_base_deja_de_estar_finalizada_y_vuelve(self):
+        """v1.4.115: tarjeta con consumo y línea base (las de producción migradas en 1.4.6). Al dejar de estar FINALIZADA se
+        revierte su consumo; al volver a FINALIZADA debe descontarse otra vez (antes la base lo impedía y el consumo se perdía)."""
+        from app.database import db
+        pcb = "PCB TQT-R2 V2.0 | RESPALDO"
+        base = self.disp(pcb)
+        t = self.tarjeta()
+        with db.transaction(self.path) as c:
+            for o in ("placas", "r3"):
+                c.execute("INSERT OR IGNORE INTO inv_tqtr_consumo_base (tarjeta_id, origen) VALUES (?, ?)", (t["id"], o))
+        svc.sincronizar_consumos(self.path)
+        self.assertEqual(self.disp(pcb), base - 1)
+        self.aprobar(t, False); svc.sincronizar_consumos(self.path)
+        self.assertEqual(self.disp(pcb), base)
+        self.aprobar(t); svc.sincronizar_consumos(self.path)
+        self.assertEqual(self.disp(pcb), base - 1)
+        svc.sincronizar_consumos(self.path)
+        self.assertEqual(self.disp(pcb), base - 1)   # idempotente
+
     def test_08_borrada_sin_abrir_la_consola(self):
         from app.database import db, inventario as inv
         base = {d: self.disp(d) for d in ("PCB TQT-R1 V2.0 | PRINCIPAL", ACT, CT)}  # prepara tablas y trigger
@@ -579,6 +598,68 @@ class TestConsumoTarjetas(unittest.TestCase):
             c.execute("DELETE FROM inv_tqtr_movimientos WHERE modelo=?", (comp["descripcion"],))
         with self.assertRaises(svc.ConflictoError):
             svc.eliminar_componente(comp["id"], db_path=self.path)
+
+
+class TestValidacionV1115(unittest.TestCase):
+    """v1.4.115 (auditoría de Inventario TQTR): números no finitos, fechas, borrados en uso y export sin fórmulas."""
+    def setUp(self):
+        verificar_aislamiento()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "inv.db"
+        self.comp = svc.dashboard(db_path=self.path)["componentes"][0]
+
+    def tearDown(self):
+        svc._reiniciar_cache()
+        self.tmp.cleanup()
+
+    def test_no_finitos_se_rechazan(self):
+        for v in ("inf", "-inf", "nan", float("inf")):
+            with self.assertRaises(ValueError):
+                svc.crear_registro({"modelo": self.comp["descripcion"], "movimiento": "Entrada", "cantidad": v}, db_path=self.path)
+            with self.assertRaises(ValueError):
+                svc.editar_componente(self.comp["id"], {"cantidad_lote": v}, db_path=self.path)
+            with self.assertRaises(ValueError):
+                svc.editar_conversiones({"conv_silicon_g_por_envase": v}, db_path=self.path)
+            with self.assertRaises(ValueError):
+                svc.reclasificar_devueltas(self.comp["id"], "baja", v, db_path=self.path)
+        svc.dashboard(db_path=self.path)   # el inventario se sigue leyendo
+
+    def test_fecha_estricta(self):
+        self.assertEqual(svc._fecha("2026-12-01", "fecha"), "2026-12-01")
+        self.assertEqual(svc._fecha("2026-12-01T10:00:00", "fecha"), "2026-12-01")
+        with self.assertRaises(ValueError):
+            svc._fecha("2026-12-01abc", "fecha")
+
+    def test_catalogo_en_uso_no_se_quita(self):
+        conf = svc.configuracion(db_path=self.path)["catalogos"]
+        usados = {r["condicion"] for r in svc.listar_registros(db_path=self.path)["items"] if r.get("condicion")}
+        x = next((x for x in conf["condicion"] if x["valor"] in usados), None)
+        self.assertIsNotNone(x)
+        with self.assertRaises(ConflictoError):
+            svc.eliminar_catalogo(x["id"], db_path=self.path)
+
+    def test_componente_con_pedido_en_camino_no_se_borra(self):
+        c = svc.crear_componente({"descripcion": "Material de prueba v1115", "categoria": "Consumibles", "unidad_inventario": "pza"}, db_path=self.path)
+        svc.crear_pedido(c["id"], {"cantidad": 3}, db_path=self.path)
+        with self.assertRaises(ConflictoError):
+            svc.eliminar_componente(c["id"], db_path=self.path)
+
+    def test_recibir_pedido_dos_veces_crea_una_entrada(self):
+        p = svc.crear_pedido(self.comp["id"], {"cantidad": 4}, db_path=self.path)
+        svc.recibir_pedido(p["id"], True, {}, db_path=self.path)
+        with self.assertRaises(NoEncontradoError):
+            svc.recibir_pedido(p["id"], True, {}, db_path=self.path)
+        n = sum(1 for r in svc.listar_registros(db_path=self.path)["items"] if f"pedido #{p['id']}" in (r.get("notas") or ""))
+        self.assertEqual(n, 1)
+
+    def test_export_sin_formulas(self):
+        from openpyxl import load_workbook
+        svc.crear_registro({"modelo": self.comp["descripcion"], "movimiento": "Entrada", "cantidad": 1, "notas": "=HYPERLINK(\"http://x\")"},
+                           db_path=self.path)
+        wb = load_workbook(io.BytesIO(svc.exportar_xlsx(db_path=self.path)))
+        celdas = [c for ws in wb.worksheets for fila in ws.iter_rows() for c in fila]
+        self.assertFalse([c.coordinate for c in celdas if c.data_type == "f"])
+        self.assertTrue(any(c.value == '=HYPERLINK("http://x")' for c in celdas))
 
 
 class TestV1339(unittest.TestCase):

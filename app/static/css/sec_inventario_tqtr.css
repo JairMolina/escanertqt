@@ -52,7 +52,7 @@
 .itq-bomgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 
 /* configuración */
-.itq-cfg { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.itq-cfg { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; align-items: start; }
 .itq-cfg .row .input { flex: 1 1 auto; min-width: 0; }
 .itq-cfg select.input { width: auto; }
 .itq-reglas { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; margin: 0; font-size: 13.5px; }

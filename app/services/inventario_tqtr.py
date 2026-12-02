@@ -22,6 +22,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import math
 import re
 import threading
 from datetime import date, datetime, timedelta
@@ -259,7 +260,18 @@ def _cargar_semilla_costos(c, s: Dict[str, Any]) -> None:
 
 # ----------------------------------------------------------------------------- utilidades
 def _num(v: Any) -> float:
-    return float(v) if v not in (None, "") else 0.0
+    return _finito(v) if v not in (None, "") else 0.0
+
+
+def _finito(v: Any, msg: str = "La cantidad debe ser un número.") -> float:
+    """v1.4.115: número finito; «inf»/«nan» rompían el redondeo (_r) y dejaban el inventario sin poder leerse."""
+    try:
+        n = float(v)
+    except (TypeError, ValueError):
+        raise ValueError(msg)
+    if not math.isfinite(n):
+        raise ValueError(msg)
+    return n
 
 
 def _r(x: float) -> float:
@@ -273,7 +285,10 @@ def _fecha(v: Any, campo: str) -> Optional[str]:
         return None
     if isinstance(v, (date, datetime)):
         return v.strftime("%Y-%m-%d")
-    s = str(v).strip()[:10]
+    s = str(v).strip()
+    if len(s) > 10 and s[10] not in "T ":
+        raise ValueError(f"La {campo} no es válida; usa el formato AAAA-MM-DD.")
+    s = s[:10]
     try:
         return datetime.strptime(s, "%Y-%m-%d").strftime("%Y-%m-%d")
     except ValueError:
@@ -321,10 +336,7 @@ def reclasificar_devueltas(comp_id: int, accion: str, cantidad: float, nota: str
     asegurar(db_path)
     if accion not in ("disponible", "baja"):
         raise ValueError("Acción no válida: usa 'disponible' o 'baja'.")
-    try:
-        q = float(cantidad)
-    except (TypeError, ValueError):
-        raise ValueError("La cantidad debe ser un número.")
+    q = _finito(cantidad)
     if q <= 0:
         raise ValueError("La cantidad debe ser mayor que cero.")
     with db.transaction(db_path) as c:
@@ -503,10 +515,7 @@ def _validar_mov(c, d: Dict[str, Any], parcial: bool) -> Dict[str, Any]:
         if k in ("fecha_entrada", "fecha_salida"):
             out[k] = _fecha(v, "fecha de entrada" if k == "fecha_entrada" else "fecha de salida")
         elif k == "cantidad":
-            try:
-                n = float(v)
-            except (TypeError, ValueError):
-                raise ValueError("La cantidad debe ser un número.")
+            n = _finito(v)
             if n <= 0:
                 raise ValueError("La cantidad debe ser mayor que cero.")
             out[k] = int(n) if n == int(n) else n
@@ -609,10 +618,7 @@ def _validar_comp(d: Dict[str, Any], parcial: bool) -> Dict[str, Any]:
             continue
         v = d[k]
         if k in _NUM_COMP:
-            try:
-                n = float(v)
-            except (TypeError, ValueError):
-                raise ValueError("Las cantidades deben ser números.")
+            n = _finito(v, "Las cantidades deben ser números.")
             if n < 0:
                 raise ValueError("Las cantidades no pueden ser negativas.")
             out[k] = n
@@ -692,6 +698,10 @@ def eliminar_componente(comp_id: int, db_path: Optional[Path] = None) -> None:
         n = c.execute("SELECT COUNT(*) FROM inv_tqtr_consumos WHERE componente_id=?", (comp_id,)).fetchone()[0]
         if n:
             raise ConflictoError(f"«{comp['descripcion']}» ya se consumió en {n} tarjeta{'s' if n != 1 else ''}; no se puede dar de baja sin perder ese consumo.")
+        if _tabla_existe(c, "inv_tqtr_pedidos"):   # v1.4.115: el pedido quedaba huérfano y su llegada daba 404
+            n = c.execute("SELECT COUNT(*) FROM inv_tqtr_pedidos WHERE componente_id=? AND estado='pedido'", (comp_id,)).fetchone()[0]
+            if n:
+                raise ConflictoError(f"«{comp['descripcion']}» tiene {n} pedido{'s' if n != 1 else ''} en camino. Recíbelo o cancélalo antes de dar de baja el componente.")
         c.execute("DELETE FROM inv_tqtr_componentes WHERE id=?", (comp_id,))
 
 
@@ -760,10 +770,10 @@ def eliminar_catalogo(cat_id: int, db_path: Optional[Path] = None) -> None:
         r = c.execute("SELECT * FROM inv_tqtr_catalogo WHERE id=?", (cat_id,)).fetchone()
         if not r:
             raise NoEncontradoError("Ese valor del catálogo no existe.")
-        if r["tipo"] == "movimiento":
-            n = c.execute("SELECT COUNT(*) FROM inv_tqtr_movimientos WHERE movimiento=?", (r["valor"],)).fetchone()[0]
+        if r["tipo"] in ("movimiento", "categoria", "condicion", "unidad"):   # v1.4.115: antes solo se protegía «movimiento»
+            n = c.execute(f"SELECT COUNT(*) FROM inv_tqtr_movimientos WHERE {r['tipo']}=?", (r["valor"],)).fetchone()[0]
             if n:
-                raise ConflictoError(f"Hay {n} movimiento{'s' if n != 1 else ''} de tipo «{r['valor']}»; no se puede quitar.")
+                raise ConflictoError(f"Hay {n} movimiento{'s' if n != 1 else ''} con «{r['valor']}»; renómbralo en vez de quitarlo.")
         c.execute("DELETE FROM inv_tqtr_catalogo WHERE id=?", (cat_id,))
 
 
@@ -883,10 +893,7 @@ def _validar_costo(c, d: Dict[str, Any], parcial: bool) -> Dict[str, Any]:
             continue
         v = d[k]
         if k in ("costo_unitario", "cantidad_armado"):
-            try:
-                n = float(v if v not in (None, "") else 0)
-            except (TypeError, ValueError):
-                raise ValueError("El costo y la cantidad deben ser números.")
+            n = _finito(v if v not in (None, "") else 0, "El costo y la cantidad deben ser números.")
             if n < 0:
                 raise ValueError("El costo y la cantidad no pueden ser negativos.")
             out[k] = n
@@ -1155,6 +1162,11 @@ def _sincronizar(c) -> Dict[str, int]:
             continue
         if not t["finalizada"]:   # v1.4.112: solo consume la tarjeta FINALIZADA; si dejó de estarlo, su consumo se revierte
             if lista:
+                # v1.4.115: la línea base de esos eventos existía porque ya se habían descontado (como en _migrar_finalizada);
+                # si se conservaba, al volver a FINALIZADA la tarjeta ya no se descontaba nunca más.
+                for o in {f["origen"] for f in lista}:
+                    c.execute("DELETE FROM inv_tqtr_consumo_base WHERE tarjeta_id=? AND origen=?", (tid, o))
+                    base.pop((tid, o), None)
                 c.execute("DELETE FROM inv_tqtr_consumos WHERE tarjeta_id=?", (tid,)); cambios["revertidos"] += len(lista)
             continue
         if t["fecha_finalizado"] and t["fecha_finalizado"] < desde:  # anterior a la activación: no cuenta
@@ -1321,10 +1333,7 @@ def editar_materiales_tarjeta(tarjeta_id: int, items: List[Dict[str, Any]], db_p
                 raise ValueError(f"«{f['descripcion']}» ya se devolvió al inventario; no se edita.")
             sets: Dict[str, Any] = {}
             if it.get("cantidad_real") is not None:
-                try:
-                    q = float(it["cantidad_real"])
-                except (TypeError, ValueError):
-                    raise ValueError("La cantidad real debe ser un número.")
+                q = _finito(it["cantidad_real"], "La cantidad real debe ser un número.")
                 if q < 0:
                     raise ValueError("La cantidad real no puede ser negativa.")
                 sets["cantidad_real"] = q
@@ -1557,10 +1566,7 @@ def editar_conversiones(datos: Dict[str, Any], db_path: Optional[Path] = None) -
     with db.transaction(db_path) as c:
         for k in CONV_DEFECTO:
             if datos.get(k) is not None:
-                try:
-                    v = float(datos[k])
-                except (TypeError, ValueError):
-                    raise ValueError("Los factores de conversión deben ser números.")
+                v = _finito(datos[k], "Los factores de conversión deben ser números.")
                 if v <= 0:
                     raise ValueError("Los factores de conversión deben ser mayores que cero.")
                 c.execute("INSERT OR REPLACE INTO inv_tqtr_meta (clave, valor) VALUES (?, ?)", (k, str(v)))
@@ -1835,6 +1841,11 @@ def exportar_xlsx(db_path: Optional[Path] = None) -> bytes:
          [[x["descripcion"], x["disponible"], x["unidad"], x["stock_minimo"], x["punto_reorden"], x["sugerida"], x["proveedor"], x["entrega_dias"],
            x["entrega_nota"], x["dias_cobertura"], "Sí" if x["bajo_minimo"] else ""] for x in stk["items"]], [42, 12, 10, 12, 14, 16, 20, 12, 30, 14, 10])
 
+    for hoja_ws in wb.worksheets:   # v1.4.115: un texto que empieza con «=» se guardaba como fórmula de Excel
+        for fila in hoja_ws.iter_rows():
+            for celda in fila:
+                if celda.data_type == "f":
+                    celda.data_type = "s"
     buf = io.BytesIO(); wb.save(buf)
     return buf.getvalue()
 
@@ -1906,18 +1917,25 @@ def recibir_pedido(ped_id: int, llego: bool, datos: Dict[str, Any], db_path: Opt
     if not llego:
         nueva = datos.get("llegada") or (date.today() + timedelta(days=7)).isoformat()
         return editar_pedido(ped_id, {"llegada": nueva}, db_path)
-    with db.get_db(db_path) as c:
+    with db.transaction(db_path) as c:
         p = c.execute("SELECT * FROM inv_tqtr_pedidos WHERE id=? AND estado='pedido'", (ped_id,)).fetchone()
         if not p:
             raise NoEncontradoError("Ese pedido no existe o ya se cerró.")
         comp = _comp(c, p["componente_id"])
+        # v1.4.115: se reclama dentro de la transacción; un segundo POST simultáneo ya no lo encuentra en «pedido»
+        c.execute("UPDATE inv_tqtr_pedidos SET estado='recibiendo' WHERE id=? AND estado='pedido'", (ped_id,))
         mov = c.execute("SELECT valor FROM inv_tqtr_catalogo WHERE tipo='movimiento' AND efecto > 0 AND COALESCE(revision,0)=0 "
                         "ORDER BY CASE WHEN LOWER(valor)='entrada' THEN 0 ELSE 1 END, orden LIMIT 1").fetchone()
-    if not mov:
-        raise ValueError("No hay un tipo de movimiento de entrada en Configuración.")
-    cant = _num(datos.get("cantidad")) if datos.get("cantidad") is not None else p["cantidad"]
-    reg = crear_registro({"modelo": comp["descripcion"], "categoria": comp["categoria"], "movimiento": mov["valor"], "cantidad": cant,
-                          "unidad": comp["unidad_inventario"], "notas": f"Llegada del pedido #{ped_id} (pedido el {p['pedido_en']})"}, db_path)
+    try:
+        if not mov:
+            raise ValueError("No hay un tipo de movimiento de entrada en Configuración.")
+        cant = _num(datos.get("cantidad")) if datos.get("cantidad") is not None else p["cantidad"]
+        reg = crear_registro({"modelo": comp["descripcion"], "categoria": comp["categoria"], "movimiento": mov["valor"], "cantidad": cant,
+                              "unidad": comp["unidad_inventario"], "notas": f"Llegada del pedido #{ped_id} (pedido el {p['pedido_en']})"}, db_path)
+    except Exception:
+        with db.transaction(db_path) as c:   # no se pudo registrar la entrada: el pedido vuelve a quedar en camino
+            c.execute("UPDATE inv_tqtr_pedidos SET estado='pedido' WHERE id=? AND estado='recibiendo'", (ped_id,))
+        raise
     with db.transaction(db_path) as c:
         c.execute("UPDATE inv_tqtr_pedidos SET estado='recibido', cerrado_en=?, movimiento_id=?, cantidad=? WHERE id=?",
                   (date.today().isoformat(), reg["id"], cant, ped_id))
