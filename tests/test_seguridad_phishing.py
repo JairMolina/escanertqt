@@ -148,3 +148,24 @@ class TestPaginasDeAcceso(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCertificadoSoloLan(Base):
+    """v1.4.111: la CA raíz local no se ofrece por Internet (Cloudflare); en la LAN sí."""
+
+    def test_cert_por_cloudflare_404(self):
+        for ruta in ("/cert", "/ca"):
+            for h in ({"cf-ray": "abc123-DFW"}, {"cf-connecting-ip": "203.0.113.5"}):
+                with self.subTest(ruta=ruta, h=h):
+                    r = self.c.get(ruta, headers=h, follow_redirects=False)
+                    self.assertEqual(r.status_code, 404)
+                    self.assertNotIn("x509", r.headers.get("content-type", ""))
+
+    def test_cert_en_lan_no_bloqueado(self):
+        for ruta in ("/cert", "/ca"):
+            with self.subTest(ruta=ruta):
+                r = self.c.get(ruta, follow_redirects=False)
+                # 200 si la CA ya existe; 404 «aún no se ha generado» si no: nunca login ni bloqueo por Cloudflare
+                self.assertIn(r.status_code, (200, 404))
+                if r.status_code == 404:
+                    self.assertIn("no se ha generado", r.text)
