@@ -1,5 +1,9 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.120 — 2026-12-04
+
+Caiquén · el escáner reconoce el QR real `ECUMATICS_V11_0001` y lo registra como `CQ-V11-0001`. El mismo formato se reconoce desde los otros módulos para evitar clasificarlo como una placa ajena.
+
 ## v1.4.119 — 2026-12-04
 
 Pruebas automáticas · sin 500 «database is locked» mientras corre una prueba.
