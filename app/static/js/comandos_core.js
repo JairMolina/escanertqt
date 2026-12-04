@@ -22,11 +22,12 @@ function enrich(data){
   return {...c,input:c.input||'none',first:c.supported_versions[0]};
  });
 }
-function supported(c,hw,fw){return hw==='3.0'&&c.supported_versions.includes(fw);}
+const KNOWN_HW=['2.0','3.0']; // v1.4.118: R1 HW 2.0 usa los mismos pines y FW que 3.0
+function supported(c,hw,fw){return KNOWN_HW.includes(hw)&&c.supported_versions.includes(fw);}
 function filterCommands(commands,state,favorites=[]){
  const terms=normalize(state.q).trim().split(/\s+/).filter(Boolean);
  return commands.filter(c=>{
-  if(state.hw!=='3.0')return false;
+  if(!KNOWN_HW.includes(state.hw))return false;
   if(state.compatible&&!supported(c,state.hw,state.fw))return false;
   if(state.channel!=='all'&&c.channel!==state.channel)return false;
   if(state.group!=='all'&&c.group!==state.group)return false;

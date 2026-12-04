@@ -1,0 +1,8 @@
+{
+  "mcu": "STM32F103RET6",
+  "hw": "2.0",
+  "fw": "1.1",
+  "source": "PCB_TQT_R3_TIMER_WH-V3.0_FW-V1.1 (Debug .hex). R3 HW 2.0 y 3.0 tienen los mismos pines en el STM32 (esquemáticos EAGLE comparados el 2026-12-04); se siembra como beta para HW 2.0.",
+  "hex_sha256": "bcc566081eb6c8dbb67a60e6a3c0ac7e8c21e9497cafc1f65605d4d3993e1f5a",
+  "bytes": 33628
+}

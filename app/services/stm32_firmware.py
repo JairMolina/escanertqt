@@ -92,6 +92,22 @@ def ensure(c):
         meta, image=inspect(text,kind,extra.get('hw',''),extra.get('fw',''))
         c.execute('INSERT OR IGNORE INTO stm32_firmwares VALUES(?,?,?,?,?,?,?,?,?,?,?)',
                   ('base-'+kind,kind,meta['hw'],meta['fw'],path.name,meta['sha256'],meta['source_sha256'],json.dumps(meta),image,0,'sistema'))
+    # v1.4.118: HW 2.0 (devoluciones). Se siembran en beta: el operador las elige a mano y las aprueba tras la prueba física.
+    for identifier, kind, rel, created in [('seed-R1-hw20-fw44','R1','firmware/stm32_r1/r1_hw20_fw44.hex',1),
+                                           ('seed-R3-hw20-fw11','R3','firmware/stm32_r3/r3_fw11.hex',1)]:
+        path=ROOT/rel
+        if not path.is_file() or c.execute('SELECT 1 FROM stm32_firmwares WHERE id=?',(identifier,)).fetchone():
+            continue
+        text=path.read_bytes().decode('ascii')
+        extra=json.loads(path.with_suffix('.hex.json').read_text(encoding='utf-8'))
+        if extra.get('hex_sha256') and extra['hex_sha256']!=hashlib.sha256(text.encode('ascii')).hexdigest():
+            continue
+        meta, image=inspect(text,kind,extra['hw'] if kind=='R3' else '',extra['fw'] if kind=='R3' else '')
+        if meta['hw']!=extra['hw'] or meta['fw']!=extra['fw']:
+            continue
+        meta['release_status']='beta'
+        c.execute('INSERT OR IGNORE INTO stm32_firmwares VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+                  (identifier,kind,meta['hw'],meta['fw'],path.name,meta['sha256'],meta['source_sha256'],json.dumps(meta),image,created,'sistema'))
 
 
 def public(r):

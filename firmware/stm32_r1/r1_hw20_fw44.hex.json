@@ -1,0 +1,8 @@
+{
+  "mcu": "STM32F103RET6",
+  "hw": "2.0",
+  "fw": "4.4",
+  "source": "PCB_TQT_R1_PRINCIPA_WH-V2.0_FW-V4.4 (Debug), generado con STM32CUBEIDE/tqt_variante_hw.py desde WH-V3.0_FW-V4.4: mismo código, solo cambia el HW de la identidad.",
+  "hex_sha256": "9e2ceec47eec5c7f3079e51c81c8af5d0ffe0b9d3b10e35ec91fd65f12806624",
+  "bytes": 136544
+}

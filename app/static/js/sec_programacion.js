@@ -524,7 +524,8 @@
                 escribir(pcb.tipo === 'R2' ? 'Preparando firmware y nombre desde inventario…' : 'Preparando firmware fijo de R1…');
                 const esptoolP = cargarEsptool(); esptoolP.catch(() => {});
                 const initialBase=pcb.tipo==='R2' && (S.capability?.needs_enrollment || !S.capability?.eligible);
-                const fw = await compilarFirmware(pcb,initialBase ? 'base-R2-v40-generic' : firmwareSelect.value); const binario = fw.bin; const esR2 = pcb.tipo === 'R2';
+                if(initialBase && !S.capability?.generic_base_id) throw new Error('No hay base genérica 4.0 para el HW '+(pcb.version||'?')+' de esta R2.');
+                const fw = await compilarFirmware(pcb,initialBase ? S.capability.generic_base_id : firmwareSelect.value); const binario = fw.bin; const esR2 = pcb.tipo === 'R2';
                 if(esR2 && fw.otaProtocol && !fw.bootstrap) {
                     const prepared=await api('/api/esp32/r2/'+pcb.id+'/attempts',{method:'POST',body:{firmware_id:fw.firmwareId,station_id:await localStation(),method:'serial'}});
                     if(!prepared.ok) throw new Error(prepared.error);

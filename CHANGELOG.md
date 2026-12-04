@@ -1,5 +1,14 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.118 — 2026-12-04
+
+Programación · tarjetas **HW 2.0** devueltas: el firmware actual ya se puede instalar en HW 2.0 (detalle en `docs/HW20_DEVOLUCIONES.md`).
+- La web elige el firmware por el HW de la placa (`pcb.version` del QR: V20, V30 y después V40). Los catálogos nunca mezclan HW.
+- R2 HW 2.0: nuevas imágenes `base-R2-hw20-v40-generic` (base genérica 4.0, alta por BLE) y `base-R2-hw20-v42` (4.2 por OTA). Variante del FW 4.2 sin LED, porque el LED de la 2.0 está en IO35, que es solo entrada, y con IO27 (relevador K1) junto con R_C, como el FW original de la 2.0.
+- La base genérica ya no está fija en el código: `capability` devuelve `generic_base_id` según el HW. Si no hay base para ese HW, la página avisa y no instala nada.
+- STM32 HW 2.0 en **beta**: R1 4.4 (`seed-R1-hw20-fw44`; mismo código, identidad HW 2.0) y R3 1.1 (`seed-R3-hw20-fw11`). Se eligen a mano y se aprueban después de la prueba física.
+- Comandos R1: HW 2.0 aparece como hardware conocido, con los mismos comandos que el 3.0.
+
 ## v1.4.117 — 2026-12-02
 
 Inventario TQTR · Dashboard: el «Por qué» ya no se despliega dentro de la casilla; cada casilla se abre con clic (o Enter/Espacio) en un modal.

@@ -285,7 +285,9 @@ def ensure(c):
         c.execute('INSERT INTO esp32_firmwares(id,hw,fw,filename,sha256,metadata,image,created,operator) VALUES(?,?,?,?,?,?,?,?,?)',
                   ('base-R2-v411',meta['hw'],meta['fw'],filename,meta['sha256'],json.dumps(meta),image,2,'sistema'))
     seed_r1(c)
-    for identifier,filename,created in [('base-R2-v42','TQT_R2_V4_2.merged.bin',4),('base-R2-v40-generic','TQT_R2_BASE_V4_0_GENERIC.merged.bin',5)]:
+    # v1.4.118: variantes HW 2.0 (mismo FW; sin LED e IO27 junto con R_C; ver firmware/esp32_r2/variante_hw20.py)
+    for identifier,filename,created in [('base-R2-v42','TQT_R2_V4_2.merged.bin',4),('base-R2-v40-generic','TQT_R2_BASE_V4_0_GENERIC.merged.bin',5),
+                                        ('base-R2-hw20-v42','TQT_R2_HW20_V4_2.merged.bin',6),('base-R2-hw20-v40-generic','TQT_R2_HW20_BASE_V4_0_GENERIC.merged.bin',7)]:
         path=ROOT/'firmware/esp32_r2'/filename
         if path.is_file() and not c.execute('SELECT 1 FROM esp32_firmwares WHERE id=?',(identifier,)).fetchone():
             meta,image,filename=normalize(path.read_bytes(),filename)
@@ -329,6 +331,11 @@ def rows(c,hw='',tipo='R2'):
             parts.pop()
         return tuple(parts),row['created'],row['id']
     return sorted(found,key=order,reverse=True)
+
+
+def generic_base(c,hw):
+    """v1.4.118: id de la base genérica 4.0 (alta por BLE) del HW de la placa ('20', '30', ...); None si no hay."""
+    return next((r['id'] for r in rows(c,hw,'R2') if json.loads(r['metadata']).get('bootstrap')),None)
 
 
 def catalogue(hw='',tipo='R2'):

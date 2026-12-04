@@ -81,13 +81,15 @@ def capability(pcb_id):
         pcb=inv.get_pcb(pcb_id,conn=c)
         if not pcb or pcb['tipo']!='R2': raise ValueError('Elige una R2.')
         key=c.execute('SELECT 1 FROM esp32_unit_keys WHERE pcb=?',(pcb_id,)).fetchone()
+        generic=fw.generic_base(c,pcb['version'])   # v1.4.118: base genérica del HW de la placa (2.0, 3.0, ...)
     current=pcb.get('firmware') or ''
     # Inventory is not a live device probe: clearing FW/MAC must not disable an already provisioned R2.
     # Original 4.0 without OTA is distinguished by its real GATT/INFO response before any write.
     known_old=bool(current and re.fullmatch(r'\d+(?:\.\d+)+',current) and version(current)<(4,0))
     eligible=not known_old
     return dict(eligible=eligible,current_fw=current,requires_serial=not eligible,requires_probe=eligible,
-                reason='legacy' if known_old else 'enrollment' if not key else 'probe',needs_enrollment=not bool(key))
+                reason='legacy' if known_old else 'enrollment' if not key else 'probe',needs_enrollment=not bool(key),
+                hw=pcb['version'],generic_base_id=generic)
 
 
 def prepare(pcb_id,firmware_id,info,operator):
