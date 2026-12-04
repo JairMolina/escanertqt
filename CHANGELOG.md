@@ -1,5 +1,12 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.119 — 2026-12-04
+
+Pruebas automáticas · sin 500 «database is locked» mientras corre una prueba.
+- La lectura de una ejecución (`GET /api/validacion/tqt/runs/{id}` y `/events`, que la página consulta durante la prueba) hacía un `UPDATE` dentro de una transacción diferida, después de un `SELECT`. Si el agente escribía un evento entre los dos, SQLite fallaba al instante, sin esperar `busy_timeout`, y la página mostraba 500 aunque la prueba siguiera bien.
+- Ahora la lectura solo lee. La marca de «interrumpida» (sin latido 45 s web / 120 s agente) se hace aparte, con `BEGIN IMMEDIATE` y solo cuando hace falta; si no hay candado se reintenta en la siguiente consulta.
+- Los 502 los da Cloudflare cuando el servidor se reinicia (despliegues); no vienen de la app.
+
 ## v1.4.118 — 2026-12-04
 
 Programación · tarjetas **HW 2.0** devueltas: el firmware actual ya se puede instalar en HW 2.0 (detalle en `docs/HW20_DEVOLUCIONES.md`).

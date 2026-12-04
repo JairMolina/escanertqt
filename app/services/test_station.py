@@ -199,6 +199,27 @@ def compare(d, r):
     return checks
 
 
+# v1.4.93: la web late cada 20 s; sin latido 45 s = pestaña perdida. El agente, 120 s.
+_SIN_LATIDO = "state IN ('queued','running') AND updated<?-CASE WHEN origin='web' THEN ? ELSE 120 END"
+
+
+def _marcar_interrumpida(jid, now):
+    """v1.4.119: la marca de «interrumpida» va en su propia transacción BEGIN IMMEDIATE.
+    Antes era un UPDATE dentro de la lectura (BEGIN diferido) después de un SELECT: si el agente escribía
+    un evento entre ambos, SQLite respondía «database is locked» al instante (sin esperar busy_timeout)
+    y la página de Pruebas automáticas recibía 500 aunque la prueba siguiera bien.
+    Si aun así no hay candado, se omite: la siguiente consulta lo vuelve a intentar."""
+    try:
+        with db.transaction() as c:
+            c.execute(
+                "UPDATE tqt_test_runs SET state='interrupted',result='no_verificado',updated=? WHERE id=? AND " + _SIN_LATIDO,
+                (now, jid, now, WEB_SIN_LATIDO_S),
+            )
+    except sqlite3.OperationalError as e:
+        if "locked" not in str(e) and "busy" not in str(e):
+            raise
+
+
 def read(jid):
     init()
     with db.get_db() as c:
@@ -208,11 +229,12 @@ def read(jid):
                 raise ValueError("La prueba no pertenece al lote seleccionado.")
         # A disconnected run is retained, never automatically retried.
         now = time.time()
-        c.execute(
-            "UPDATE tqt_test_runs SET state='interrupted',result='no_verificado',updated=? WHERE id=? AND state IN ('queued','running') "
-            "AND updated<?-CASE WHEN origin='web' THEN ? ELSE 120 END",   # v1.4.93: la web late cada 20 s; sin latido 45 s = pestaña perdida
-            (now, jid, now, WEB_SIN_LATIDO_S),
-        )
+        vencida = c.execute(
+            "SELECT 1 FROM tqt_test_runs WHERE id=? AND " + _SIN_LATIDO, (jid, now, WEB_SIN_LATIDO_S)
+        ).fetchone()
+    if vencida:
+        _marcar_interrumpida(jid, now)
+    with db.get_db() as c:
         r = c.execute("SELECT r.*,s.name station_name,s.owner station_owner FROM tqt_test_runs r JOIN stm32_stations s ON s.id=r.station WHERE r.id=?", (jid,)).fetchone()
     if not r:
         raise ValueError("Prueba no encontrada.")
