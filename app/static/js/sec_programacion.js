@@ -39,7 +39,7 @@
         let r2States = new Map();
         const autoVerified=new Set();
         let verificationCancelled=false;
-        const stateNames = {updated:'Actualizada',outdated:'Desactualizada',unprogrammed:'Sin programar',error:'Error de programación / verificación',busy:'Verificando…'};
+        const stateNames = {final:'Finalizada',updated:'Actualizada',outdated:'Desactualizada',unprogrammed:'Sin programar',error:'Error de programación / verificación',busy:'Verificando…'};
         function r2Badge(p) {
             const state=r2States.get(p.id) || {state:'unprogrammed'};
             return h('span',{class:'prog-r2-state',dataset:{s:state.state},title:state.error || `Instalado: ${state.installed_fw || 'sin verificar'} · vigente: ${state.latest_fw || '—'}`},stateNames[state.state]);
@@ -685,7 +685,7 @@
                 const when=evidence?.programmed_at ? new Date(evidence.programmed_at*1000).toLocaleString() : '';
                 const k=state?.state || 'unprogrammed';
                 window.TQTProgEstado.pintar(r2Estado,{
-                    estado:{updated:'ok',outdated:'warn',busy:'warn',unprogrammed:'bad',error:'err'}[k] || 'bad',
+                    estado:{final:'ok',updated:'ok',outdated:'warn',busy:'warn',unprogrammed:'bad',error:'err'}[k] || 'bad',
                     etiqueta:stateNames[k], fase:S.busy ? 'Programando o verificando…' : '',
                     conexion:S.puertoSel ? 'Puerto serial elegido · Bluetooth' : 'Sin puerto serial elegido · Bluetooth',
                     fw:state?.installed_fw||'', hw:S.tarjeta.version||'', instalado:state?.installed_fw||'', vigente:state?.latest_fw||'',

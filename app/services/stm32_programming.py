@@ -123,14 +123,18 @@ def preview(pcb_id, conn=None, firmware_id=None):
         meta, stored = catalogue.selected(c, 'R1', hw, firmware_id)
         mem, starts = catalogue.parse(stored)
         profile = hx.leer_perfil(mem)
-        # Inventario almacena V30; el contrato STM32 usa HW 3.0.
-        if hw == profile['hw'].replace('.', ''):
-            hw = profile['hw']
+        # Inventario almacena V30; el contrato STM32 usa HW 3.0. En la linea multi-HW la identidad lleva el HW
+        # REAL de la placa, que debe estar en la lista del perfil.
+        hw = hx.hw_de_lista(profile, hw) or hw
         identity = dict(nombre='TQT_R1_V'+hw.replace('.', '')+'_'+p['serie'],
                         id_r=r2['serie'], mac_r=r2['mac'].upper(), hw=hw, fw=profile['fw'])
         raw = hx.identidad_bytes(**identity)
         hx.comprobar_perfil(identity, profile)
         mem.update({hx.IDENTITY_BEGIN+i: b for i, b in enumerate(raw)})
+        if profile['profile'] == 3:
+            # Primera grabacion: cargador V1.1 + aplicacion + registro + identidad. Desde ahi se actualiza por OTA.
+            mem = hx.componer_base(mem, catalogue.bootloader())
+            starts = []
         image = hx.emitir_hex(mem, starts)
         result = dict(kind='R1', pcb_id=p['id'], tarjeta_id=t['id'], r1=p['nombre'], nombre=p['nombre'], r2=r2['nombre'],
                       firmware_id=meta['id'], firmware=meta,
@@ -158,7 +162,8 @@ def observed_state(pcb_id):
         fw=p.get('firmware') or None
         event=c.execute("SELECT creado_en FROM escaneos WHERE evento='FIRMWARE_GUARDADO' AND valor=? AND detalle=? ORDER BY id DESC LIMIT 1",
                         (p['nombre'],'FW '+fw)).fetchone() if fw else None
-        data=dict(pcb_id=p['id'],kind=p['tipo'],source='inventory' if fw else 'none',
+        finalizada=bool(p.get('tarjeta_id')) and p['tarjeta_id'] in db.ids_finalizadas(c)   # v1.4.121
+        data=dict(pcb_id=p['id'],kind=p['tipo'],source='inventory' if fw else 'none',finalizada=finalizada,
                   firmware=fw,hardware=hw,nombre=p['nombre'],id_r=None,mac_r=None,
                   recorded_at=event['creado_en'] if event else None,verified_at=None,
                   job_id=None,uid=None,current_unconfirmed=False,

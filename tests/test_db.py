@@ -80,7 +80,7 @@ class TestDatabase(unittest.TestCase):
         self.assertIsNone(db.set_active_lote(987654, db_path=self.path))
 
     def test_04_mac_unica_en_toda_la_bd(self):
-        lote = db.create_lote("2026-12", 12, 2026, activo=True, db_path=self.path)
+        lote = db.create_lote("2031-12", 12, 2031, activo=True, db_path=self.path)   # v1.4.121: no el mes actual (lo crea la BD)
         a = self._tarjeta(lote["id"])
         b = self._tarjeta(lote["id"])
         with self.assertRaises(ConflictoError) as ctx:  # misma MAC (en minúsculas) en otra PCB

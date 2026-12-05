@@ -1,0 +1,9 @@
+{
+  "kind": "R1",
+  "hw": "2.0,3.0,4.0",
+  "fw": "4.9",
+  "hex_sha256": "3b6204d8a6a5f23516b099e3cbeb14d991c88c1517b0368bf73b00816a3044ac",
+  "source": "STM32CUBEIDE/PCB_TQT_R1_PRINCIPA_WH-V2-3-4_FW-V4.9 Release (perfil TQTFWM3); identidad de ejemplo retirada con tools/tqt_hex.py preparar-web",
+  "bootloader": "1.1",
+  "release_status": "beta"
+}

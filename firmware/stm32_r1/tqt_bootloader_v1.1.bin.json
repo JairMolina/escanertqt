@@ -1,0 +1,9 @@
+{
+  "version": "1.1",
+  "protocol": 2,
+  "sha256": "866fac826ec70d7d9e7a36d33449b06c5f47c8c4c2bca040e23307cdf2c37c1a",
+  "bytes": 3092,
+  "source": "STM32CUBEIDE/PCB_TQT_R1_BOOTLOADER_V1.1 (build.sh, arm-none-eabi-gcc de CubeIDE 2.1); 55/55 pruebas en emulador",
+  "address": "0x08000000",
+  "max_bytes": 16384
+}

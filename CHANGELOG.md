@@ -1,5 +1,16 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.121 — 2026-12-04
+
+Programación · R1 STM32, **línea multi-HW** (detalle en `docs/R1_MULTIHW.md`):
+- El firmware declara la lista de HW compatibles (perfil TQTFWM3: `2.0,3.0,4.0`). La identidad guarda el HW real de la placa y debe estar en la lista. Un HW con otros pines abrirá la línea 6.0.
+- Nueva base **R1 4.9** (`seed-R1-multihw-fw49`, en beta) para HW 2.0, 3.0 y 4.0. La primera grabación por J-Link lleva cargador V1.1 + aplicación + registro + identidad; desde ahí, la tarjeta se actualiza por OTA (5.0).
+- El cargador V1.1 rechaza, antes de borrar, una imagen que no declara el HW de la tarjeta.
+- Los firmware 4.x (TQTFWM2, un solo HW) siguen igual.
+- Estaciones: hay que volver a descargar el agente para grabar la 4.9. Un agente anterior la rechaza sin grabar.
+
+Programación · tarjetas **finalizadas**: ya no se marcan «Desactualizada» aunque exista una versión más nueva. Están selladas y su primera carga fue por J-Link, así que el aviso parecía una falla. Ahora muestran «Finalizada»: en R1, R2 y R3, en la lista y en el detalle, y en R2 sin la versión «vigente». Las tarjetas en proceso, y las devueltas, sí siguen mostrando el aviso.
+
 ## v1.4.119 — 2026-12-04
 
 Pruebas automáticas · sin 500 «database is locked» mientras corre una prueba.

@@ -31,6 +31,15 @@ SIZE = struct.calcsize(FORMAT)
 assert SIZE == 76
 PROFILE_FORMAT = '<8s16s8s8sHHI'
 PROFILE_MAGIC = b'TQTFWM2\0'
+# v1.4.121: linea R1 multi-HW (4.9 base por J-Link, 5.x por OTA). Perfil de 64 bytes con la LISTA de HW
+# compatibles; la aplicacion vive en 0x08004000 detras del cargador V1.1 (16 KB) y el registro de arranque
+# en 0x0807F000. La identidad sigue guardando el HW real de la tarjeta.
+PROFILE3_FORMAT = '<8s16s8s24sHHI'
+PROFILE3_MAGIC = b'TQTFWM3\0'
+APP3_BEGIN = 0x08004000
+RECORD_BEGIN = 0x0807F000
+RECORD_MAGIC = 0x43525154  # TQRC
+BOOTLOADER_MAX = APP3_BEGIN - FLASH_BEGIN
 
 
 def _field(value: str, maximum: int, description: str) -> bytes:
@@ -93,45 +102,98 @@ def parsear_identidad(payload: bytes) -> dict:
 
 
 def leer_perfil(mem: dict[int, int]) -> dict:
+    """Perfil del firmware R1. TQTFWM2 (4.x): un HW, vectores en 0x08000000.
+    TQTFWM3 (4.9/5.x): lista de HW, aplicacion en 0x08004000; se ignora el texto TQTFWM3 que el cargador
+    V1.1 lleva dentro (por debajo de 0x08004000) cuando la imagen ya incluye el cargador."""
     addresses = [a for a in mem if a < IDENTITY_BEGIN]
     if not addresses:
         raise ValueError('Falta firmware: imagen de identidad sola no es una aplicacion')
     start, end = min(addresses), max(addresses) + 1
     blob = bytes(mem.get(a, 255) for a in range(start, end))
-    positions = [i for i in range(len(blob)) if blob.startswith(PROFILE_MAGIC, i)]
-    if len(positions) != 1:
+    found = [(2, i) for i in range(len(blob)) if blob.startswith(PROFILE_MAGIC, i)]
+    found += [(3, i) for i in range(len(blob)) if blob.startswith(PROFILE3_MAGIC, i) and start + i >= APP3_BEGIN]
+    if len(found) != 1:
         raise ValueError('Firmware sin perfil compatible unico; integrar primero esquema 2 en CubeIDE')
-    pos = positions[0]
-    size = struct.calcsize(PROFILE_FORMAT)
+    kind, pos = found[0]
+    fmt = PROFILE_FORMAT if kind == 2 else PROFILE3_FORMAT
+    size = struct.calcsize(fmt)
     if pos + size > len(blob) or any(start+pos+i not in mem for i in range(size)):
         raise ValueError('Perfil de firmware incompleto')
-    _, mcu, fw, hw, schema, length, address = struct.unpack(PROFILE_FORMAT, blob[pos:pos+size])
+    _, mcu, fw, hw, schema, length, address = struct.unpack(fmt, blob[pos:pos+size])
     def field(raw):
         value, padding = raw.split(b'\0', 1)
         if not value or any(padding):
             raise ValueError('Perfil no canonico')
         return value.decode('ascii')
-    result = dict(mcu=field(mcu), fw=field(fw), hw=field(hw), schema=schema,
-                  identity_size=length, identity_address=address)
+    hws = field(hw).split(',')
+    if kind == 2 and len(hws) != 1:
+        raise ValueError('Perfil no canonico')
+    if len(set(hws)) != len(hws) or any(not h for h in hws):
+        raise ValueError('Lista de HW del perfil invalida')
+    app_begin = FLASH_BEGIN if kind == 2 else APP3_BEGIN
+    result = dict(mcu=field(mcu), fw=field(fw), hw=','.join(hws), hw_list=hws, schema=schema,
+                  identity_size=length, identity_address=address, profile=kind, app_begin=app_begin)
     if (result['mcu'], schema, length, address) != ('STM32F103RET6', VERSION, SIZE, IDENTITY_BEGIN):
         raise ValueError('Perfil MCU/esquema/direccion no soportado')
-    validar('TQT_R1_V'+result['hw'].replace('.', '')+'_0000',
-            '0000', '02:00:00:00:00:01', result['hw'], result['fw'])
+    for h in hws:
+        validar('TQT_R1_V'+h.replace('.', '')+'_0000', '0000', '02:00:00:00:00:01', h, result['fw'])
     try:
-        vector = bytes(mem[FLASH_BEGIN+i] for i in range(8))
+        vector = bytes(mem[app_begin+i] for i in range(8))
     except KeyError as e:
         raise ValueError('Vectores de arranque ausentes') from e
     stack, reset = struct.unpack('<II', vector)
     if not 0x20000000 < stack <= 0x20010000 or stack % 8 or not reset & 1:
         raise ValueError('Vectores de arranque invalidos')
-    if not FLASH_BEGIN <= (reset & ~1) < IDENTITY_BEGIN or (reset & ~1) not in mem:
+    if not app_begin <= (reset & ~1) < (IDENTITY_BEGIN if kind == 2 else RECORD_BEGIN) or (reset & ~1) not in mem:
         raise ValueError('Reset fuera del firmware')
+    if kind == 3 and any(RECORD_BEGIN <= a < IDENTITY_BEGIN for a in mem if a not in range(RECORD_BEGIN, RECORD_BEGIN + 32)):
+        raise ValueError('El firmware invade el registro de arranque')
     return result
 
 
+def hw_de_lista(profile: dict, hw_inventario: str) -> str | None:
+    """'20' o '2.0' -> el elemento de la lista del perfil que corresponde ('2.0'), o None."""
+    clave = str(hw_inventario).replace('.', '')
+    return next((h for h in profile['hw_list'] if h.replace('.', '') == clave), None)
+
+
 def comprobar_perfil(identity: dict, profile: dict) -> None:
-    if identity['hw'] != profile['hw'] or identity['fw'] != profile['fw']:
+    if identity['hw'] not in profile.get('hw_list', [profile['hw']]) or identity['fw'] != profile['fw']:
         raise ValueError('Identidad HW/FW incompatible con firmware compilado')
+
+
+def aplicacion3(mem: dict[int, int]) -> bytes:
+    """Bytes contiguos de la aplicacion TQTFWM3 (0x08004000..), rellenos con 0xFF y de largo par."""
+    addrs = [a for a in mem if APP3_BEGIN <= a < RECORD_BEGIN]
+    if not addrs or min(addrs) != APP3_BEGIN:
+        raise ValueError('La aplicacion no empieza en 0x08004000')
+    app = bytes(mem.get(a, 0xFF) for a in range(APP3_BEGIN, max(addrs) + 1))
+    return app + b'\xff' * (len(app) & 1)
+
+
+def registro_arranque(app: bytes, fw: str) -> bytes:
+    """Registro de 32 bytes en 0x0807F000 que el cargador V1.1 exige para arrancar la aplicacion."""
+    r = struct.pack('<III8sII', RECORD_MAGIC, len(app), zlib.crc32(app) & 0xFFFFFFFF, _field(fw, 7, 'FW'), 0, 0)
+    return r + struct.pack('<I', zlib.crc32(r) & 0xFFFFFFFF)
+
+
+def componer_base(mem: dict[int, int], bootloader: bytes) -> dict[int, int]:
+    """Primera grabacion por J-Link de un firmware TQTFWM3: cargador + aplicacion + registro (+ identidad si
+    ya viene en mem). Devuelve la memoria completa; no programa nada."""
+    profile = leer_perfil({a: b for a, b in mem.items() if a < IDENTITY_BEGIN})
+    if profile['profile'] != 3:
+        raise ValueError('Solo los firmware TQTFWM3 llevan cargador')
+    if not 8 <= len(bootloader) <= BOOTLOADER_MAX:
+        raise ValueError('Cargador de tamano invalido')
+    stack, reset = struct.unpack_from('<II', bootloader)
+    if not 0x20000000 < stack <= 0x20010000 or not reset & 1 or not FLASH_BEGIN <= (reset & ~1) < FLASH_BEGIN + len(bootloader):
+        raise ValueError('Vectores del cargador invalidos')
+    app = aplicacion3(mem)
+    out = {FLASH_BEGIN + i: b for i, b in enumerate(bootloader)}
+    out.update({APP3_BEGIN + i: b for i, b in enumerate(app)})
+    out.update({RECORD_BEGIN + i: b for i, b in enumerate(registro_arranque(app, profile['fw']))})
+    out.update({a: b for a, b in mem.items() if IDENTITY_BEGIN <= a < IDENTITY_BEGIN + SIZE})
+    return out
 
 
 def _registro(tipo: int, offset: int, data: bytes) -> str:

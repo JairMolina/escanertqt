@@ -22,7 +22,8 @@ SKETCHES = {
 # Solo se parcha el grupo final de 4 dígitos, dejando el resto de la cadena (prefijo/versión) intacto.
 NOMBRE_DEFINE_RE = re.compile(r'(#define\s+Nombre_Del_Ble\s+")([A-Za-z0-9_]*?)(\d{4})(")')
 
-COMPILE_TIMEOUT_S = 240
+# v1.4.121: ajustable con TQT_COMPILE_TIMEOUT_S (una laptop lenta en frio tarda mas de 4 min); por defecto 240 s.
+COMPILE_TIMEOUT_S = int(os.environ.get("TQT_COMPILE_TIMEOUT_S", "240") or 240)
 
 # v1.3.62 (especificación «Programador Web TQT R2 Arduino CLI», §5 y §7): solo cambia la directiva activa
 # `#define Nombre_Del_Ble "..."`; el nombre sale del inventario (TQT_R2_V30_ + 4 dígitos, HW fijo V30).

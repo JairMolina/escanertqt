@@ -15,6 +15,7 @@
 .prog-r2-state { font-size: 12px; font-weight: 600; color: var(--bad,#ef7777); }
 .prog-r2-state::before { content: '● '; }
 .prog-r2-state[data-s="updated"] { color: var(--ok,#48ce95); }
+.prog-r2-state[data-s="final"] { color: var(--muted,#8a94a6); }   /* v1.4.121: tarjeta finalizada, sin aviso de version nueva */
 .prog-r2-state[data-s="outdated"], .prog-r2-state[data-s="unknown"], .prog-r2-state[data-s="busy"] { color: var(--warn,#efb44b); }
 .prog-estado[hidden] { display:none; }
 
