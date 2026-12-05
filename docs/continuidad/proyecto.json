@@ -1,0 +1,11 @@
+{
+  "formato": "cm-continuidad/1",
+  "nombre": "TQT-Web",
+  "importantes": [],
+  "externos": [],
+  "ramas_protegidas": [
+    "main",
+    "master"
+  ],
+  "respaldo": "git"
+}
