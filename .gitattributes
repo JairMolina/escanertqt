@@ -11,3 +11,8 @@
 # Los parches preservan el espacio exacto del codigo de origen.
 docs/*.patch -whitespace
 *.sh text eol=lf
+
+# v1.4.121: fuentes de firmware sin conversion de fin de linea; su SHA-256 esta en los JSON del catalogo.
+firmware/**/*.ino -text
+firmware/**/*.h -text
+firmware/**/*.cpp -text

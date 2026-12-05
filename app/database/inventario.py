@@ -272,7 +272,12 @@ def listar_pcb(
                           f"ON t.pcb_r1_id = p.id OR t.pcb_r2_id = p.id OR t.pcb_r3_id = p.id {w}", params).fetchone()[0]
         rows = c.execute(f"{_SELECT_PCB} {w} ORDER BY p.tipo, p.serie, p.version, p.id LIMIT ? OFFSET ?",
                          params + [max(1, min(limit, 5000)), max(0, offset)]).fetchall()
-        return {"total": total, "items": [pcb_a_dict(r) for r in rows]}
+        items = [pcb_a_dict(r) for r in rows]
+        # v1.4.121: tarjeta FINALIZADA (sellada) -> Programacion no la marca «Desactualizada»: ya no se le carga otra version
+        fin = db.ids_finalizadas(c) if any(i.get("tarjeta_id") for i in items) else set()
+        for i in items:
+            i["tarjeta_finalizada"] = i.get("tarjeta_id") in fin
+        return {"total": total, "items": items}
     return db._con_conn(conn, db_path, _q)
 
 

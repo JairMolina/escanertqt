@@ -1,6 +1,8 @@
 # Estado de Codex: TQT-Web
 
-2026-12-04 · **1.4.120 (main, desplegada; commit `ce312bf`)**: Caiquén acepta el QR real `ECUMATICS_V11_0001` (nombre interno `CQ-V11-0001`); parser backend y espejo JS actualizados. Evidencia: `tests/test_caiquen.py` 6/6 OK, parser en producción reconoce el QR, respaldo SQLite `quick_check: ok`, `/api/health` 200 y contenedor healthy. Pendiente: lectura física con celular.
+2026-12-04 · **1.4.121 (main, desplegada; integra `3781374` y Caiquén QR)**: Caiquén acepta `ECUMATICS_V11_0001` (`CQ-V11-0001`). R1 STM32 multi-HW: TQTFWM3 soporta HW 2.0/3.0/4.0 y base 4.9 en beta; detalle en `docs/R1_MULTIHW.md`. Evidencia de Caiquén: `tests/test_caiquen.py` 6/6 y parser de producción reconoce el QR. Pendiente: lectura física con celular y prueba física del firmware beta R1.
+
+2026-12-04 · **1.4.120 (incluida en 1.4.121; commit `ce312bf`)**: parser Caiquén para QR `ECUMATICS_V11_0001` y espejo JS actualizado.
 
 2026-12-04 · **1.4.118 (rama hw20-firmware-1.4.118, sin desplegar)**: tarjetas HW 2.0 devueltas. La web elige el FW por el HW de la placa (pcb.version). R2 HW 2.0: base genérica y 4.2 propias (variante sin LED, con IO27 junto con R_C); `capability.generic_base_id` según el HW (ya no está fijo en sec_programacion.js). STM32 HW 2.0 en beta: R1 4.4 (seed-R1-hw20-fw44) y R3 1.1 (seed-R3-hw20-fw11). Comandos con HW 2.0. Detalle en docs/HW20_DEVOLUCIONES.md. Evidencia: tests/test_hw20.py + esp32/ota/stm32 (65 OK); web local: la R2 V20 recibe base-R2-hw20-v40-generic (TQT_R2_V20_XXXX), la V30 la suya; las bases cruzadas se rechazan con 400; la R1 V20 genera la vista previa TQT_R1_V20_0201 HW 2.0 FW 4.4 con la beta; la R3 V20 genera TQT_R3_V20_0203. Falta: prueba física en tarjetas 2.0 y aprobar las beta.
 

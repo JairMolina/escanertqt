@@ -253,7 +253,10 @@ class TestAdminDestructivas(Base):
                      str(settings.TEMPLATES_DIR / "Control_Produccion_TQT_Template.xlsx"), str(settings.TEMPLATES_DIR / "x.xlsx"),
                      "x\x00.xlsx", "x" * 501):
             with self.subTest(ruta=ruta[:40]):
-                r = self.client.get("/api/admin/export/excel", headers=h, params={"ruta": ruta})
+                try:
+                    r = self.client.get("/api/admin/export/excel", headers=h, params={"ruta": ruta})
+                except Exception as e:   # v1.4.121: httpx reciente rechaza el NUL en el cliente; no llega al servidor
+                    self.assertIn("\x00", ruta, repr(e)); continue
                 self.assertIn(r.status_code, (400, 422), r.text[:200])
         self.assertEqual(set(os.listdir(base)), antes, "la exportación no debe crear nada en la carpeta del proyecto")
 

@@ -9,3 +9,11 @@ La web añade la identidad consultando R1 y su R2 vinculada en inventario, sin r
 Para actualizar firmware: compilar y probar en CubeIDE, preparar un HEX base con la herramienta validada y sustituir el archivo de este directorio en una nueva revisión. HW/FW se extraen del perfil interno. No editar FW a mano dentro del HEX.
 
 Se conservan los campos EEPROM. No restablecer VERSION_ACTUAL para una simple actualización de firmware.
+
+## Línea multi-HW (v1.4.121)
+
+`r1_multihw_fw49.hex`: FW 4.9 con perfil TQTFWM3 (HW 2.0, 3.0 y 4.0). Contiene solo la aplicación, en 0x08004000 y sin identidad. Se obtuvo del Release de `STM32CUBEIDE/PCB_TQT_R1_PRINCIPA_WH-V2-3-4_FW-V4.9` con `tools/tqt_hex.py preparar-web`.
+
+`tqt_bootloader_v1.1.bin`: cargador residente V1.1. La web lo agrega al armar la primera grabación (cargador + aplicación + registro + identidad).
+
+Los `.json` guardan sus SHA-256. Ver `docs/R1_MULTIHW.md`.

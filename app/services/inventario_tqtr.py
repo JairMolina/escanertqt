@@ -165,7 +165,12 @@ def asegurar(db_path: Optional[Path] = None) -> None:
     """Crea las tablas si faltan y carga la semilla del Excel cuando están vacías (idempotente)."""
     clave = str(db_path or "")
     if clave in _listas:
-        return
+        # v1.4.121: la marca en memoria solo vale si la BD sigue teniendo las tablas (una BD recreada con el mismo
+        # nombre quedaba sin ellas y el inventario respondia 500 con «no such table: inv_tqtr_meta»).
+        with db.get_db(db_path) as c:
+            if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inv_tqtr_meta'").fetchone():
+                return
+        _listas.discard(clave)
     with _lock:
         if clave in _listas:
             return

@@ -151,6 +151,8 @@ class TestExcelR3(unittest.TestCase):
         self.assertIn("no existe en el Catálogo PCB", texto)
         self.assertEqual(res["status"], "partial")
 
+    @unittest.skipUnless(subprocess.run(["git", "rev-parse", "-q", "--verify", "v1.1.11^{commit}"], cwd=RAIZ,
+                                        capture_output=True).returncode == 0, "falta la etiqueta git v1.1.11 en este clon")
     def test_06_excel_anterior_sin_r3_se_importa(self):
         viejo = self.dir / f"v0_{self.n}.xlsx"
         viejo.write_bytes(subprocess.run(["git", "show", "v1.1.11:templates/Control_Produccion_TQT_Template.xlsx"],
