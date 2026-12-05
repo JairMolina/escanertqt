@@ -1,6 +1,6 @@
 # Estado de Codex: TQT-Web
 
-2026-12-04 · **1.4.121 (main, desplegada; integra `3781374` y Caiquén QR)**: Caiquén acepta `ECUMATICS_V11_0001` (`CQ-V11-0001`). R1 STM32 multi-HW: TQTFWM3 soporta HW 2.0/3.0/4.0 y base 4.9 en beta; detalle en `docs/R1_MULTIHW.md`. Evidencia de Caiquén: `tests/test_caiquen.py` 6/6 y parser de producción reconoce el QR. Pendiente: lectura física con celular y prueba física del firmware beta R1.
+2026-12-04 · **1.4.121 (main, desplegada; merge `2a9495d`, integra `3781374` y Caiquén QR)**: Caiquén acepta `ECUMATICS_V11_0001` (`CQ-V11-0001`). R1 STM32 multi-HW: TQTFWM3 soporta HW 2.0/3.0/4.0 y base 4.9 en beta; detalle en `docs/R1_MULTIHW.md`. Evidencia: `tests/test_caiquen.py` 6/6, `tests/test_r1_multihw.py` 11/11 y parser de producción reconoce el QR. Pendiente: lectura física con celular y prueba física del firmware beta R1.
 
 2026-12-04 · **1.4.120 (incluida en 1.4.121; commit `ce312bf`)**: parser Caiquén para QR `ECUMATICS_V11_0001` y espejo JS actualizado.
 
