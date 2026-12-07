@@ -93,6 +93,9 @@ def _svg(tipo, params):
         if params.get("qr"):   # trabajos antiguos sin «qr»: URL con TQT_PUBLIC_URL o, sin ella, el nombre
             d["qr"] = params["qr"]
         return antijammer_etiqueta.svg(d, FORMATO)
+    if tipo == "caiquen":   # v1.4.124: pareja Caiquén 212 + tarjeta ECUMATICS (params = {serie, etiqueta})
+        from app.services import caiquen_etiqueta
+        return caiquen_etiqueta.svg(caiquen_etiqueta.datos_de(params), FORMATO)
     if tipo == "cable":
         return DymoService.generate_cable_svg(params["numero"], FORMATO, params.get("r3", ""))
     return DymoService.generate_r3_svg(params["nombres"], FORMATO, aprobada=tipo == "r3_aprobada")

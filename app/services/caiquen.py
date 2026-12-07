@@ -86,6 +86,18 @@ def _asegurar() -> None:
             )
             """
         )
+        c.execute(
+            """
+            CREATE TABLE IF NOT EXISTS caiquen_parejas(
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              pcb_id INTEGER NOT NULL UNIQUE REFERENCES caiquen_pcb(id),
+              serie TEXT NOT NULL UNIQUE,
+              creado_en TEXT DEFAULT CURRENT_TIMESTAMP,
+              creado_por TEXT,
+              impresa_en TEXT
+            )
+            """
+        )
         for sql in ("CREATE INDEX IF NOT EXISTS ix_caiquen_pcb_lote ON caiquen_pcb(lote)",
                     "CREATE INDEX IF NOT EXISTS ix_caiquen_pcb_estado ON caiquen_pcb(estado)",
                     "CREATE INDEX IF NOT EXISTS ix_caiquen_pcb_version ON caiquen_pcb(version)",
@@ -325,10 +337,19 @@ def editar(pcb_id: int, cambios: Dict[str, Any], operador: Optional[str] = None)
         return _fila(c, pcb_id)
 
 
+def _sin_pareja(c: sqlite3.Connection, ids: List[int]) -> None:
+    """v1.4.124: una placa emparejada con un Caiquén 212 no se borra (FK de caiquen_parejas); antes daba 500."""
+    x = c.execute(f"SELECT b.nombre, p.serie FROM caiquen_parejas p JOIN caiquen_pcb b ON b.id = p.pcb_id "
+                  f"WHERE p.pcb_id IN ({','.join('?' * len(ids))}) LIMIT 1", ids).fetchone()
+    if x:
+        raise Duplicada(f"La placa {x['nombre']} está emparejada con el Caiquén {x['serie']}; deshaz la pareja antes de eliminarla.")
+
+
 def eliminar(pcb_id: int, operador: Optional[str] = None) -> Dict[str, Any]:
     _asegurar()
     with db.transaction() as c:
         fila = _fila(c, pcb_id)
+        _sin_pareja(c, [pcb_id])
         c.execute("DELETE FROM caiquen_pcb WHERE id = ?", (pcb_id,))
         _evento(c, pcb_id, fila["nombre"], "ELIMINADA", "Placa eliminada", operador)
     return {"ok": True}
@@ -361,6 +382,8 @@ def masa(ids: List[int], accion: str, valor: Optional[str] = None, operador: Opt
             ocupados = [n for n in nombres if _nombre_ocupado(c, n, ids)]
             if repetidos or ocupados:
                 raise Duplicada(f"Nombre duplicado: {sorted(repetidos | set(ocupados))[0]}.")
+        if accion == "eliminar":
+            _sin_pareja(c, ids)
         try:
             for f in filas:
                 if accion == "firmware":

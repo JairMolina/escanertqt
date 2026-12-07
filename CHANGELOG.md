@@ -1,5 +1,15 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.124 — 2026-12-07
+
+Caiquén · sección «Emparejar» (grupo Operación): junta una tarjeta ECUMATICS con un dispositivo Caiquén 212
+(B-Electronics) del que se teclea a mano su número de serie de 5 dígitos. Cada tarjeta y cada serie solo pueden
+estar en una pareja (409 si se repiten); se puede deshacer. Al emparejar se imprime en la DYMO compartida una
+etiqueta con QR («CAIQUEN 212 SN 12345» + «ECUMATICS_V11_0001») y el texto; si la DYMO no está en línea la pareja
+se guarda igual y se avisa. Vista previa, reimpresión y lista con buscador. Tabla `caiquen_parejas`; API
+`/api/caiquen/parejas` (GET/POST/DELETE, `etiqueta.svg`, `imprimir`) y `/api/caiquen/etiquetas/estado`;
+tipo de etiqueta «caiquen» en la cola de la DYMO compartida. Consultor solo ve.
+
 ## v1.4.123 — 2026-12-07
 
 Programación · **OTA de la R1 por Web Bluetooth** (detalle en `docs/R1_MULTIHW.md`):

@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="/static/css/caiquen.css?v=1">
     <link rel="stylesheet" href="/static/css/caiquen_vistas.css?v=1">
     <link rel="stylesheet" href="/static/css/caiquen_consola.css?v=1">
+    <link rel="stylesheet" href="/static/css/caiquen_emparejar.css?v=1">
     <link rel="stylesheet" href="/static/css/costeo.css?v=2">
 </head>
 <body>
@@ -48,6 +49,7 @@
             <a href="#recibir" data-tab="recibir"><i class="svg-slot" data-i="recibir"></i><span>Recibir</span></a>
             <a href="#programar" data-tab="programar"><i class="svg-slot" data-i="programar"></i><span>Programar</span></a>
             <a href="#consultar" data-tab="consultar"><i class="svg-slot" data-i="consultar"></i><span>Consultar</span></a>
+            <a href="#emparejar" data-tab="emparejar" data-mas><i class="svg-slot" data-i="link"></i><span>Emparejar</span></a>
         </div>
         <div class="grupo">
             <p class="grupo-t" aria-hidden="true">Gestión</p>
@@ -124,6 +126,45 @@
                     </div>
                     <ol class="lista" id="hLista"></ol>
                     <p class="hist-vacio" id="hVacio">Las lecturas aparecen aquí. Se guardan solo en este dispositivo hasta que cierres sesión.</p>
+                </section>
+            </div>
+        </section>
+
+        <!-- ============================================================ EMPAREJAR (v1.4.124) -->
+        <section class="vista pag pag-ancha" id="v-emparejar" data-vista="emparejar" aria-labelledby="tEmparejar" hidden>
+            <div class="inv-cab">
+                <h1 id="tEmparejar" tabindex="-1">Emparejar con Caiquén 212</h1>
+                <span class="inv-cuenta" id="cqEpCuenta" aria-live="polite"></span>
+            </div>
+            <p class="solo-lectura" hidden>Tu rol es de consulta: ves las parejas, pero no puedes emparejar, reimprimir ni deshacer.</p>
+            <div class="cam-slot"></div>
+            <div id="cqEpError"></div>
+            <div id="cqEpCuerpo">
+                <div class="cqep-caja">
+                    <div class="field">
+                        <label for="cqEpCod">Tarjeta ECUMATICS</label>
+                        <form class="cqep-form" id="cqEpForm" autocomplete="off">
+                            <input class="input mono" id="cqEpCod" type="text" maxlength="200" placeholder="Escanea el QR (ECUMATICS_V11_0001)" data-escribe>
+                            <button class="btn" type="submit" data-escribe><i class="svg-slot" data-i="plus"></i>Agregar</button>
+                        </form>
+                        <label class="sr-only" for="cqEpLista">Elegir una tarjeta sin pareja</label>
+                        <select class="input" id="cqEpLista" data-escribe></select>
+                        <div class="cqep-sel" id="cqEpSel" aria-live="polite"></div>
+                    </div>
+                    <div class="field">
+                        <label for="cqEpSerie">Número de serie del Caiquén 212</label>
+                        <input class="input mono" id="cqEpSerie" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off" aria-describedby="cqEpSerieAy" data-escribe>
+                        <p class="ayuda" id="cqEpSerieAy"></p>
+                    </div>
+                    <label class="cqep-chk"><input type="checkbox" id="cqEpImp" checked data-escribe>Imprimir etiqueta al emparejar</label>
+                    <p class="cqep-dymo" id="cqEpDymo" role="status"></p>
+                    <p class="cqep-msg" id="cqEpMsg" role="status" aria-live="polite"></p>
+                    <div><button class="btn btn-primary" type="button" id="cqEpOk" disabled data-escribe><i class="svg-slot" data-i="link"></i>Emparejar</button></div>
+                </div>
+                <section class="cqep-sec" aria-labelledby="cqEpParT"><h2 id="cqEpParT">Parejas</h2>
+                    <label class="sr-only" for="cqEpBusca">Buscar pareja</label>
+                    <input class="input cqep-busca" id="cqEpBusca" type="search" placeholder="Buscar serie o tarjeta" autocomplete="off">
+                    <div id="cqEpPar"></div>
                 </section>
             </div>
         </section>
@@ -225,6 +266,7 @@
 <script src="/static/js/caiquen_programar.js?v=1"></script>
 <script src="/static/js/caiquen_consultar.js?v=1"></script>
 <script src="/static/js/caiquen_inventario.js?v=1"></script>
+<script src="/static/js/caiquen_emparejar.js?v=1"></script>
 <script src="/static/js/caiquen_dashboard.js?v=1"></script>
 <script src="/static/js/caiquen_lotes.js?v=1"></script>
 <script src="/static/js/caiquen_movimientos.js?v=1"></script>

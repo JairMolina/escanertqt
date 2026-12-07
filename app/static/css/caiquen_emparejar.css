@@ -1,0 +1,39 @@
+/* Emparejar tarjeta ECUMATICS + Caiquén 212 (v1.4.124) */
+.cqep-caja { display: flex; flex-direction: column; gap: 14px; max-width: 760px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-sizing: border-box; }
+.cqep-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.cqep-form .input { flex: 1 1 200px; min-width: 0; min-height: 46px; }
+.cqep-caja .btn { min-height: 46px; }
+.cqep-caja .field { display: flex; flex-direction: column; gap: 6px; }
+.cqep-caja .field > label { font-weight: 600; color: var(--muted); }
+.cqep-caja .ayuda { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.cqep-caja [aria-invalid="true"] { border-color: var(--bad, #EF4444); }
+#cqEpSerie { max-width: 180px; letter-spacing: .12em; font-size: 1.1rem; }
+.cqep-sel { min-height: 46px; display: flex; align-items: center; }
+.cqep-chip-sel { display: inline-flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border: 1px solid var(--accent); border-radius: 999px; background: var(--campo, var(--surface)); max-width: 100%; }
+.cqep-chip-sel b { overflow-wrap: anywhere; }
+.cqep-x { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
+.cqep-x:hover, .cqep-x:focus-visible { background: var(--surface); color: inherit; }
+.cqep-vacia, .cqep-nada { color: var(--muted); margin: 0; }
+.cqep-chk { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.cqep-chk input { width: 20px; height: 20px; accent-color: var(--accent); }
+.cqep-dymo { margin: 0; font-size: .9rem; color: var(--muted); }
+.cqep-dymo[data-k="ok"] { color: var(--ok); }
+.cqep-dymo[data-k="warn"] { color: var(--warn); }
+.cqep-msg { margin: 0; min-height: 1.2em; color: var(--warn); font-size: .9rem; }
+.cqep-sec { margin-top: 18px; max-width: 980px; }
+.cqep-sec h2 { font-size: 1rem; margin: 0 0 8px; }
+.cqep-busca { max-width: 320px; width: 100%; min-height: 40px; margin-bottom: 10px; }
+.cqep-lista { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.cqep-par { display: grid; grid-template-columns: 70px minmax(0, 1fr) minmax(0, 1.2fr) auto auto; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.cqep-par:last-child { border-bottom: 0; }
+.cqep-serie { font-weight: 700; color: var(--accent-text); }
+.cqep-tarj { overflow-wrap: anywhere; }
+.cqep-meta, .cqep-imp { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.cqep-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.cqep-prev { display: grid; place-items: center; padding: 8px; background: #fff; border-radius: 8px; }
+.cqep-prev img { max-width: 100%; height: auto; }
+@media (max-width: 640px) {
+  .cqep-par { grid-template-columns: 64px minmax(0, 1fr); }
+  .cqep-meta, .cqep-imp, .cqep-btns { grid-column: 1 / -1; justify-content: flex-start; }
+  #cqEpSerie { max-width: 100%; }
+}

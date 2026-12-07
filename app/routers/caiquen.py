@@ -1,6 +1,6 @@
 """API del módulo Caiquén (v1.4.37): misma forma que /api/speedlocker (rutas, parámetros y JSON), solo cambia el prefijo
 y el nombre de la placa. El consultor solo lee (lo aplica el middleware de roles)."""
-from typing import List, Literal, Optional
+from typing import List, Literal, Optional, Union
 
 from datetime import datetime
 
@@ -10,6 +10,10 @@ from pydantic import BaseModel, Field
 
 from app.routers.auth import usuario_actual
 from app.services import caiquen as svc
+from app.services import caiquen_etiqueta as etq
+from app.services import caiquen_parejas as parejas_svc
+from app.services import dymo_remoto
+from app.services.dymo_service import FORMATO_POR_DEFECTO as FORMATO_ETQ
 
 router = APIRouter(prefix="/api/caiquen", tags=["Caiquén"])
 
@@ -140,3 +144,67 @@ async def eliminar(pcb_id: int, request: Request):
 @router.get("/resumen", summary="Conteos por estado, versión, firmware y lote")
 async def resumen():
     return await _ejecutar(svc.resumen)
+
+
+# ---- v1.4.124: parejas Caiquén 212 (serie de 5 dígitos) + tarjeta ECUMATICS
+class ParejaCq(BaseModel):
+    pcb: Union[int, str] = Field(..., description="QR leído, nombre CQ-… o id (entero)")
+    serie: str = Field(..., max_length=40)
+    imprimir: bool = False
+
+
+def _imprimir(p: dict, por: Optional[str], copias: int = 1) -> dict:
+    """Encola la etiqueta en la DYMO compartida y marca impresa_en. ValueError si la DYMO no está lista."""
+    d = etq.datos_de(p)
+    t = dymo_remoto.encolar("caiquen", {"serie": d["serie"], "etiqueta": d["etiqueta"]}, copias,
+                            f"Caiquén 212 SN {d['serie']} {d['etiqueta']}", por or "")
+    parejas_svc.marcar_impresa(p["id"])
+    return {"ok": True, "trabajo": t["id"], "mensaje": f"Etiqueta enviada a la DYMO (Caiquén {d['serie']})."}
+
+
+@router.get("/etiquetas/estado", summary="Estado de la DYMO compartida (en línea / lista)")
+async def etiquetas_estado():
+    return await run_in_threadpool(dymo_remoto.estado)
+
+
+@router.get("/parejas", summary="Parejas Caiquén 212 + ECUMATICS (más reciente primero) y tarjetas sin pareja")
+async def parejas():
+    return await _ejecutar(parejas_svc.listar)
+
+
+@router.post("/parejas", status_code=status.HTTP_201_CREATED, summary="Emparejar una tarjeta ECUMATICS con un Caiquén 212 (serie de 5 dígitos)")
+async def emparejar(body: ParejaCq, request: Request):
+    try:
+        serie = parejas_svc.validar_serie(body.serie)
+    except svc.Invalida as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    p = await _ejecutar(parejas_svc.emparejar, body.pcb, serie, _email(request))
+    imp = {"ok": False, "mensaje": "Sin imprimir."}
+    if body.imprimir:
+        try:
+            r = await run_in_threadpool(_imprimir, p, _email(request))
+            imp = {"ok": True, "mensaje": r["mensaje"]}
+            p["impresa_en"] = (await _ejecutar(parejas_svc.obtener, p["id"]))["impresa_en"]
+        except ValueError as e:   # DYMO fuera de línea: la pareja ya quedó guardada
+            imp = {"ok": False, "mensaje": str(e)}
+    return {**p, "impresion": imp}
+
+
+@router.delete("/parejas/{pareja_id}", summary="Deshacer una pareja")
+async def deshacer_pareja(pareja_id: int, request: Request):
+    return await _ejecutar(parejas_svc.deshacer, pareja_id, _email(request))
+
+
+@router.get("/parejas/{pareja_id}/etiqueta.svg", summary="Vista previa SVG de la etiqueta (1 unidad = 1 mm)")
+async def etiqueta_svg(pareja_id: int):
+    p = await _ejecutar(parejas_svc.obtener, pareja_id)
+    return Response(content=etq.svg(etq.datos_de(p), FORMATO_ETQ), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/parejas/{pareja_id}/imprimir", summary="Imprime la etiqueta en la DYMO compartida; 503 si no está en línea")
+async def imprimir_pareja(pareja_id: int, request: Request):
+    p = await _ejecutar(parejas_svc.obtener, pareja_id)
+    try:
+        return await run_in_threadpool(_imprimir, p, _email(request))
+    except ValueError as e:
+        raise HTTPException(status_code=503, detail=str(e))
