@@ -1,0 +1,10 @@
+{
+  "kind": "R1",
+  "hw": "2.0,3.0,4.0",
+  "fw": "5.0",
+  "hex_sha256": "ffa42afd92b9eb7c9d4e06ab32325a8f1ecebdbe9d6075d0448cf8c4b189cda8",
+  "source": "STM32CUBEIDE/PCB_TQT_R1_PRINCIPA_WH-V2-3-4_FW-V5.0 Release (perfil TQTFWM3): regreso al origen por sobrecorriente y campo AMP (trama S30); identidad de ejemplo retirada con tools/tqt_hex.py preparar-web",
+  "bootloader": "1.1",
+  "delivery": "ota",
+  "release_status": "beta"
+}

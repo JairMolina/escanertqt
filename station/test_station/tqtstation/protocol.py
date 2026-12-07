@@ -8,7 +8,10 @@ FIELDS = (
     "MOTOR", "SEN_MOT", "TIEMPO", "DBG", "VIVA", "TQT", "ON", "OFF", "PB", "err",
     "RESET", "VER", "HW", "MOV", "Mensaje", "IDR", "MACR", "ID", "MAC",
 )
+# v1.4.122: la R1 FW 5.0 manda S30 = S29 + AMP (corriente del motor en A) después de MOV.
+FIELDS30 = FIELDS[:24] + ("AMP",) + FIELDS[24:]
 HELP = {
+ "AMP":"Corriente del motor en amperes (FW 5.0). En reposo ~0; en la trama de fin de movimiento, el máximo de ese movimiento.",
  "BLK":"Salida asociada al bloqueo externo del rastreador. 0 significa deshabilitada.",
  "OUT1":"Configuración de la salida auxiliar 1; no es una prueba física de este proyecto.",
  "OUT2":"Configuración de la salida auxiliar 2; no se prueba en la rutina actual.",
@@ -74,14 +77,15 @@ def parse_status(line: str) -> Status | None:
     found = POST_RE.search(line)
     if not found: return None
     body = found.group('body')
-    m = re.match(r'S29(?P<sep>[^\w\s])', body)
+    m = re.match(r'S(?P<n>29|30)(?P<sep>[^\w\s])', body)
     if not m: return None
     sep = m.group('sep')
+    fields = FIELDS if m.group('n') == '29' else FIELDS30
     entries = body[4:].split(sep)
-    if len(entries) != 29: return None
+    if len(entries) != len(fields): return None
     # SPAV is configurable (: or ; among usual choices). Only split at first occurrence.
     values: dict[str, str] = {}
-    for expected, entry in zip(FIELDS, entries):
+    for expected, entry in zip(fields, entries):
         if not entry.startswith(expected) or len(entry) <= len(expected): return None
         v = entry[len(expected):]
         if v[0] not in ':;=,': return None

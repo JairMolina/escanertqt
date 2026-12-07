@@ -185,8 +185,19 @@
         } }, 'Descartar pendiente');
         const btnOtaCancel = h('button', { class: 'btn', type: 'button', onclick: () => otaController?.abort() }, 'Detener actualización Bluetooth');
         const otaHint = h('p', { class: 'hint', 'aria-live': 'polite' });
+        // v1.4.122: R1 · STM32 por Bluetooth (el ESP32 5.x de la R1 recibe la imagen y la graba por el cargador del STM32)
+        const stmOtaSelect = h('select', { id: 'esp-r1-stm-fw', class: 'input' });
+        const stmOtaHint = h('p', { class: 'hint', 'aria-live': 'polite' });
+        const btnStmOta = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => ejecutarOtaStm(false) }, 'Actualizar STM32 por Bluetooth');
+        const btnStmVerify = h('button', { class: 'btn', type: 'button', onclick: () => ejecutarOtaStm(true) }, 'Comprobar STM32 pendiente');
+        const btnStmDiscard = h('button', { class: 'btn btn-ghost', type: 'button', onclick: async () => {
+            try { await window.TQTR2OTA.discardStm(api); enableFirmware(); } catch (e) { escribir('✗ ' + e.message); }
+        } }, 'Descartar pendiente');
+        const stmOtaBlock = h('div', { class: 'field' }, h('h4', null, 'STM32 de la R1'),
+            h('label', { for: 'esp-r1-stm-fw' }, 'Firmware STM32 (catálogo R1)'), stmOtaSelect, stmOtaHint,
+            h('div', { class: 'row wrap' }, btnStmOta, btnStmVerify, btnStmDiscard));
         const otaPanel = h('div', { class: 'field' }, h('h3', null, 'Actualización por Bluetooth'), otaHint,
-            h('div', { class: 'row wrap' }, btnOta, btnOtaVerify, btnOtaDiscard, btnOtaCancel));
+            h('div', { class: 'row wrap' }, btnOta, btnOtaVerify, btnOtaDiscard, btnOtaCancel), stmOtaBlock);
 
         // ---- monitor serial (estilo Arduino IDE): comparte el puerto con el flasheo, nunca a la vez
         const MON_MAX = 2000, BAUDS_MON = [115200, 9600, 57600, 74880, 230400, 460800, 921600], BAUDS_FLASH = [921600, 460800, 230400, 115200];
@@ -307,10 +318,10 @@
             uploadBtn.disabled = blocked;
             btnFlash.disabled = blocked || !S.tarjeta || S.completed === S.tarjeta.id || !firmwareSelect.value || (S.tarjeta?.tipo === 'R1' && !r1Gate.ok);
             btnFlash.textContent = S.tipoEsp==='R2' && (S.capability?.needs_enrollment || !S.capability?.eligible) ? 'Instalar base genérica 4.0 por USB' : 'Instalar por serial';
-            const esR1 = S.tipoEsp === 'R1';   // R1: firmware fijo (ESP32_BLE_SERIAL), sin catálogo ni subida
-            if(!S.busy) usbPanel.open=esR1 || S.capability?.needs_enrollment || !S.capability?.eligible;
-            firmwareLabel.textContent = esR1 ? 'Firmware ESP32 de la R1 (fijo)' : 'Firmware R2 a programar';
-            uploadBtn.hidden = esR1; firmwareSelect.hidden = esR1;
+            const esR1 = S.tipoEsp === 'R1';   // R1: catálogo del repo (ESP32 5.x con OTA o el ESP32_BLE_SERIAL anterior), sin subida
+            if(!S.busy) usbPanel.open=(esR1 && !S.capability?.eligible) || S.capability?.needs_enrollment || !S.capability?.eligible;
+            firmwareLabel.textContent = esR1 ? 'Firmware ESP32 de la R1' : 'Firmware R2 a programar';
+            uploadBtn.hidden = esR1; firmwareSelect.hidden = false;
             selBaudFlash.disabled = blocked; monUI();
             const saved = window.TQTR2OTA?.pending();
             const ownPending = saved?.pcb_id === S.tarjeta?.id;
@@ -319,12 +330,26 @@
             btnOtaVerify.hidden = !ownPending; btnOtaDiscard.hidden = !saved;
             btnOtaVerify.disabled = btnOtaDiscard.disabled = blocked;
             btnOtaCancel.hidden = !otaController; btnOtaCancel.disabled = S.otaCommitting;
-            otaPanel.hidden = S.tipoEsp !== 'R2' || !S.tarjeta;
+            otaPanel.hidden = !['R1', 'R2'].includes(S.tipoEsp) || !S.tarjeta;
+            btnOta.textContent = esR1 ? 'Actualizar ESP32 por Bluetooth' : 'Actualizar por Bluetooth';
+            stmOtaBlock.hidden = !esR1;
+            const stmSaved = window.TQTR2OTA?.stmPending?.();
+            const stmOwn = stmSaved?.pcb_id === S.tarjeta?.id;
+            stmOtaSelect.disabled = blocked || !stmOtaSelect.options.length;
+            btnStmOta.disabled = blocked || !esR1 || !S.capability?.stm_ota || !stmOtaSelect.value || Boolean(stmSaved) || Boolean(saved) || !navigator.bluetooth;
+            btnStmVerify.hidden = !stmOwn; btnStmDiscard.hidden = !stmSaved; btnStmVerify.disabled = btnStmDiscard.disabled = blocked;
+            stmOtaHint.textContent = stmOwn ? 'Hay una actualización del STM32 por comprobar: deja la R1 encendida y pulsa «Comprobar STM32 pendiente».' :
+                stmSaved ? 'Comprueba o descarta la actualización del STM32 pendiente de ' + (stmSaved.nombre || 'otra R1') + '.' :
+                !S.capability?.stm_ota ? 'Primero instala por serial el ESP32 5.0 de esta R1 (le asigna su clave OTA). El STM32 debe tener la base 4.9 grabada por J-Link.' :
+                !stmOtaSelect.options.length ? 'No hay firmware STM32 de la línea con cargador (4.9/5.x) para el HW de esta R1.' :
+                'El ESP32 recibe la imagen cifrada, la comprueba y la graba por el cargador del STM32 (unos 30 s). El motor debe estar en reposo y la tarjeta alimentada.';
             monPanel.hidden = usbPanel.hidden = !S.tarjeta;   // v1.4.20: como R1/R3, solo con tarjeta elegida
-            otaHint.textContent = ownPending ? 'Hay una actualización pendiente de comprobar. Conecta la R2 encendida para verificarla.' :
-                saved ? 'Verifica o descarta la OTA pendiente de ' + (saved.nombre || 'otra R2') + ' antes de iniciar otra.' :
+            const U = esR1 ? 'R1' : 'R2';
+            otaHint.textContent = esR1 && !S.capability?.eligible ? 'El ESP32 de esta R1 aún no tiene su clave OTA: instala por serial el ESP32 5.0 desde esta web.' :
+                ownPending ? 'Hay una actualización pendiente de comprobar. Conecta la ' + U + ' encendida para verificarla.' :
+                saved ? 'Verifica o descarta la OTA pendiente de ' + (saved.nombre || 'otra placa') + ' antes de iniciar otra.' :
                 S.capability?.needs_enrollment ? 'Con base4.0 genérica: selecciona el dispositivo XXXX por Bluetooth. La web le asignará esta tarjeta e instalará el firmware elegido.' :
-                S.capability?.eligible ? 'Se comprobarán por Bluetooth la identidad y la capacidad OTA reales, aunque figure sin programar. Mantén alimentación estable y libera Bluetooth de la R1.' :
+                S.capability?.eligible ? (esR1 ? 'ESP32: se comprueban por Bluetooth la identidad, el HW y la clave reales de la R1. Mantén alimentación estable.' : 'Se comprobarán por Bluetooth la identidad y la capacidad OTA reales, aunque figure sin programar. Mantén alimentación estable y libera Bluetooth de la R1.') :
                 S.capability?.reason==='legacy' ? 'El firmware registrado es anterior a 4.0: necesita instalar la base OTA por USB.' :
                 'Falta la credencial de esta unidad: instala la base OTA por USB desde esta web.';
             // v1.4.0 (D.7): la OTA avanza por eventos BLE, pero si Chrome/Windows suspenden la página puede tardar más.
@@ -340,13 +365,22 @@
             const selected = firmwareSelect.value;
             const tipo = S.tipoEsp;
             const hw = tipo === 'R2' ? S.tarjeta?.version || '' : '';
-            const [r, capability] = await Promise.all([
+            const [r, capability, stmCat] = await Promise.all([
                 api('/api/esp32/firmwares?tipo=' + tipo + '&hw=' + encodeURIComponent(hw)),
-                S.tarjeta?.tipo === 'R2' ? api('/api/esp32/ota/capability/' + S.tarjeta.id) : Promise.resolve(null)
+                ['R1', 'R2'].includes(S.tarjeta?.tipo) ? api('/api/esp32/ota/capability/' + S.tarjeta.id) : Promise.resolve(null),
+                S.tarjeta?.tipo === 'R1' ? api('/api/stm32/firmwares?tipo=R1&hw=' + encodeURIComponent(S.tarjeta.version || '')) : Promise.resolve(null)
             ]);
             if (!S.vivo || n !== firmwareRequest) return;
             firmwareLoading = false;
             S.capability = capability?.ok ? capability.data : null;
+            {   // v1.4.122: solo la línea con cargador (perfil 3: 4.9/5.x) se actualiza por Bluetooth
+                const prev = stmOtaSelect.value;
+                const items = (stmCat?.ok ? stmCat.data.items : []).filter(f => f.profile === 3);
+                stmOtaSelect.replaceChildren(...items.map(f => h('option', { value: f.id },
+                    `FW ${f.fw} · HW ${f.hw}` + (f.release_status !== 'aprobado' ? ' · BETA' : '') + (f.id === stmCat.data.default_id ? ' · aprobado más reciente' : ''))));
+                const best = items.find(f => f.id === stmCat?.data?.default_id)?.id || items[0]?.id || '';
+                stmOtaSelect.value = items.some(f => f.id === prev) ? prev : best;
+            }
             r1Gate = { ok: true, motivo: '' };
             if (tipo === 'R1' && S.tarjeta) { const g = await api('/api/esp32/r1-gate/' + S.tarjeta.id); if (n !== firmwareRequest) return; r1Gate = g.ok ? g.data : { ok: false, motivo: g.error }; }
             if (!r.ok) {
@@ -358,7 +392,7 @@
             // v1.4.58: tras instalar la base genérica se propone el firmware OTA (nunca la base) para habilitar «Actualizar por Bluetooth».
             const otaDef = r.data.items.find(f => f.ota_protocol && !f.bootstrap && f.id === r.data.default_id)?.id || r.data.items.find(f => f.ota_protocol && !f.bootstrap)?.id;
             firmwareSelect.value = !reset && r.data.items.some(f => f.id === selected) ? selected : (reset === 'ota' && otaDef) || r.data.default_id || '';
-            firmwareHint.textContent = tipo === 'R1' ? (r.data.items.length ? `ESP32_BLE_SERIAL FW ${r.data.items[0].fw}: es el mismo para todas las R1 (el nombre BLE lo graba el STM32). Se verifica solo la MAC.` : 'Falta el firmware fijo de la R1 en el servidor (firmware/esp32_r1).')
+            firmwareHint.textContent = tipo === 'R1' ? (r.data.items.length ? 'ESP32 5.x · OTA: al instalar por serial se escriben el nombre, el HW y la clave de esta R1 y se comprueban leyéndolos. ESP32_BLE_SERIAL (anterior): solo se guarda la MAC.' : 'Falta el firmware ESP32 de la R1 en el servidor (firmware/esp32_r1).')
                 : r.data.items.length ? 'El nombre se toma de la R2 elegida; HW y FW se leen del archivo. Puedes elegir una versión anterior.' : 'No hay firmware compatible con el hardware de esta R2.';
             if (!r1Gate.ok) firmwareHint.textContent = r1Gate.motivo;
             enableFirmware();
@@ -419,6 +453,7 @@
             finally { uploadBusy = false; if (S.vivo) enableFirmware(); }
         });
         firmwareSelect.addEventListener('change', enableFirmware);
+        stmOtaSelect.addEventListener('change', enableFirmware);
         async function compilarFirmware(pcb,firmwareId=firmwareSelect.value) {
             const resp = await fetch(`/api/esp32/bin/${pcb.id}?firmware_id=${encodeURIComponent(firmwareId)}`, { method: 'POST' });
             if (!resp.ok) {
@@ -462,7 +497,8 @@
                             if (requireProfile) {
                                 if (!linea.startsWith('TQT_INFO ')) continue;
                                 try { const info = JSON.parse(linea.slice(9));
-                                    mac = extraerMac(info.mac || ''); nombre = info.nombre; hardware = info.hw; firmware = info.fw; otaProtocol = info.ota_protocol || 0; keyId = info.key_id || '';
+                                    // v1.4.122: la R1 responde «nombre» (BLE, el que pone su STM32) y «perfil» (identidad del inventario)
+                                    mac = extraerMac(info.mac || ''); nombre = info.perfil || info.nombre; hardware = info.hw; firmware = info.fw; otaProtocol = info.ota_protocol || (info.perfil && info.key_id ? 1 : 0); keyId = info.key_id || '';
                                 } catch (e) { continue; }
                                 if (mac) break;
                                 continue;
@@ -588,11 +624,12 @@
                 marcarPaso('arranque', 'ok');
                 marcarPaso('mac', 'activo');
                 escribir('Leyendo nombre y MAC por USB…');
-                const leido = await leerMacPorSerial(port, esR2); const mac = leido.mac;
+                const conPerfil = esR2 || Boolean(fw.otaProtocol);   // v1.4.122: R1 5.x con OTA se verifica como la R2
+                const leido = await leerMacPorSerial(port, conPerfil); const mac = leido.mac;
                 if (!mac) throw new Error('No se detectó la MAC por USB (sin comunicación). Revisa que soltaste BOOT y reiniciaste; puedes teclearla en «MAC y firmware».');
-                if (esR2 && fw.nombreBle && leido.nombre !== fw.nombreBle) throw new Error(`Identidad incorrecta: la placa respondió «${leido.nombre || 'sin nombre'}» y se esperaba «${fw.nombreBle}». No se guardó la MAC.`);
-                if (esR2 && (leido.hardware !== fw.hardware || leido.firmware !== fw.firmware)) throw new Error('La versión HW/FW que responde la R2 no coincide con el archivo. No se guardó el resultado.');
-                if (esR2 && fw.otaProtocol && (leido.otaProtocol !== fw.otaProtocol || leido.keyId !== fw.keyId)) throw new Error('La R2 no confirmó su credencial OTA. No se guardó el resultado.');
+                if (conPerfil && fw.nombreBle && leido.nombre !== fw.nombreBle) throw new Error(`Identidad incorrecta: la placa respondió «${leido.nombre || 'sin nombre'}» y se esperaba «${fw.nombreBle}». No se guardó la MAC.`);
+                if (conPerfil && (leido.hardware !== fw.hardware || leido.firmware !== fw.firmware)) throw new Error('La versión HW/FW que responde la ' + pcb.tipo + ' no coincide con el archivo. No se guardó el resultado.');
+                if (conPerfil && fw.otaProtocol && (leido.otaProtocol !== fw.otaProtocol || leido.keyId !== fw.keyId)) throw new Error('La ' + pcb.tipo + ' no confirmó su credencial OTA. No se guardó el resultado.');
                 if (pcb.mac && pcb.mac.toUpperCase() !== mac && !await confirmar('MAC diferente', `${pcb.nombre} ya tiene la MAC ${pcb.mac} y la placa respondió ${mac}. ¿Reemplazarla? Hazlo solo si confirmaste que es la misma placa física.`, 'Reemplazar MAC')) throw new Error('MAC en conflicto: no se cambió el registro.');
                 marcarPaso('mac', 'ok');
                 escribir('MAC leída: ' + mac + (leido.nombre ? ' · nombre ' + leido.nombre : ''));
@@ -605,6 +642,7 @@
                 }
 
                 const cuerpo = { mac }; if (!esR2 && fw.firmwareId) cuerpo.firmware_id = fw.firmwareId;   // R1: solo MAC; pcb.firmware es el del STM32
+                if (!esR2 && fw.otaProtocol) Object.assign(cuerpo, { firmware: fw.firmware, nombre_verificado: leido.nombre, hardware_verificado: leido.hardware, ota_protocol_verificado: leido.otaProtocol, key_id_verificado: leido.keyId });
                 if (esR2 && fw.firmware) Object.assign(cuerpo, { firmware: fw.firmware, firmware_id: fw.firmwareId, nombre_verificado: leido.nombre, hardware_verificado: leido.hardware, ota_protocol_verificado: leido.otaProtocol, key_id_verificado: leido.keyId });   
                 let res;
                 if(attempt) {
@@ -667,7 +705,37 @@
                 escribir('OTA verificada ✓ · FW ' + result.fw);
                 otaProgress.textContent = 'Actualización y nuevo arranque verificados · FW ' + result.fw;
                 mostrarResultado(S.tarjeta, S.tarjeta.mac, { firmware: result.fw, hardware: S.tarjeta.version, nombreBle: result.nombre_ble || S.tarjeta.nombre.replace(/-/g, '_') });
-                toast('R2 actualizada y verificada por Bluetooth', { kind: 'ok' });
+                toast(pcb.tipo + (pcb.tipo === 'R1' ? ' · ESP32' : '') + ' actualizada y verificada por Bluetooth', { kind: 'ok' });
+            } catch (e) { escribir('✗ ' + e.message); otaProgress.textContent = e.message; }
+            finally { S.busy = false; otaController = null; S.otaCommitting = false; await loadFirmwares(); enableFirmware(); pintarLista(); pintarPuertos(); }
+        }
+
+        async function ejecutarOtaStm(recovery) {
+            if (!S.tarjeta || S.busy || uploadBusy || firmwareLoading || !window.TQTR2OTA?.executeStm) return;
+            const pcb = S.tarjeta, firmwareId = stmOtaSelect.value;
+            const elegido = stmOtaSelect.selectedOptions[0]?.textContent || '';
+            if (!recovery && /BETA/.test(elegido) && !await confirmar('Firmware en prueba', 'El firmware STM32 elegido es BETA (aún sin aprobar). Úsalo solo en placas de prueba.', 'Instalar BETA')) return;
+            otaController = new AbortController(); S.busy = true; S.completed = null;
+            resultado.hidden = true; relleno.style.width = '0';
+            otaProgress.hidden = false; otaProgress.textContent = 'Preparando actualización del STM32…';
+            enableFirmware(); pintarLista(); pintarPuertos(); resetPasos();
+            const t0 = performance.now();
+            try {
+                const result = await window.TQTR2OTA.executeStm({ pcb, firmwareId, api, signal: otaController.signal,
+                    stage: text => { escribir(text + '…'); otaProgress.textContent = text + '…'; },
+                    progress: (done, total, timing = {}) => {
+                        const percent = Math.floor(done / Math.max(1, total) * 100); relleno.style.width = percent + '%';
+                        otaProgress.textContent = (timing.stm ? 'Grabando STM32 ' : 'Enviado ') + percent + '% · ' + Math.round(done / 1024) + ' / ' + Math.round(total / 1024) + ' KB';
+                    },
+                    committing: value => { S.otaCommitting = value; enableFirmware(); } }, recovery);
+                S.tarjeta = Object.assign({}, pcb, result.pcb);
+                const seg = Math.round((performance.now() - t0) / 1000);
+                escribir('STM32 actualizado y verificado ✓ · FW ' + (result.previous_fw || '?') + ' → ' + result.fw + ' (' + seg + ' s)');
+                otaProgress.textContent = 'STM32 actualizado y verificado · FW ' + result.fw;
+                resultado.hidden = false;
+                resultado.replaceChildren(T.banner('ok', 'check', `${pcb.nombre}: STM32 actualizado por Bluetooth a FW ${result.fw}.`),
+                    h('p', { class: 'hint' }, 'La versión la confirmó el propio STM32 al arrancar (TQT_FWVER). El inventario ya muestra FW ' + result.fw + '.'));
+                toast('R1 · STM32 actualizado a FW ' + result.fw, { kind: 'ok' });
             } catch (e) { escribir('✗ ' + e.message); otaProgress.textContent = e.message; }
             finally { S.busy = false; otaController = null; S.otaCommitting = false; await loadFirmwares(); enableFirmware(); pintarLista(); pintarPuertos(); }
         }

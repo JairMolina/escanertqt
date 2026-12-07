@@ -1262,7 +1262,8 @@
             : fields.ON === "1" && fields.OFF === "1" ? "Conflicto: ambos sensores activos" : "Posición no confirmada por sensores";
       sensors.replaceChildren(
         h("p", { class: "tqt-sensors-summary" }, position),
-        ...(contract.fields.length ? contract.fields : Object.keys(fields)).map(
+        // v1.4.122: la R1 FW 5.0 agrega AMP (S30); se muestra aunque el contrato del agente solo liste los 29 campos
+        ...[...(contract.fields.length ? contract.fields : Object.keys(fields)), ...(fields.AMP !== undefined && !contract.fields.includes("AMP") && contract.fields.length ? ["AMP"] : [])].map(
           (key) =>
             h(
               "dl",
@@ -1270,7 +1271,7 @@
                 "data-error": (key === "err" && ["3", "4"].includes(fields[key])) || (key === "TQT" && fields[key] === "5") ? "true" : "false" },
               h("dt", null, key),
               h("dd", { class: "mono" }, fields[key] ?? "—",
-                h("small", { class: "tqt-state-label" }, key === "err" ? contract.errors[fields[key]] || "Sin lectura" : key === "MOV" ? "Movimientos registrados" : labels[key]?.[fields[key]] || "")),
+                h("small", { class: "tqt-state-label" }, key === "err" ? contract.errors[fields[key]] || "Sin lectura" : key === "MOV" ? "Movimientos registrados" : key === "AMP" ? "A · corriente del motor" : labels[key]?.[fields[key]] || "")),
             ),
         ),
       );

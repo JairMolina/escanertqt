@@ -517,23 +517,26 @@ S29_FIELDS = (
     "MOTOR", "SEN_MOT", "TIEMPO", "DBG", "VIVA", "TQT", "ON", "OFF", "PB", "err",
     "RESET", "VER", "HW", "MOV", "Mensaje", "IDR", "MACR", "ID", "MAC",
 )
+# v1.4.122: la R1 FW 5.0 manda S30 = S29 + AMP (corriente del motor en A) después de MOV.
+S30_FIELDS = S29_FIELDS[:24] + ("AMP",) + S29_FIELDS[24:]
 _POST_RE = re.compile(r'AT\$POST=1,0,"(?P<body>[^"]*)"')
 
 
 def parse_s29(line):
-    """Misma gramática que tqtstation.protocol.parse_status; None si la trama no es S29 completa."""
+    """Misma gramática que tqtstation.protocol.parse_status; None si la trama no es S29/S30 completa."""
     found = _POST_RE.search(str(line or ""))
     if not found:
         return None
     body = found.group("body")
-    m = re.match(r"S29(?P<sep>[^\w\s])", body)
+    m = re.match(r"S(?P<n>29|30)(?P<sep>[^\w\s])", body)
     if not m:
         return None
+    fields = S29_FIELDS if m.group("n") == "29" else S30_FIELDS
     entries = body[4:].split(m.group("sep"))
-    if len(entries) != 29:
+    if len(entries) != len(fields):
         return None
     values = {}
-    for expected, entry in zip(S29_FIELDS, entries):
+    for expected, entry in zip(fields, entries):
         if not entry.startswith(expected) or len(entry) <= len(expected):
             return None
         v = entry[len(expected):]

@@ -1,4 +1,4 @@
-"""Persistent R2 firmware catalogue and images customized from inventory."""
+"""Persistent R1/R2 ESP32 firmware catalogue, images customized from inventory and BLE OTA (R2, R1 ESP32 and R1 STM32)."""
 import base64
 import binascii
 from fastapi import APIRouter, HTTPException, Request, Query
@@ -95,6 +95,18 @@ class OtaPrepare(BaseModel):
     firmware_id: str = Field(min_length=1,max_length=32)
     device: DeviceInfo
 
+
+class R1DeviceInfo(DeviceInfo):
+    """v1.4.122: el ESP32 de la R1 5.x informa además la versión del STM32 y si guarda una imagen pendiente."""
+    stm_fw: str = Field(default='',max_length=15,pattern=r'^(?:\d+(?:\.\d+)*)?$')
+    stm_pending: bool = Field(default=False,strict=True)
+    stm_ota: int = Field(default=0,ge=0,le=1,strict=True)
+
+
+class StmOtaPrepare(BaseModel):
+    firmware_id: str = Field(min_length=1,max_length=32)
+    device: R1DeviceInfo
+
 class EnrollmentDevice(BaseModel):
     nombre: str = Field(min_length=1,max_length=23)
     hw: str = Field(pattern=r'^\d+(?:\.\d+)+$',max_length=7)
@@ -142,6 +154,25 @@ async def ota_result(identifier: str,body: DeviceInfo,req: Request):
         raise HTTPException(400,str(e)) from e
     pcb=res.get('pcb') if isinstance(res,dict) else None
     if pcb:   # igual que PUT /api/pcb/{id}/programacion: las vistas se refrescan con MAC y firmware nuevos
+        await manager.broadcast('PCB_ACTUALIZADA',{'pcb':pcb,'conteos':await run_in_threadpool(_conteos)})
+        if pcb.get('tarjeta_id'):
+            await _notificar_tarjeta(await run_in_threadpool(db.get_tarjeta_by_id,pcb['tarjeta_id']))
+    return res
+
+
+@router.post('/ota/stm/prepare/{pcb_id}')
+def stm_ota_prepare(pcb_id: int,body: StmOtaPrepare,req: Request):
+    return run(ota.prepare_stm,pcb_id,body.firmware_id,body.device.model_dump(),operator(req))
+
+
+@router.post('/ota/stm/result/{identifier}')
+async def stm_ota_result(identifier: str,body: R1DeviceInfo,req: Request):
+    try:
+        res=await run_in_threadpool(ota.finish_stm,identifier,body.model_dump(),operator(req))
+    except ValueError as e:
+        raise HTTPException(400,str(e)) from e
+    pcb=res.get('pcb') if isinstance(res,dict) else None
+    if pcb:
         await manager.broadcast('PCB_ACTUALIZADA',{'pcb':pcb,'conteos':await run_in_threadpool(_conteos)})
         if pcb.get('tarjeta_id'):
             await _notificar_tarjeta(await run_in_threadpool(db.get_tarjeta_by_id,pcb['tarjeta_id']))

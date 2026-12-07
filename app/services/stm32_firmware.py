@@ -117,9 +117,11 @@ def ensure(c):
                   ('base-'+kind,kind,meta['hw'],meta['fw'],path.name,meta['sha256'],meta['source_sha256'],json.dumps(meta),image,0,'sistema'))
     # v1.4.118: HW 2.0 (devoluciones). Se siembran en beta: el operador las elige a mano y las aprueba tras la prueba física.
     # v1.4.121: R1 4.9 multi-HW (2.0,3.0,4.0) con cargador V1.1, base por J-Link para despues actualizar por OTA; beta.
+    # v1.4.122: R1 5.0 multi-HW (regreso al origen por sobrecorriente y AMP en la trama S30); se instala por OTA Bluetooth; beta.
     for identifier, kind, rel, created in [('seed-R1-hw20-fw44','R1','firmware/stm32_r1/r1_hw20_fw44.hex',1),
                                            ('seed-R3-hw20-fw11','R3','firmware/stm32_r3/r3_fw11.hex',1),
-                                           ('seed-R1-multihw-fw49','R1','firmware/stm32_r1/r1_multihw_fw49.hex',2)]:
+                                           ('seed-R1-multihw-fw49','R1','firmware/stm32_r1/r1_multihw_fw49.hex',2),
+                                           ('seed-R1-multihw-fw50','R1','firmware/stm32_r1/r1_multihw_fw50.hex',3)]:
         path=ROOT/rel
         if not path.is_file() or c.execute('SELECT 1 FROM stm32_firmwares WHERE id=?',(identifier,)).fetchone():
             continue

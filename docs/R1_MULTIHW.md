@@ -1,4 +1,4 @@
-# R1 STM32: línea de firmware multi-HW (4.9 base por J-Link, 5.x por OTA) — v1.4.121
+# R1 STM32: línea de firmware multi-HW (4.9 base por J-Link, 5.x por OTA) — v1.4.121 / v1.4.122
 
 Fecha: 2026-12-04. Decisión del titular:
 - La R1 HW 2.0, 3.0 y 4.0 usa el mismo código, porque tiene los mismos pines.
@@ -33,13 +33,40 @@ Fecha: 2026-12-04. Decisión del titular:
 - Al subir un HEX que ya trae el cargador, se rechaza: se sube solo el Release de CubeIDE y la web agrega el cargador.
 - **Agente de la estación:** el agente empaqueta el `tqt_hex.py` de la web al descargarse. Una estación instalada con una versión anterior rechaza los trabajos 4.9 sin grabar nada («perfil no único»). Para grabar la 4.9 hay que **volver a descargar e instalar el agente** desde la web.
 
+## OTA de la R1 por la web (v1.4.122)
+
+Flujo para una R1 nueva o devuelta (HW 2.0, 3.0 o 4.0), todo desde **Programación › R1**:
+
+1. **STM32 base 4.9 por J-Link** desde la estación (`seed-R1-multihw-fw49`, beta): cargador V1.1 + aplicación + registro + identidad con el HW real.
+2. **ESP32 5.0 por serial** (Web Serial / esptool-js) con la plantilla `base-R1-v50` (`firmware/esp32_r1/TQT_R1_ESP_V5_0.merged.bin`).
+   - La web la personaliza: nombre `TQT-R1-V{hw}-NNNN`, HW de la placa y **clave OTA propia**, que se guarda en `esp32_unit_keys`.
+   - La plantilla del catálogo lleva el nombre `TQT-R1-V40-0000` y la clave en ceros; así nunca sirve para una OTA.
+3. **STM32 5.0 por Bluetooth** (Web Bluetooth): «Actualizar STM32 por Bluetooth», firmware `seed-R1-multihw-fw50` (beta).
+   - La web arma la imagen `.tqtstm` (TQTSTM2): aplicación del catálogo + identidad de la placa.
+   - El manifiesto de 106 bytes se firma con HMAC `TQT-STM-v1`; los datos van cifrados con AES-CTR.
+   - El ESP32 recibe la imagen, la graba en el STM32 por su cargador y verifica.
+   - Rutas: `POST /api/esp32/ota/stm/prepare/{pcb}` y `POST /api/esp32/ota/stm/result/{job}`.
+   - El resultado solo se guarda si INFO, en una sesión nueva, responde `stm_fw` = versión elegida y `stm_pending=false`; entonces `pcb.firmware` pasa a 5.0.
+4. Las siguientes versiones del ESP32 (5.x) también van por Bluetooth: «Actualizar ESP32 por Bluetooth». En la R1 la OTA del ESP32 solo guarda la MAC; `pcb.firmware` sigue siendo la versión del STM32.
+5. Pruebas: sección **Validación** (trama S30, con AMP) o por el puerto GPS, como en la HW 2.0.
+
+Rechazos antes de transferir: ESP32 sin clave de la web, ESP32 4.x, clave/nombre/HW/MAC que no coinciden, imagen del STM32 pendiente en el ESP32, firmware sin cargador (4.4), nonce reutilizado.
+Una falla queda en el historial como `OTA_R1_FALLIDA` (STM32 o ESP32).
+
+## FW 5.0 final (v1.4.122)
+
+- **Sobrecorriente:** si `PARO_C:1` y el motor se traba, ya no se queda a medio camino: se detiene, avisa (`err 15`, «error al abrir/cerrar») y **regresa al estado de origen** (si abría, vuelve a cerrado; si cerraba, vuelve a abierto). Si el regreso también falla, queda en ERROR con el mensaje de regreso fallido.
+- **AMP:** campo nuevo de la trama de estado, que pasa de **S29 a S30**. Va después de `MOV`, en amperes con un decimal.
+  - En reposo marca 0.0.
+  - En las tramas de fin de movimiento (abierto, cerrado, error) marca la corriente máxima de ese movimiento.
+  - La trama de «abriendo» o «cerrando» sale antes de que arranque el motor, así que no sirve para medir.
+- La web y el agente de la estación aceptan S29 y S30. **Las plataformas externas que lean la trama por posición deben tomar en cuenta el campo nuevo.**
+
 ## Pendiente
 
-- OTA de la R1 por Web Bluetooth (5.x por la web). Por ahora la OTA se hace con `laptop/actualizar_r1.py`.
-- Prueba física:
-  1. grabar la 4.9 por J-Link en una HW 2.0 y en una 3.0;
-  2. hacer la OTA a 5.0 con la laptop;
-  3. aprobar la beta.
+- Prueba física de la OTA desde la web en una HW 3.0 (J-Link 4.9 → ESP32 5.0 serial → STM32 5.0 Bluetooth) y en la 0070 (HW 2.0).
+- Prueba física del regreso al origen y de AMP.
+- Aprobar las betas 4.9 y 5.0.
 
 ## Evidencia (emulador, sin tarjeta)
 
@@ -49,3 +76,4 @@ Fecha: 2026-12-04. Decisión del titular:
 - Web: `tests/test_r1_multihw.py`, 11 de 11.
 - ESP32 5.0 real en QEMU, unido al STM32 emulado: **35 de 35** (puente, OTA del STM32, rechazos, lista de HW, reanudación, rescate con SOS y OTA del ESP32).
 - Tarjetas FINALIZADAS: no se marcan «Desactualizada» (estado «Finalizada»); las tarjetas en proceso sí. `tests/test_finalizada_sin_aviso.py`, 2 de 2.
+- OTA web de la R1 y trama S30: `tests/test_r1_ota.py`. El FW 5.0 final (regreso al origen y AMP) se probó en el emulador con el banco `pruebas/test_regreso_amp.py`: 20 de 20.

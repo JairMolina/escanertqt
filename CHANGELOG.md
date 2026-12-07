@@ -1,5 +1,22 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.122 — 2026-12-07
+
+Programación · **OTA de la R1 por Web Bluetooth** (detalle en `docs/R1_MULTIHW.md`):
+- **STM32:** «Actualizar STM32 por Bluetooth».
+  - La web arma la imagen `.tqtstm` con el firmware del catálogo y la identidad de la placa, la firma con la clave de la unidad y la manda cifrada.
+  - El ESP32 graba el STM32 por el cargador V1.1.
+  - El resultado solo se guarda cuando la R1 confirma la versión nueva.
+- **ESP32 5.x:** instalación por serial con la plantilla `base-R1-v50`, que asigna la clave OTA de la placa. Después las versiones siguientes van por Bluetooth.
+- Nueva beta **R1 5.0** (`seed-R1-multihw-fw50`, HW 2.0/3.0/4.0), que solo se instala por OTA.
+  - Con paro por sobrecorriente, el motor **regresa al estado de origen**.
+  - Campo nuevo **AMP**: corriente del motor.
+
+Trama de estado **S30**: la R1 5.0 agrega `AMP` después de `MOV`.
+- Validación, sensores y el agente de la estación aceptan S29 y S30.
+- **Hay que volver a descargar el agente.**
+- Las plataformas externas que lean la trama por posición deben considerar el campo nuevo.
+
 ## v1.4.121 — 2026-12-04
 
 Programación · R1 STM32, **línea multi-HW** (detalle en `docs/R1_MULTIHW.md`):

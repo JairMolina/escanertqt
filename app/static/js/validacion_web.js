@@ -19,6 +19,7 @@
     const FIELDS = ['BLK', 'OUT1', 'OUT2', 'OUT3', 'INT1', 'INT2', 'INT3', 'EST1', 'EST2', 'EST3',
         'MOTOR', 'SEN_MOT', 'TIEMPO', 'DBG', 'VIVA', 'TQT', 'ON', 'OFF', 'PB', 'err',
         'RESET', 'VER', 'HW', 'MOV', 'Mensaje', 'IDR', 'MACR', 'ID', 'MAC'];
+    const FIELDS30 = [...FIELDS.slice(0, 24), 'AMP', ...FIELDS.slice(24)];   // v1.4.122: R1 FW 5.0 (corriente del motor)
     const STEP_NAMES = [
         'Restablecer e identificar R1', 'Verificar estado inicial del motor',
         'R1 serial · Primer movimiento', 'R1 serial · Repetición sin movimiento',
@@ -63,13 +64,14 @@
         const found = POST_RE.exec(line);
         if (!found) return null;
         const body = found[1];
-        const m = /^S29([^\w\s])/.exec(body);
+        const m = /^S(29|30)([^\w\s])/.exec(body);   // v1.4.122: S30 = S29 + AMP (R1 FW 5.0)
         if (!m) return null;
-        const entries = body.slice(4).split(m[1]);
-        if (entries.length !== 29) return null;
+        const names = m[1] === '29' ? FIELDS : FIELDS30;
+        const entries = body.slice(4).split(m[2]);
+        if (entries.length !== names.length) return null;
         const fields = {};
-        for (let i = 0; i < 29; i++) {
-            const expected = FIELDS[i], entry = entries[i];
+        for (let i = 0; i < names.length; i++) {
+            const expected = names[i], entry = entries[i];
             if (!entry.startsWith(expected) || entry.length <= expected.length) return null;
             const v = entry.slice(expected.length);
             if (!':;=,'.includes(v[0])) return null;
@@ -198,7 +200,7 @@
             let partial = false;
             if (hasHeader) {
                 this._observeRetry(line);
-                if (line.includes('"S29') && (!line.endsWith('"') || line.split('|').length - 1 < 29)) {
+                if ((line.includes('"S29') || line.includes('"S30')) && (!line.endsWith('"') || line.split('|').length - 1 < 29)) {
                     partial = true; this._partial++;
                     this.onInfo('ERROR RX: S29 incompleto, longitud=' + line.length + '; campos=' + (line.split('|').length - 1) + '/29; no sirve para validación');
                 }
@@ -214,7 +216,7 @@
                 } finally { this._ackIdle = true; }
             }
             if (hasHeader && !damaged && !partial && line.endsWith('"')) {
-                if (line.startsWith('AT$POST=1,0,"S29|')) this._pendingStatus = false;
+                if (/^AT\$POST=1,0,"S(29|30)\|/.test(line)) this._pendingStatus = false;
                 this.onLine(line);
             }
         }

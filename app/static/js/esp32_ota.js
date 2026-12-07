@@ -1,4 +1,5 @@
-/* BLE OTA v1. Device protocol is authenticated/encrypted by the server, not by browser-held keys. */
+/* BLE OTA v1. Device protocol is authenticated/encrypted by the server, not by browser-held keys.
+   v1.4.122: también la R1 (ESP32 5.x y, a través de él, el STM32 con imágenes .tqtstm). */
 (function () {
     'use strict';
     const SERVICE = 'd45a0001-6a76-4e41-9f38-a7043f0ec069';
@@ -9,6 +10,12 @@
         status: 'd45a0005-6a76-4e41-9f38-a7043f0ec069'
     };
     const STORAGE = 'tqt-r2-ota-pending';
+    const STM_STORAGE = 'tqt-r1-stm-ota-pending';
+    let unit = 'R2';   // texto de los mensajes: «la R2» o «la R1»
+    // Errores del ESP32/cargador de la R1 al grabar el STM32, en palabras del operador.
+    const STM_ERRORS = { stm_hw: 'el cargador rechazó la imagen: la tarjeta no es de un HW de la lista (no se borró nada)',
+        stm_bl_old: 'la tarjeta tiene el cargador V1.0; graba de nuevo la base 4.9 por J-Link', stm_partition: 'el ESP32 no tiene zona para la imagen del STM32',
+        busy_or_not_provisioned: 'el ESP32 está ocupado o no tiene su clave OTA', authorization_failed: 'la R1 no aceptó la firma de la imagen' };
     const devices = new Map();
     // Only devices already granted to this origin can be reused without a native chooser.
     navigator.bluetooth?.getDevices?.().then(items => items.forEach(d => devices.set(d.name,d))).catch(()=>{});
@@ -29,7 +36,7 @@
     async function json(characteristic, signal) {
         const value = await bounded(characteristic.readValue(), signal);
         try { return JSON.parse(new TextDecoder().decode(value)); }
-        catch (_) { throw new Error('La R2 respondió información OTA inválida.'); }
+        catch (_) { throw new Error('La ' + unit + ' respondió información OTA inválida.'); }
     }
     async function connect(device, signal) {
         const server = await bounded(device.gatt.connect(), signal);
@@ -39,12 +46,13 @@
         for (const [key, id] of Object.entries(UUID)) chars[key] = await bounded(service.getCharacteristic(id), signal);
         chars.fast = !!(chars.data.properties?.writeWithoutResponse && chars.status.properties?.notify);
         if (chars.fast) {
-            const states = ['idle', 'manifest', 'receiving', 'ready', 'restarting', 'error','enrollment'];
+            const states = ['idle', 'manifest', 'receiving', 'ready', 'restarting', 'error','enrollment','stm_flashing','stm_verifying','stm_done'];
             chars.onStatus = event => {
                 const value = event.target.value;
                 if (value.byteLength !== 10 || !states[value.getUint8(0)]) return;
                 chars.latest = { state: states[value.getUint8(0)], offset: value.getUint32(1, true),
                     total: value.getUint32(5, true), error: value.getUint8(9) };
+                chars.onProgress?.(chars.latest);
                 // v1.4.0: wake pending waiters on the notification itself (no timer polling; background-tab safe).
                 for (const wake of [...chars.waiters]) wake();
             };
@@ -71,7 +79,7 @@
             if (info.boot_valid) return info;
             await sleep(200);
         } while (Date.now() < deadline);
-        throw new Error('La R2 todavía no confirmó su arranque.');
+        throw new Error('La ' + unit + ' todavía no confirmó su arranque.');
     }
     // v1.4.0: fast mode waits on BLE notifications (event-driven); the timer is only the no-confirmation limit.
     function waitEvent(chars, accept, signal, ms) {
@@ -86,7 +94,7 @@
                 if (status?.state === 'error') {
                     done = true; clearTimeout(timer); chars.waiters.delete(wake); signal?.removeEventListener('abort', abort);
                     return json(chars.status, signal).catch(() => status)
-                        .then(detail => reject(new Error('La R2 detuvo OTA: ' + detail.error)));
+                        .then(detail => reject(new Error('La ' + unit + ' detuvo OTA: ' + (STM_ERRORS[detail.error] || detail.error))));
                 }
                 if (status && accept(status)) return finish(() => resolve(status));
                 if (chars.dropped) return finish(() => reject(new Error('Bluetooth se desconectó durante la OTA.')));
@@ -94,7 +102,7 @@
             wake = evaluate;
             abort = () => finish(() => reject(new Error('Actualización cancelada.')));
             signal?.addEventListener('abort', abort, { once: true });
-            timer = setTimeout(() => finish(() => reject(new Error('La R2 no confirmó el bloque OTA; no se activó el firmware.'))), ms);
+            timer = setTimeout(() => finish(() => reject(new Error('La ' + unit + ' no confirmó el bloque OTA a tiempo.'))), ms);
             chars.waiters.add(wake);
             evaluate(); // covers a notification that arrived before waiting
         });
@@ -107,12 +115,13 @@
             check(signal);
             const status = await json(chars.status, signal);
             if (status?.state === 'error') {
-                throw new Error('La R2 detuvo OTA: ' + status.error);
+                throw new Error('La ' + unit + ' detuvo OTA: ' + (STM_ERRORS[status.error] || status.error));
             }
             if (status && accept(status)) return status;
-            await sleep(30);
+            chars.onProgress?.(status);
+            await sleep(chars.slowPoll || 30);
         } while (Date.now() < deadline);
-        throw new Error('La R2 no confirmó el bloque OTA; no se activó el firmware.');
+        throw new Error('La ' + unit + ' no confirmó el bloque OTA a tiempo.');
     }
     async function stream(chars, bytes, chunk, signal, manifest, progress) {
         const started = performance.now();
@@ -172,7 +181,97 @@
                 await sleep(500);
             }
         } while (Date.now() < deadline);
-        throw new Error('No se pudo conectar y leer la R2. Comprueba alimentación y libera Bluetooth. ' + (last?.message || ''));
+        throw new Error('No se pudo conectar y leer la ' + unit + '. Comprueba alimentación y libera Bluetooth. ' + (last?.message || ''));
+    }
+    function chooseDevice(pcb) {
+        // Keep requestDevice in the click gesture, before network operations.
+        const name = pcb.nombre, legacy = pcb.nombre.replace(/-/g, '_');
+        if (devices.get(name)) return Promise.resolve(devices.get(name));
+        if (pcb.tipo === 'R1') {
+            // La R1 anuncia el nombre que le da su STM32 (p. ej. TQT_R1_V3_0_0071); la identidad se comprueba después con INFO.
+            const serie = String(pcb.serie || name.slice(-4));
+            return navigator.bluetooth.requestDevice({ filters: [{ name }, { name: legacy }, { namePrefix: 'TQT_R1_' }, { namePrefix: 'TQT-R1-' }],
+                optionalServices: [SERVICE] }).then(d => { if (!String(d.name || '').endsWith(serie)) throw new Error('Elegiste «' + d.name + '»: no termina en ' + serie + '.'); return d; });
+        }
+        const generic = 'TQT_R2_V' + pcb.version + '_XXXX';
+        return navigator.bluetooth.requestDevice({ filters: [{ name }, { name: legacy }, { name: generic }], optionalServices: [SERVICE] });
+    }
+    function stmPending() { try { return JSON.parse(sessionStorage.getItem(STM_STORAGE) || 'null'); } catch (_) { return null; } }
+    function stmSave(value) { if (value) sessionStorage.setItem(STM_STORAGE, JSON.stringify(value)); else sessionStorage.removeItem(STM_STORAGE); }
+    /* v1.4.122: OTA del STM32 de la R1. El servidor arma la imagen .tqtstm (aplicación del catálogo + identidad de la placa),
+       la firma con la clave de la unidad y la cifra; el ESP32 la guarda, la comprueba y la graba por el cargador del STM32. */
+    async function executeStm(options, recovery = false) {
+        const { pcb, firmwareId, api, signal, stage, progress, committing } = options;
+        if (!navigator.bluetooth || !window.isSecureContext) throw new Error('OTA requiere Bluetooth y Chrome/Edge en HTTPS o localhost.');
+        check(signal);
+        unit = 'R1';
+        let device, chars, job = null, committed = false;
+        const abortDevice = () => device?.gatt?.disconnect();
+        try {
+            const selection = chooseDevice(pcb);
+            stage('Selecciona la R1 conectada por Bluetooth');
+            device = await bounded(selection, signal, 120000);
+            devices.set(pcb.nombre, device);
+            signal?.addEventListener('abort', abortDevice);
+            stage('Conectando y verificando la identidad de la R1');
+            let info;
+            ({ chars, info } = await readDevice(device, signal));
+            if (![pcb.nombre, pcb.nombre.replace(/-/g, '_')].includes(info.nombre) || info.ota_protocol !== 1) throw new Error('La placa no corresponde a la R1 elegida o no tiene OTA compatible.');
+            if (info.stm_ota !== 1) throw new Error('El ESP32 de esta R1 no actualiza el STM32: instala primero el ESP32 5.0 por serial.');
+            if (recovery) {
+                const saved = stmPending();
+                if (!saved || saved.pcb_id !== pcb.id) throw new Error('No hay actualización del STM32 pendiente para esta R1.');
+                stage('Comprobando la versión del STM32');
+                const result = await api('/api/esp32/ota/stm/result/' + saved.job_id, { method: 'POST', body: info });
+                if (!result.ok) throw new Error(result.error);
+                stmSave(null); return result.data;
+            }
+            if (stmPending()) throw new Error('Primero comprueba o descarta la actualización del STM32 pendiente.');
+            stage('STM32 actual: FW ' + (info.stm_fw || '?') + '. Preparando la imagen cifrada');
+            const prepared = await api('/api/esp32/ota/stm/prepare/' + pcb.id, { method: 'POST', body: { firmware_id: firmwareId, device: info } });
+            if (!prepared.ok) throw new Error(prepared.error);
+            job = prepared.data.job_id;
+            const chunk = Math.min(chars.fast ? 500 : 180, Math.max(1, info.chunk || 16));
+            chars.latest = null;
+            await bounded(chars.control.writeValueWithResponse(new Uint8Array([5])), signal);
+            await waitState(chars, s => s.state === 'manifest', signal);
+            await stream(chars, decode(prepared.data.manifest), chunk, signal, true, progress);
+            stage('Enviando la imagen del STM32 (FW ' + prepared.data.fw + ') por Bluetooth');
+            const encrypted = decode(prepared.data.encrypted_image);
+            progress(0, encrypted.length, { elapsed: 0 });
+            await stream(chars, encrypted, chunk, signal, false, progress);
+            await waitState(chars, s => s.state === 'ready', signal, 60000);
+            // Desde aquí el ESP32 ya tiene la imagen verificada: si se corta, la reintenta solo.
+            stmSave({ pcb_id: pcb.id, nombre: pcb.nombre, job_id: job, fw: prepared.data.fw }); committing(true); committed = true;
+            stage('Imagen verificada por el ESP32; grabando el STM32 por su cargador (no apagues la tarjeta)');
+            let shown = -1;
+            chars.onProgress = s => { if (s && (s.state === 'stm_flashing' || s.state === 'stm_verifying') && s.total) {
+                const p = Math.floor(s.offset / s.total * 100); if (p !== shown) { shown = p; progress(s.offset, s.total, { elapsed: 0, stm: true }); } } };
+            chars.slowPoll = 300;
+            await bounded(chars.control.writeValueWithResponse(new Uint8Array([2])), signal);
+            await waitState(chars, s => s.state === 'stm_done', signal, 300000);
+            chars.onProgress = null;
+            stage('STM32 grabado; comprobando la versión que arrancó');
+            info = await bootInfo(chars, signal);
+            const result = await api('/api/esp32/ota/stm/result/' + job, { method: 'POST', body: info });
+            if (!result.ok) throw new Error(result.error);
+            stmSave(null);
+            return result.data;
+        } catch (error) {
+            if (job && !committed) {
+                if (device?.gatt?.connected && chars?.control) {
+                    try { await bounded(chars.control.writeValueWithResponse(new Uint8Array([3])), null, 3000); } catch (_) { /* disconnect also aborts */ }
+                }
+                await api('/api/esp32/ota/cancel/' + job, { method: 'POST', body: { error: String(error?.message || error).slice(0, 1000) } });
+            }
+            if (committed && stmPending()) throw new Error(String(error?.message || error) + ' El ESP32 guarda la imagen y reintenta solo: deja la R1 encendida y luego pulsa «Comprobar STM32 pendiente».');
+            throw error;
+        } finally {
+            signal?.removeEventListener('abort', abortDevice);
+            if (chars) { chars.onProgress = null; chars.slowPoll = 0; }
+            cleanup(chars);
+            device?.gatt?.disconnect(); committing(false);
+        }
     }
     async function execute(options, recovery = false) {
         const { pcb, firmwareId, api, signal, stage, progress, committing } = options;
@@ -194,22 +293,22 @@
         }
         try {
             // Keep requestDevice in the click gesture, before network operations.
+            unit = pcb.tipo === 'R1' ? 'R1' : 'R2';
             const name=pcb.nombre;
             const legacy=pcb.nombre.replace(/-/g, '_');
-            const generic='TQT_R2_V'+pcb.version+'_XXXX';
-            const selection = devices.get(name) || navigator.bluetooth.requestDevice({ filters: [{ name },{name:legacy},{name:generic}], optionalServices: [SERVICE] });
-            stage('Selecciona la R2 conectada por Bluetooth');
+            const selection = chooseDevice(pcb);
+            stage('Selecciona la ' + unit + ' conectada por Bluetooth');
             device = await bounded(selection, signal, 120000);
             devices.set(name,device);
             signal?.addEventListener('abort', abortDevice);
-            stage('Conectando y verificando la identidad de la R2');
+            stage('Conectando y verificando la identidad de la ' + unit);
             let info;
             ({chars,info} = await readDevice(device, signal));
-            if(info.enrollment===1 && !recovery) info=await enroll(chars,pcb,firmwareId,api,info,signal,stage);
-            if (![name,legacy].includes(info.nombre) || info.ota_protocol !== 1) throw new Error('La placa no corresponde a la R2 elegida o no tiene OTA compatible.');
+            if(unit==='R2' && info.enrollment===1 && !recovery) info=await enroll(chars,pcb,firmwareId,api,info,signal,stage);
+            if (![name,legacy].includes(info.nombre) || info.ota_protocol !== 1) throw new Error('La placa no corresponde a la ' + unit + ' elegida o no tiene OTA compatible.');
             if (recovery) {
                 const saved = pending();
-                if (!saved || saved.pcb_id !== pcb.id) throw new Error('No hay OTA pendiente para esta R2.');
+                if (!saved || saved.pcb_id !== pcb.id) throw new Error('No hay OTA pendiente para esta ' + unit + '.');
                 stage('Verificando el firmware instalado');
                 const result = await api('/api/esp32/ota/result/' + saved.job_id, { method: 'POST', body: info });
                 if (!result.ok) throw new Error(result.error);
@@ -232,7 +331,7 @@
             await waitState(chars, s => s.state === 'ready', signal);
             // Cancellation is safe up to this point. Afterwards the device may already boot the new slot.
             save({ pcb_id: pcb.id, nombre: pcb.nombre, job_id: job }); committing(true); committed = true;
-            stage('Firmware verificado; activando y reiniciando la R2');
+            stage('Firmware verificado; activando y reiniciando la ' + unit);
             await bounded(chars.control.writeValueWithResponse(new Uint8Array([2])), signal);
             const disconnectDeadline = Date.now() + 10000;
             while (device.gatt.connected && Date.now() < disconnectDeadline) await sleep(100);
@@ -266,7 +365,12 @@
         }
     }
     window.TQTR2OTA = {
-        execute, pending,
+        execute, pending, executeStm, stmPending,
+        async discardStm(api) {
+            const value = stmPending(); if (!value) return;
+            const result = await api('/api/esp32/ota/cancel/' + value.job_id, { method: 'POST' });
+            if (!result.ok) throw new Error(result.error); stmSave(null);
+        },
         async discard(api) {
             const value = pending(); if (!value) return;
             const result = await api('/api/esp32/ota/cancel/' + value.job_id, { method: 'POST' });
