@@ -619,3 +619,19 @@
 
 /* v1.4.92: selector de puerto (este equipo / Raspberry del banco) */
 .tqt-origen { min-height: 40px; max-width: 220px; }
+/* v1.4.120: Reporte Externo (lenguaje sencillo) y su botón amarillo */
+.tqt-report .tqt-btn-externo{background:#F2B33D;border-color:#F2B33D;color:#1b1300;font-weight:600}
+.tqt-report .tqt-btn-externo:hover{filter:brightness(1.08)}
+.tqt-ext-res{font-size:1.1rem;padding:10px 12px;border-radius:8px;border:1px solid var(--line,#444)}
+.tqt-ext-res[data-k=ok]{border-color:#2e9e5b;color:#3fcf7d}.tqt-ext-res[data-k=warn]{border-color:#d5a436;color:#e9bb4f}
+.tqt-ext-res[data-k=bad]{border-color:#c0392b;color:#ef6b5b}.tqt-ext-res[data-k=muted]{color:var(--muted,#aaa)}
+.tqt-ext-fallo{color:#ef6b5b}
+.tqt-ext-pasos{margin:0;padding-left:22px;display:grid;gap:10px}
+.tqt-ext-pasos li p{margin:4px 0}.tqt-ext-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tqt-ext-est{font-size:.9em;white-space:nowrap}
+.tqt-ext-pasos li[data-k=ok] .tqt-ext-est{color:#3fcf7d}.tqt-ext-pasos li[data-k=bad] .tqt-ext-est,.tqt-ext-motivo{color:#ef6b5b}
+.tqt-ext-pasos li[data-k=muted] .tqt-ext-est{color:var(--muted,#aaa)}
+@media print{
+ .tqt-ext-res,.tqt-ext-fallo,.tqt-ext-motivo,.tqt-ext-est{color:#000!important}
+ .tqt-ext-res{border-color:#888!important}.tqt-ext-pasos li{break-inside:avoid}
+}

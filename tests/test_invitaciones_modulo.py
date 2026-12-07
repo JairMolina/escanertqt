@@ -161,7 +161,7 @@ class TestInvitacionesModulo(unittest.TestCase):
             self.assertIn(f'id="{ident}"', html)
         js = c.get("/static/js/centro_admin.js").text
         for ruta in ("/api/admin/login", "/api/admin/resumen", "/api/admin/movimientos", "/api/admin/reset",
-                     "/api/admin/cambiar-clave", "/api/admin/respaldo/descargar", "/api/admin/export/excel", "/api/admin/dymo/cable-r3-auto", "/vaciar", "/api/plataforma/admin/modulos"):
+                     "/api/admin/cambiar-clave", "/api/admin/respaldo/preparar", "/api/admin/respaldo/archivo/", "/api/admin/export/excel", "/api/admin/dymo/cable-r3-auto", "/vaciar", "/api/plataforma/admin/modulos"):
             self.assertIn(ruta, js)
         self.assertNotRegex(js, r".innerHTMLs*[=+]")   # texto del servidor solo por textContent
 

@@ -446,6 +446,27 @@ class TestDescargarBD(AdminBase):
         self.assertTrue(r.content.startswith(b"SQLite format 3"))
         self.assertIn(".db", r.headers.get("content-disposition", ""))
 
+    def test_descarga_bd_en_segundo_plano(self):
+        """v1.4.122: preparar → estado → archivo de un solo uso (el primer clic fallaba por el límite de Cloudflare)."""
+        import time
+        self.assertEqual(self.client.post("/api/admin/respaldo/preparar").status_code, 401)
+        r = self.client.post("/api/admin/respaldo/preparar", headers=self.token())
+        self.assertEqual(r.status_code, 200, r.text)
+        cid = r.json()["id"]
+        self.assertEqual(self.client.get(f"/api/admin/respaldo/preparar/{cid}").status_code, 401)
+        self.assertEqual(self.client.get(f"/api/admin/respaldo/archivo/{cid}x").status_code, 404)
+        for _ in range(100):
+            e = self.client.get(f"/api/admin/respaldo/preparar/{cid}", headers=self.token()).json()
+            if e["estado"] != "preparando":
+                break
+            time.sleep(0.1)
+        self.assertEqual(e["estado"], "lista", e)
+        a = self.client.get(f"/api/admin/respaldo/archivo/{cid}")
+        self.assertEqual(a.status_code, 200, a.text)
+        self.assertTrue(a.content.startswith(b"SQLite format 3"))
+        self.assertIn(e["nombre"], a.headers.get("content-disposition", ""))
+        self.assertEqual(self.client.get(f"/api/admin/respaldo/archivo/{cid}").status_code, 404)   # un solo uso
+
 
 if __name__ == "__main__":
     unittest.main()
