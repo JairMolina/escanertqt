@@ -88,7 +88,7 @@ async def por_codigo(codigo: str = Query(..., min_length=1, max_length=200)):
     return await _ejecutar(svc.por_codigo, codigo)
 
 
-@router.get("/pcb", summary="Placas Caiquén registradas (más recientes primero)")
+@router.get("/pcb", summary="Placas Caiquén registradas (por versión y serie, ascendente)")
 async def listar(q: Optional[str] = Query(None, max_length=100), estado: Optional[str] = Query(None, max_length=20),
                  version: Optional[str] = Query(None, max_length=10), firmware: Optional[str] = Query(None, max_length=60),
                  lote: Optional[str] = Query(None, max_length=60), limit: int = Query(500, ge=1, le=5000)):

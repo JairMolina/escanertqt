@@ -1,7 +1,7 @@
 """Módulo Caiquén (v1.4.37). Clon del módulo SpeedLocker (app/services/speedlocker.py) con tablas propias
 `caiquen_pcb` y `caiquen_eventos` (se crean solas, migración idempotente). Misma forma de datos y operaciones.
 No escribe en `escaneos`, ni en el inventario TQT, ni usa log_evento. El QR se interpreta con `models.parse_caiquen`
-(QR PROVISIONAL 'CQ-0001' → 'CQ-V1-0001'; el mismo parse hace que Escáner TQT, TPMS, AntiJammer y SpeedLocker las rechacen).
+(QR real 'ECUMATICS_V11_0001' → nombre interno 'CQ-V11-0001'; también acepta el formato anterior 'CQ-0001'; el mismo parse hace que Escáner TQT, TPMS, AntiJammer y SpeedLocker las rechacen).
 """
 import re
 import sqlite3
@@ -17,6 +17,7 @@ SIN_FIRMWARE = "__sin"
 _AHORA = "datetime('now','localtime')"
 _SOLO_SERIE = re.compile(r"^\d{1,4}$", re.A)
 _VERSION = re.compile(r"^(\d{1,2})(?:\.(\d))?$", re.A)
+_ECUMATICS = re.compile(r"^ECUMATICS[\s_\-]", re.I)
 
 
 # ============================================================================
@@ -187,7 +188,7 @@ def escanear(codigo: str, lote: str = "", operador: Optional[str] = None) -> Dic
     if not p and parse_tarjeta_code(codigo):
         return {"resultado": "INVALIDA", "mensaje": f"{parse_tarjeta_code(codigo)['nombre']} es una placa de Escáner TQT.", "pcb": None}
     if not p:
-        return {"resultado": "INVALIDA", "mensaje": f"'{(codigo or '')[:40]}' no es un QR de placa Caiquén (ej. CQ-0001).", "pcb": None}
+        return {"resultado": "INVALIDA", "mensaje": f"'{(codigo or '')[:40]}' no es un QR de placa Caiquén (ej. ECUMATICS_V11_0001).", "pcb": None}
     _asegurar()
     with db.transaction() as c:
         fila = c.execute("SELECT * FROM caiquen_pcb WHERE nombre = ?", (p["nombre"],)).fetchone()
@@ -213,6 +214,15 @@ def alta_manual(version: str, serie: str, lote: str = "", operador: Optional[str
         return _fila(c, cur.lastrowid)
 
 
+def _con_etiqueta(fila: Dict[str, Any]) -> Dict[str, Any]:
+    """Añade `etiqueta`: el QR ECUMATICS tal como se leyó (ECUMATICS_V11_0001) si todavía corresponde a la
+    placa; si no (alta manual, QR CQ/CAIQUEN antiguo o versión/serie editadas después), el nombre interno."""
+    qr = (fila.get("codigo_qr") or "").strip()
+    p = parse_caiquen(qr) if _ECUMATICS.match(qr) else None
+    fila["etiqueta"] = qr if p and p["nombre"] == fila["nombre"] else fila["nombre"]
+    return fila
+
+
 def listar(lote: Optional[str] = None, limit: int = 500, q: Optional[str] = None, estado: Optional[str] = None,
            version: Optional[str] = None, firmware: Optional[str] = None) -> Dict[str, Any]:
     _asegurar()
@@ -230,11 +240,16 @@ def listar(lote: Optional[str] = None, limit: int = 500, q: Optional[str] = None
         where.append("firmware = ?"); args.append(firmware)
     if q and q.strip():
         patron = f"%{q.strip()}%"
-        where.append("(nombre LIKE ? OR serie LIKE ? OR IFNULL(firmware,'') LIKE ? OR nota LIKE ?)")
-        args += [patron] * 4
+        where.append("(nombre LIKE ? OR codigo_qr LIKE ? OR serie LIKE ? OR IFNULL(firmware,'') LIKE ? OR nota LIKE ?)")
+        args += [patron] * 5
     filtro = (" WHERE " + " AND ".join(where)) if where else ""
     with db.get_db() as c:
-        items = [dict(r) for r in c.execute(f"SELECT * FROM caiquen_pcb{filtro} ORDER BY id DESC LIMIT ?", (*args, limit))]
+        # El ID refleja cuándo se capturó el QR, no su número de placa. Ordenar
+        # por la serie numérica mantiene 1, 2, …, 20 tanto en la lista completa
+        # como en cualquier combinación de filtros.
+        items = [_con_etiqueta(dict(r)) for r in c.execute(
+            f"SELECT * FROM caiquen_pcb{filtro} ORDER BY CAST(version AS REAL), CAST(serie AS INTEGER), id LIMIT ?",
+            (*args, limit))]
         total = c.execute(f"SELECT COUNT(*) FROM caiquen_pcb{filtro}", args).fetchone()[0]
     return {"items": items, "total": total}
 

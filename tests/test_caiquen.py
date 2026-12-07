@@ -109,6 +109,42 @@ class TestCaiquen(unittest.TestCase):
         self.assertIn("Caiquen_placas_", x.headers["content-disposition"])
         self.assertTrue(x.content.startswith(b"PK"))
 
+    def test_ecumatics_etiqueta_busqueda_y_orden_numerico(self):
+        lote = "L-cq-ecu"
+        # 20 placas V11 capturadas fuera de orden (el id no sigue a la serie) + una V2 y una V1.1 manuales
+        series = [7, 20, 1, 13, 2, 19, 10, 3, 18, 4, 11, 5, 16, 6, 9, 15, 8, 12, 17, 14]
+        for n in series:
+            r = self.c.post("/api/caiquen/escanear", json={"codigo": f"ECUMATICS_V11_{n:04d}", "lote": lote}).json()
+            self.assertEqual((r["resultado"], r["pcb"]["nombre"]), ("AGREGADA", f"CQ-V11-{n:04d}"))
+        self.assertEqual(self.c.post("/api/caiquen/escanear", json={"codigo": "ecumatics-v11-1"}).json()["resultado"], "REPETIDA")
+        self._manual("3", version="2", lote=lote)
+        self._manual("2", version="1.1", lote=lote)
+
+        items = self.c.get("/api/caiquen/pcb", params={"lote": lote}).json()["items"]
+        esperado = ["CQ-V1.1-0002", "CQ-V2-0003"] + [f"CQ-V11-{n:04d}" for n in range(1, 21)]
+        self.assertEqual([p["nombre"] for p in items], esperado)   # versión numérica (1.1 < 2 < 11) y serie 1..20
+        # Inventario muestra el QR impreso; las altas manuales conservan su nombre CQ
+        self.assertEqual([p["etiqueta"] for p in items[2:]], [f"ECUMATICS_V11_{n:04d}" for n in range(1, 21)])
+        self.assertEqual([p["etiqueta"] for p in items[:2]], ["CQ-V1.1-0002", "CQ-V2-0003"])
+
+        # Búsqueda por el código QR (también con filtros) mantiene el orden ascendente
+        r = self.c.get("/api/caiquen/pcb", params={"q": "ECUMATICS_V11_001"}).json()
+        self.assertEqual([p["nombre"] for p in r["items"]], [f"CQ-V11-{n:04d}" for n in range(10, 20)])
+        self.assertEqual(r["total"], 10)
+        r = self.c.get("/api/caiquen/pcb", params={"q": "ECUMATICS", "version": "11", "estado": "RECIBIDA"}).json()
+        self.assertEqual([p["serie"] for p in r["items"]], [f"{n:04d}" for n in range(1, 21)])
+
+        # Consulta por QR, nombre CQ y serie sigue funcionando
+        for codigo in ("ECUMATICS_V11_0012", "ecumatics v11 12", "CQ-V11-0012"):
+            r = self.c.get("/api/caiquen/pcb/por-codigo", params={"codigo": codigo})
+            self.assertEqual(r.json()["pcb"]["nombre"], "CQ-V11-0012", codigo)
+
+        # Si se edita versión/serie, el QR viejo ya no corresponde: se muestra el nombre nuevo
+        pid = next(p["id"] for p in items if p["nombre"] == "CQ-V11-0020")
+        self.assertEqual(self.c.patch(f"/api/caiquen/pcb/{pid}", json={"serie": "21"}).status_code, 200)
+        p = next(x for x in self.c.get("/api/caiquen/pcb", params={"lote": lote}).json()["items"] if x["id"] == pid)
+        self.assertEqual((p["nombre"], p["etiqueta"], p["codigo_qr"]), ("CQ-V11-0021", "CQ-V11-0021", "ECUMATICS_V11_0020"))
+
     def test_paginas_se_sirven(self):
         self.assertEqual(self.c.get("/caiquen/acceso").status_code, 200)
         self.assertEqual(self.c.get("/caiquen").status_code, 200)

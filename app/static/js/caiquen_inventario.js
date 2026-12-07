@@ -13,6 +13,9 @@
     let sec = null, ui = {};
     const plural = (n, s, p) => `${n} ${n === 1 ? s : (p || s + 's')}`;
     const hayFiltros = () => Object.values(st.f).some((v) => v !== '');
+    // El servidor manda `etiqueta`: el QR impreso (ECUMATICS_V11_0001) si aún corresponde a la placa, o el
+    // nombre interno CQ-V… (altas manuales y registros antiguos). La ficha se abre siempre por `nombre`.
+    const nombreVisible = (p) => p.etiqueta || p.nombre;
 
     // ------------------------------------------------------------------ filtros
     function opcion(valor, texto, n) { return h('option', { value: valor }, n == null ? texto : `${texto} (${n})`); }
@@ -93,10 +96,10 @@
         const filas = st.items.map((p) => {
             const sel = st.sel.has(p.id);
             return h('tr', { dataset: { sel: sel ? '1' : '0' } },
-                ro ? null : h('td', { class: 'i-c-chk' }, h('input', { type: 'checkbox', class: 'i-chk', checked: sel, 'aria-label': 'Seleccionar ' + p.nombre, onchange: (e) => {
+                ro ? null : h('td', { class: 'i-c-chk' }, h('input', { type: 'checkbox', class: 'i-chk', checked: sel, 'aria-label': 'Seleccionar ' + nombreVisible(p), onchange: (e) => {
                     if (e.target.checked) st.sel.add(p.id); else st.sel.delete(p.id); pinta();
                 } })),
-                h('th', { scope: 'row', class: 'i-c-nom' }, h('button', { class: 'i-nom mono', type: 'button', title: 'Ver ficha e historial', onclick: () => P.abrir('consultar', p.nombre) }, p.nombre)),
+                h('th', { scope: 'row', class: 'i-c-nom' }, h('button', { class: 'i-nom mono', type: 'button', title: 'Ver ficha e historial', onclick: () => P.abrir('consultar', p.nombre) }, nombreVisible(p))),
                 h('td', { class: 'mono', 'data-l': 'Hardware' }, P.hw(p.version)),
                 h('td', { class: 'mono', 'data-l': 'Firmware' }, p.firmware || h('span', { class: 'i-nada' }, 'Sin firmware')),
                 h('td', { class: 'i-c-est', 'data-l': 'Estado' }, P.estadoBadge(p.estado)),
@@ -280,7 +283,7 @@
         sec = el;
         ui.cuenta = $('iCuenta');
         $('bAlta').addEventListener('click', alta);
-        ui.q = h('input', { class: 'input', id: 'iQ', type: 'search', autocomplete: 'off', spellcheck: 'false', maxlength: '80', placeholder: 'Nombre, serie, firmware o nota' });
+        ui.q = h('input', { class: 'input', id: 'iQ', type: 'search', autocomplete: 'off', spellcheck: 'false', maxlength: '80', placeholder: 'ECUMATICS, nombre, serie, firmware o nota' });
         const buscar = T.debounce(() => { st.f.q = ui.q.value.trim(); cargar(); }, 300);
         ui.q.addEventListener('input', buscar);
         ui.fEstado = selectFiltro('iEst', 'Estado', 'estado');

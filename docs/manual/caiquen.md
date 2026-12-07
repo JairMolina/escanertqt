@@ -4,7 +4,7 @@
 
 *Telemetría de tractocamión* · Ruta: `/caiquen` · Lectura: 3 min
 
-Banco de las placas Caiquén, el lector que se conecta al puerto de diagnóstico J1939 del tractocamión: se registran por su QR (CQ-0001), se anota su firmware y se sigue su estado, lote e historial. Usa la misma consola que TPMS y Skudo Sigfox.
+Banco de las placas Caiquén, el lector que se conecta al puerto de diagnóstico J1939 del tractocamión: se registran por su QR ECUMATICS (por ejemplo, ECUMATICS_V11_0001), se anota su firmware y se sigue su estado, lote e historial. Usa la misma consola que TPMS y Skudo Sigfox.
 
 **Quién puede hacer qué**
 
@@ -34,7 +34,7 @@ Las pestañas son las mismas que en TPMS: Dashboard, Recibir, Programar, Consult
 
 ### Paso 1. Lee el QR
 
-El QR provisional es CQ- seguido de la serie, por ejemplo CQ-0001; se registra como CQ-V1-0001. Si el QR está dañado, escribe la serie impresa (0004) y se toma como Caiquén V1. Un QR de otro módulo se rechaza: en la captura, SF-0002 es una placa Skudo Sigfox.
+El QR de la placa es ECUMATICS seguido de la versión de hardware y la serie, por ejemplo ECUMATICS_V11_0001 (hardware V11, serie 0001). Internamente se registra como CQ-V11-0001, pero el Inventario muestra el código ECUMATICS tal como está impreso. Si el QR está dañado, escribe el código completo impreso (ECUMATICS_V11_0004): si escribes solo la serie (0004) se toma como hardware V1. Un QR de otro módulo se rechaza: en la captura, SF-0002 es una placa Skudo Sigfox.
 
 ![Recibir de Caiquén: SF-0002 rechazado por ser Skudo Sigfox, lote Pruebas de campo](../../app/static/documentacion/capturas/caiquen/recibir.jpg)
 
@@ -43,7 +43,7 @@ El QR provisional es CQ- seguido de la serie, por ejemplo CQ-0001; se registra c
 3. Escribir código
 4. Iniciar cámara
 
-> **Nota:** El formato CQ-0001 es provisional: cuando se conozca el QR real de la placa, se ajustará.
+> **Nota:** Las placas registradas antes con nombre CQ (CQ-V1-0001) se conservan y se siguen consultando por ese nombre, por su serie o por el QR CQ-0001 de entonces.
 
 ### Paso 2. Programar
 
@@ -88,7 +88,8 @@ El menú baja a la barra inferior y el resto de pestañas está en «Más».
 | Campo | Detalle |
 | --- | --- |
 | Rutas | /caiquen (consola) · /caiquen/acceso (inicio de sesión) |
-| Formato del QR | PROVISIONAL: CQ-0001 → CQ-V1-0001. También acepta CAIQUEN-0001 o CAIQUÉN, prefijo PCB, guion bajo o espacio, minúsculas y versión explícita (CQ-V2-0001). Solo la serie (4) → CQ-V1-0004. |
+| Formato del QR | ECUMATICS_V11_0001 → CQ-V11-0001 (también tolera guion, espacios y minúsculas). Siguen aceptándose los formatos anteriores CQ-0001 y CAIQUEN-0001. Solo la serie (4) → CQ-V1-0004. |
+| Inventario | Muestra el QR ECUMATICS leído; las placas dadas de alta a mano o con QR anterior muestran su nombre CQ. Orden: versión de hardware y serie, de menor a mayor. La búsqueda revisa nombre, código QR, serie, firmware y nota. |
 | No válidos | QR de Skudo Sigfox, SpeedLocker, Skudo AntiJammer, TPMS o Escáner TQT: se rechazan diciendo a qué módulo van. |
 | Estados | RECIBIDA → PROGRAMADA (al guardar firmware) · FALLA · BAJA |
 | Exportación | Excel con hojas Placas y Movimientos |
@@ -106,7 +107,7 @@ El QR no es de Caiquén. Regístrala en el módulo que indica el mensaje.
 
 **El QR real de mi placa no se reconoce.**
 
-El formato CQ-0001 es provisional. Escribe la serie impresa y avisa al equipo para ajustar el formato.
+Escribe el código completo impreso (ECUMATICS_V11_0004) o da la placa de alta a mano con su versión y serie, y avisa al equipo.
 
 ## Guías relacionadas
 
