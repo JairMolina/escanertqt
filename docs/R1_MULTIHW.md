@@ -53,6 +53,17 @@ Flujo para una R1 nueva o devuelta (HW 2.0, 3.0 o 4.0), todo desde **Programaci�
 Rechazos antes de transferir: ESP32 sin clave de la web, ESP32 4.x, clave/nombre/HW/MAC que no coinciden, imagen del STM32 pendiente en el ESP32, firmware sin cargador (4.4), nonce reutilizado.
 Una falla queda en el historial como `OTA_R1_FALLIDA` (STM32 o ESP32).
 
+## Pantalla de Programación › TQT R1 (v1.4.126)
+
+- Dos pestañas que no se mezclan:
+  - **STM32 · cable o Bluetooth**: «Por cable (J-Link)» para la base 4.9 o cualquier grabación completa; «Por Bluetooth» para la línea 5.x.
+  - **ESP32 · cable o Bluetooth**: «ESP32 por cable (USB)» con la plantilla `base-R1-v50`, que asigna la clave; «ESP32 por Bluetooth» para las 5.x siguientes.
+- Las actualizaciones por Bluetooth muestran sus etapas: conectar, preparar, enviar, programar o actualizar, comprobar y guardado.
+- Probado en físico el 2026-12-07 en la R1 **0085** (HW 3.0): J-Link 4.9 → ESP32 5.0 por cable → STM32 5.0 por Bluetooth, todo desde la web.
+  - Por el puerto GPS: comandos 40 de 43; las 3 restantes son `INT_n:3`, que es una lectura puntual y no un ajuste.
+  - Por Bluetooth: 10 de 10.
+  - AMP: 0.0 en reposo; 0.7 A como máximo al abrir y 1.0–1.1 A al cerrar.
+
 ## FW 5.0 final (v1.4.123)
 
 - **Sobrecorriente:** si `PARO_C:1` y el motor se traba, ya no se queda a medio camino: se detiene, avisa (`err 15`, «error al abrir/cerrar») y **regresa al estado de origen** (si abría, vuelve a cerrado; si cerraba, vuelve a abierto). Si el regreso también falla, queda en ERROR con el mensaje de regreso fallido.

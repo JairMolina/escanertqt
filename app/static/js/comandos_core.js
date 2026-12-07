@@ -22,8 +22,8 @@ function enrich(data){
   return {...c,input:c.input||'none',first:c.supported_versions[0]};
  });
 }
-const KNOWN_HW=['2.0','3.0']; // v1.4.118: R1 HW 2.0 usa los mismos pines y FW que 3.0
-function supported(c,hw,fw){return KNOWN_HW.includes(hw)&&c.supported_versions.includes(fw);}
+const KNOWN_HW=['2.0','3.0','4.0']; // v1.4.126: FW5.0 multi-HW (2.0, 3.0 y 4.0, mismos pines)
+function supported(c,hw,fw){return KNOWN_HW.includes(hw)&&(hw!=='4.0'||fw==='5.0')&&c.supported_versions.includes(fw);} // HW 4.0 solo existe desde FW5.0
 function filterCommands(commands,state,favorites=[]){
  const terms=normalize(state.q).trim().split(/\s+/).filter(Boolean);
  return commands.filter(c=>{
@@ -94,7 +94,7 @@ function related(c,value){
 }
 function technicalNotes(c){
  const notes=[];
- if(c.group==='protection')notes.push('En FW4.1–4.3 el paro por sobrecorriente está fijo en la lógica. FW4.4 incorpora el ajuste configurable, que inicia en 0 (desactivado).','PARO_C se informa en una línea separada: PARO_C:0 o PARO_C:1. No añade un campo a la trama S29.');
+ if(c.group==='protection')notes.push('En FW4.1–4.3 el paro por sobrecorriente está fijo en la lógica. FW4.4 incorpora el ajuste configurable, que inicia en 0 (desactivado).','PARO_C se informa en una línea separada: PARO_C:0 o PARO_C:1. No añade un campo a la trama de estado.','FW5.0: con PARO_C:1, una sobrecorriente detiene el motor (err 15) y lo regresa a su estado de origen (de abrir vuelve a cerrado; de cerrar vuelve a abierto). La trama S30 incluye AMP, la corriente del motor.');
  if([7,9,34,35].includes(c.id))notes.push('El ajuste se conserva tras reinicio cuando el guardado se confirma.');
  if(c.id===36)notes.unshift('La consulta se envía por Bluetooth, pero la respuesta se genera por Serial/GPS. El puente actual no implementa una notificación BLE para esta respuesta.');
  if(c.id===9)notes.unshift('PROT_C es un alias de PARO_C. Admite 0 para desactivar, 1 para activar y ? para consultar.');
@@ -108,7 +108,7 @@ function technicalNotes(c){
  if(c.id===22)notes.push('Este ajuste controla mensajes de eventos TQT; no es MODO_DEBUG ni la selección de compilación Debug/Release.');
  if(c.id===23)notes.push('Reset reinicia la tarjeta y no es un restablecimiento de fábrica.');
  if(c.id===24)notes.push('Reset_BLE reinicia la alimentación del módulo Bluetooth.');
- if([25,29].includes(c.id))notes.push('Restablece valores predeterminados y reinicia. Se pierde la configuración personalizada de EEPROM. El comando Reset_44 está documentado en FW4.1, 4.2, 4.3 y 4.4.');
+ if([25,29].includes(c.id))notes.push('Restablece valores predeterminados y reinicia. Se pierde la configuración personalizada de EEPROM. El comando Reset_44 está documentado en FW4.1, 4.2, 4.3, 4.4 y 5.0.');
  if(c.id===26)notes.push('Es una confirmación del protocolo GPS, no una orden de operador. $OK y OK son las formas documentadas.');
  if(c.id===2)notes.push('El estado general incluye VER, HW, TIEMPO y SEN_MOT, entre otros campos. Usa la versión interna del firmware, no el nombre del archivo HEX.','MOTOR es un campo histórico del estado. No existe un comando $SMSG=MOTOR:... en los parsers revisados.');
  if(c.id===3)notes.push('Los valores iniciales S_ON y S_OFF no garantizan por sí solos una posición física del perno.');
@@ -121,7 +121,7 @@ function careNote(c,value){
  if([16,17,18].includes(c.id))return 'Modifica una salida. Comprueba las señales y el estado físico del equipo.';
  if([23,24].includes(c.id))return 'Reinicia el equipo o su módulo. Comprueba el estado físico antes de utilizarlo.';
  if(c.id===19)return 'Revisa la identidad de la unidad en el inventario antes de cambiar su nombre.';
- if(c.group==='protection'&&operationKind(c,value)!=='query')return 'Modifica el paro por sobrecorriente. En FW4.4, el valor de fábrica es 0: desactivado.';
+ if(c.group==='protection'&&operationKind(c,value)!=='query')return 'Modifica el paro por sobrecorriente. En FW4.4 y 5.0, el valor de fábrica es 0: desactivado. En FW5.0 una sobrecorriente regresa el perno a su estado de origen.';
  if(c.requires_care&&operationKind(c,value)!=='query')return 'Cambia la configuración del equipo. Revisa el valor elegido antes de utilizarlo.';
  return '';
 }

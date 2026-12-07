@@ -624,7 +624,7 @@
         if (ultimoVivo) pintarEtapas(ultimoVivo);
     }
     construirGrupos();
-    fetch('/static/js/test_station_contract.json?v=1400').then(function (r) { return r.json(); }).then(function (d) {
+    fetch('/static/js/test_station_contract.json?v=1426').then(function (r) { return r.json(); }).then(function (d) {
         PASOS = d.step_names || []; HELP = d.help || {}; ERRS = d.errors || {}; construirGrupos();
     }).catch(function () {});
 

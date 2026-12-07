@@ -59,7 +59,8 @@
     "IDR": "Identificador fijo del conjunto o R relacionado, obtenido de identidad compilada.",
     "MACR": "MAC del dispositivo R relacionado según la identidad compilada; NO es la MAC que transmite R1 al pedir MAC al ESP32.",
     "ID": "Sufijo del nombre de tarjeta obtenido de su identidad fija.",
-    "MAC": "MAC que R1 consulta al ESP32 por UART. Debe contrastarse con la MAC BLE observada, teniendo en cuenta privacidad BLE de Windows."
+    "MAC": "MAC que R1 consulta al ESP32 por UART. Debe contrastarse con la MAC BLE observada, teniendo en cuenta privacidad BLE de Windows.",
+    "AMP": "Corriente del motor en amperes (R1 FW 5.0, trama S30). En reposo 0.0; en las tramas de fin de movimiento (abierto, cerrado, error) es la corriente máxima de ese movimiento."
   },
   "errors": {
     "0": "Sin error activo",

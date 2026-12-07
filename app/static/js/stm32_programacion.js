@@ -136,6 +136,18 @@ window.TQTSTM32 = function (host, ctx) {
         T.sheet({ title: 'STM32 aún sin programar', body: h('p', null, 'La R1 ' + p.nombre + ' no tiene el STM32 programado y verificado. El orden correcto es STM32 primero y después ESP32.'),
             actions: [{ label: 'Programar ESP32 de todos modos', kind: 'primary', onClick: ir }, { label: 'Cancelar', kind: 'ghost', onClick: () => true }] });
     } }, 'Programar ESP32 R1');
+    // v1.4.126: R1 · STM32 por Bluetooth en esta misma sección (antes estaba en la del ESP32)
+    const ble = K === 'R1' && window.TQTR1StmBle ? window.TQTR1StmBle(Object.assign({}, ctx, { alCambiar: () => enable(), alTerminar: () => refresh() })) : null;
+    let metodo = 'cable';
+    const metodoBtns = {};
+    const metodoRow = !ble ? null : h('div', { class: 'row wrap prog-metodo', role: 'group', 'aria-label': 'Cómo actualizar el STM32' },
+        ...[['cable', 'Por cable (J-Link)'], ['ble', 'Por Bluetooth']].map(([k, t]) => (metodoBtns[k] = h('button', { class: 'btn btn-sm', type: 'button', onclick: () => elegirMetodo(k) }, t))));
+    const cableBox = h('div', { class: 'stack' });
+    function elegirMetodo(k) {
+        if (busy || ble?.ocupado()) return;
+        metodo = k; cableBox.hidden = k !== 'cable'; if (ble) ble.el.hidden = k !== 'ble';
+        Object.entries(metodoBtns).forEach(([id, b]) => { b.classList.toggle('btn-primary', id === k); b.setAttribute('aria-pressed', String(id === k)); });
+    }
     const hexIn = h('input', { type: 'file', accept: '.hex,text/plain', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
     const btnSubir = h('button', { class: 'btn', type: 'button', onclick: () => { hexIn.value = ''; hexIn.click(); } }, 'Subir HEX');
     hexIn.addEventListener('change', async () => {
@@ -197,6 +209,16 @@ window.TQTSTM32 = function (host, ctx) {
             h('div', { class: 'row wrap' }, bundleBtn),
             h('p', { class: 'hint' }, 'Abre el archivo Instalar_TQT descargado una sola vez: instala el agente y lo deja iniciando con Windows en segundo plano. Después, todas las grabaciones se controlan desde esta pantalla. Usa Python 3.10+ y J-Link de SEGGER o STM32CubeIDE ya instalados.')),
           h('p', { class: 'hint' }, K === 'R1' ? 'Orden de la pareja: 1) ESP32 de la R2 (da su MAC) · 2) STM32 de la R1 con la MAC y número de la R2 · 3) ESP32 de la R1 (da la MAC de la R1).' : 'La R3 lleva un firmware fijo (sin MAC ni identidad por unidad). Al verificarse queda registrada como programada.'))));
+    if (ble) {   // v1.4.126: STM32 de la R1 · «Por cable (J-Link)» | «Por Bluetooth»; el ESP32 tiene su propia sección
+        const acciones = btnProgram.parentElement, detalle = acciones.parentElement;
+        if (btnEsp) btnEsp.hidden = true;
+        [acciones, firmwareSelect.parentElement, station.parentElement, bundleBtn.closest('details')].forEach(n => cableBox.append(n));
+        detalle.insertBefore(cableBox, status.nextSibling);
+        detalle.insertBefore(ble.el, cableBox.nextSibling);
+        detalle.insertBefore(metodoRow, status);
+        elegirMetodo('cable');
+        ble.seleccionar(null);
+    }
     function message(text, bad = false) { status.replaceChildren(T.banner(bad ? 'bad' : 'info', bad ? 'alert' : 'info', text)); }
     function progress(job) {
         const stages = [
@@ -223,18 +245,20 @@ window.TQTSTM32 = function (host, ctx) {
             h('p', { class: 'hint' }, 'No desconectes la ' + K + ' hasta que termine la verificación.')));
     }
     function enable() {
+        const bleBusy = !!ble?.ocupado();
+        Object.values(metodoBtns).forEach(b => { b.disabled = busy || bleBusy; });
         const chosenFw = firmwareItems.find(x => x.id === selectedFirmware);
         approveBtn.hidden = !chosenFw || chosenFw.release_status !== 'beta';
         approveBtn.disabled = busy || uploadOpen;
         btnCancel.disabled = !station.value || cancelling || removingStation;
         deleteStationBtn.disabled = busy || cancelling || removingStation || station.selectedOptions[0]?.dataset.canDelete !== 'true';
         btnProgram.textContent = busy ? 'Programando…' : current ? 'Programar ' + K + ' ' + current.identity.nombre.slice(-4) + ' con J-Link' : 'Programar STM32 con J-Link';
-        btnProgram.disabled = busy || removingStation || uploadOpen || !current || !firmwareSelect.value || !station.value || station.selectedOptions[0]?.dataset.online !== 'true';
+        btnProgram.disabled = busy || bleBusy || removingStation || uploadOpen || !current || !firmwareSelect.value || !station.value || station.selectedOptions[0]?.dataset.online !== 'true';
         if (btnEsp) btnEsp.disabled = busy || !current;
         btnSubir.disabled = busy || uploadOpen;
         firmwareSelect.disabled = busy || uploadOpen || !firmwareSelect.options.length;
-        search.disabled = busy; lookup.disabled = busy; station.disabled = busy || cancelling || removingStation; bundleBtn.disabled = busy || removingStation;
-        list.querySelectorAll('button').forEach(b => b.disabled = busy);
+        search.disabled = busy || bleBusy; lookup.disabled = busy || bleBusy; station.disabled = busy || cancelling || removingStation; bundleBtn.disabled = busy || removingStation;
+        list.querySelectorAll('button').forEach(b => b.disabled = busy || bleBusy);
     }
 
     async function loadFirmwares(reset = false) {
@@ -355,9 +379,10 @@ window.TQTSTM32 = function (host, ctx) {
         timer = setTimeout(poll, 1000);
     }
     async function choose(pcb, quiet = false) {
-        if (busy) return { ok: false, texto: 'Hay una programación en curso.' };
+        if (busy || ble?.ocupado()) return { ok: false, texto: 'Hay una programación en curso.' };
         if (selectedPcb?.id !== pcb.id) { observed = null; setLuz('bad', { fase: 'Consultando el registro de la tarjeta…' }); }
         selectedPcb = pcb;
+        if (ble) ble.seleccionar(pcb);
         const n = ++requestN; current = null; enable(); panel.replaceChildren(h('div', { class: 'prog-split' }, h('p', { class: 'hint' }, K === 'R1' ? 'Cargando R1 y su R2…' : 'Cargando R3…'), estadoBox)); markSel();
         await loadFirmwares();
         if (!alive || n !== requestN) return { ok: false, texto: 'Selección cambiada.' };
@@ -442,5 +467,5 @@ window.TQTSTM32 = function (host, ctx) {
     api('/api/auth/yo').then(r => { if (alive && r.ok && r.data?.email) stationAccount.textContent = 'Usuario web asociado: ' + r.data.email; });
     loadFirmwares(true); loadList(); stations();
     const stationTimer = setInterval(() => { if (alive && !busy) stations(); }, 5000);
-    return { escaneo: scan, ocupada() { return busy; }, actualizar: refresh, desmontar() { alive = false; clearTimeout(timer); clearTimeout(debounce); clearInterval(stationTimer); ++stationRequest; window.removeEventListener(STATION_EVENT, stationChanged); unsubs.forEach(fn => fn()); } };
+    return { escaneo: scan, ocupada() { return busy || !!ble?.ocupado(); }, actualizar: refresh, elegir: p => choose(p), seleccionada: () => selectedPcb, metodo: k => elegirMetodo(k), desmontar() { alive = false; ble?.desmontar(); clearTimeout(timer); clearTimeout(debounce); clearInterval(stationTimer); ++stationRequest; window.removeEventListener(STATION_EVENT, stationChanged); unsubs.forEach(fn => fn()); } };
 };

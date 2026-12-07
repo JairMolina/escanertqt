@@ -102,3 +102,10 @@
 .prog-est-dl dt{color:var(--dim,#94a3b8)}
 .prog-est-dl dd{margin:0;overflow-wrap:anywhere}
 .prog-estado[data-s="err"] .prog-est-dl dd:last-of-type{font-weight:600}
+
+/* v1.4.126: R1 · STM32 y ESP32 separados; cada uno por cable o Bluetooth, con etapas visibles */
+.prog-subetapas { margin: 6px 0 2px; gap: 6px; }
+.prog-metodo { margin: 10px 0 4px; gap: 6px; }
+.prog-ble { margin-top: 8px; }
+.prog-pasos-ota { margin: 10px 0 6px; }
+.prog-ble-log { max-height: 180px; overflow: auto; }

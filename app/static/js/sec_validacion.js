@@ -460,8 +460,8 @@
       h("div", { class: "tqt-routine-foot" }, h("span", null, "Una sola ejecución · mismo orden de etapas"), expandBtn));
     const logPanel = h("details", { class: "tqt-fold tqt-fold-lg tqt-livewrap" },
       h("summary", null, ic("list"), h("h3", null, "Registro de comandos y respuestas (en vivo)"), logCount, ic("chev")), liveLog);
-    // panel de sensores S29 sin cambios respecto a v1.4.63: los 29 campos visibles
-    const sensorsPanel = h("section", { class: "prog-panel tqt-card" }, h("h3", null, "Sensores y estados S29"), sensors);
+    // v1.4.126: 30 campos (S30 de la R1 FW 5.0 = S29 + AMP); una tarjeta con FW anterior deja AMP en «—»
+    const sensorsPanel = h("section", { class: "prog-panel tqt-card" }, h("h3", null, "Sensores y estados S29/S30"), sensors);
     host.append(
       h("header", { class: "tqt-page-head" },
         h("span", { class: "tqt-eyebrow" }, "Validación · Banco de pruebas"),
@@ -1248,6 +1248,11 @@
         + (r.data.ok ? "." : ". Puedes reintentar con «Reimprimir etiquetas».");
     }
     // ---------------------------------------------------------------- sensores
+    function sensorKeys(fields) {
+      const keys = (contract.fields.length ? contract.fields : Object.keys(fields)).filter((k) => k !== "AMP");
+      const at = keys.indexOf("MOV");
+      return at < 0 ? [...keys, "AMP"] : [...keys.slice(0, at + 1), "AMP", ...keys.slice(at + 1)];
+    }
     function paintSensors(fields) {
       const labels = {
         ON: { 0: "Cierre inactivo", 1: "Sensor de cierre activo" },
@@ -1262,8 +1267,8 @@
             : fields.ON === "1" && fields.OFF === "1" ? "Conflicto: ambos sensores activos" : "Posición no confirmada por sensores";
       sensors.replaceChildren(
         h("p", { class: "tqt-sensors-summary" }, position),
-        // v1.4.123: la R1 FW 5.0 agrega AMP (S30); se muestra aunque el contrato del agente solo liste los 29 campos
-        ...[...(contract.fields.length ? contract.fields : Object.keys(fields)), ...(fields.AMP !== undefined && !contract.fields.includes("AMP") && contract.fields.length ? ["AMP"] : [])].map(
+        // v1.4.126: AMP (corriente del motor, R1 FW 5.0, trama S30) siempre visible después de MOV; «—» si la tarjeta no lo manda
+        ...sensorKeys(fields).map(
           (key) =>
             h(
               "dl",
@@ -1271,7 +1276,7 @@
                 "data-error": (key === "err" && ["3", "4"].includes(fields[key])) || (key === "TQT" && fields[key] === "5") ? "true" : "false" },
               h("dt", null, key),
               h("dd", { class: "mono" }, fields[key] ?? "—",
-                h("small", { class: "tqt-state-label" }, key === "err" ? contract.errors[fields[key]] || "Sin lectura" : key === "MOV" ? "Movimientos registrados" : key === "AMP" ? "A · corriente del motor" : labels[key]?.[fields[key]] || "")),
+                h("small", { class: "tqt-state-label" }, key === "err" ? contract.errors[fields[key]] || "Sin lectura" : key === "MOV" ? "Movimientos registrados" : key === "AMP" ? (fields.AMP === undefined ? "Sin dato: FW anterior a 5.0 o agente sin actualizar" : "A · corriente del motor") : labels[key]?.[fields[key]] || "")),
             ),
         ),
       );
@@ -1774,7 +1779,7 @@
         message(e.message, true);
       }
     }
-    fetch("/static/js/test_station_contract.json?v=1400")
+    fetch("/static/js/test_station_contract.json?v=1426")
       .then((r) => r.json())
       .then((d) => {
         contract = d;

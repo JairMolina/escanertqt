@@ -1,5 +1,20 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.126 — 2026-12-07
+
+Programación · **TQT R1 en dos partes**: pestañas «STM32 · cable o Bluetooth» y «ESP32 · cable o Bluetooth». La R1 elegida se conserva al cambiar de pestaña.
+- **STM32:** «Por cable (J-Link)» o «Por Bluetooth». La actualización por Bluetooth pasó aquí desde la sección del ESP32 (`r1_stm_ble.js`). Solo ofrece la línea 5.x; la 4.9 es la base que se graba por J-Link.
+- **ESP32:** «ESP32 por cable (USB)» y «ESP32 por Bluetooth», sin opciones del STM32.
+- **Etapas visibles** de las actualizaciones por Bluetooth (`ota_pasos.js`):
+  - STM32: conectar, preparar, enviar al ESP32, programando, comprobando y guardado.
+  - ESP32: conectar, preparar, enviando, actualizando (reinicio), comprobando y guardado.
+
+Pruebas TQT · el panel «Sensores y estados S29/S30» muestra los **30 campos**, con **AMP** (corriente del motor) después de MOV. Si la tarjeta o el agente todavía no lo mandan, AMP aparece como «—».
+
+Comandos · **FW 5.0** es la versión de referencia: mismos comandos que 4.4, con R1 HW 2.0, 3.0 y 4.0. Las notas explican AMP (trama S30) y el regreso al origen por sobrecorriente. La comparación inicial es 4.4 → 5.0. La 4.9 no se lista.
+
+Caché · los scripts que cambiaron en la 1.4.123 (`esp32_ota.js`, `validacion_web.js`, `sec_validacion.js`) ahora llevan `?v=14126`, para que el navegador no use la versión anterior.
+
 ## v1.4.124 — 2026-12-07
 
 Caiquén · sección «Emparejar» (grupo Operación): junta una tarjeta ECUMATICS con un dispositivo Caiquén 212

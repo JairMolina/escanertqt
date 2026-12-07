@@ -1,8 +1,8 @@
 {
   "product": "TQT R1 STM32",
   "hardware": "3.0",
-  "firmware_reviewed": "4.4",
-  "availability_basis": "Presencia comprobada en las fuentes locales 4.1/4.2, base web 4.3 y firmware corregido 4.4. No demuestra versiones anteriores ni prueba física de todos los comandos.",
+  "firmware_reviewed": "5.0",
+  "availability_basis": "Presencia comprobada en las fuentes locales 4.1/4.2, base web 4.3 y firmware corregido 4.4. No demuestra versiones anteriores ni prueba física de todos los comandos. FW5.0 (línea multi-HW 2.0/3.0/4.0 con cargador y OTA): mismos comandos que 4.4, probados en físico en R1 HW 2.0 (0070) y HW 3.0 (0085) el 2026-12-07; agrega AMP (trama S30) y el regreso al estado de origen por sobrecorriente.",
   "serial_terminator": "\r\n",
   "ble_payload": "4 caracteres, sin CR/LF; el puente ESP32 agrega el fin de línea por UART.",
   "default_motor_overcurrent_stop": false,
@@ -25,7 +25,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": null,
@@ -33,7 +34,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": null
+        "4.4": null,
+        "5.0": null
       },
       "default_note": "Acción o consulta: sin valor predeterminado propio; ver estados de fábrica.",
       "id": 0,
@@ -52,7 +54,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": null,
@@ -60,7 +63,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": null
+        "4.4": null,
+        "5.0": null
       },
       "default_note": "Acción o consulta: sin valor predeterminado propio; ver estados de fábrica.",
       "id": 1,
@@ -79,7 +83,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": false,
       "default_setting_key": null,
@@ -87,7 +92,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": null
+        "4.4": null,
+        "5.0": null
       },
       "default_note": "Acción o consulta: sin valor predeterminado propio; ver estados de fábrica.",
       "id": 2,
@@ -106,7 +112,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": false,
       "default_setting_key": null,
@@ -114,7 +121,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": null
+        "4.4": null,
+        "5.0": null
       },
       "default_note": "Acción o consulta: sin valor predeterminado propio; ver estados de fábrica.",
       "id": 3,
@@ -133,7 +141,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": false,
       "default_setting_key": null,
@@ -141,7 +150,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": null
+        "4.4": null,
+        "5.0": null
       },
       "default_note": "Acción o consulta: sin valor predeterminado propio; ver estados de fábrica.",
       "id": 4,
@@ -160,7 +170,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "sensors_mode",
@@ -168,7 +179,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 5,
@@ -187,7 +199,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "extra_seconds",
@@ -195,7 +208,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 6,
@@ -211,7 +225,8 @@
       "values": "0 = desactivar; 1 = activar",
       "example": "$SMSG=PARO_C:1",
       "supported_versions": [
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "overcurrent_stop",
@@ -219,7 +234,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 7,
@@ -235,7 +251,8 @@
       "values": "Respuesta PARO_C:0 o PARO_C:1",
       "example": "$SMSG=PARO_C:?",
       "supported_versions": [
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": false,
       "default_setting_key": "overcurrent_stop",
@@ -243,7 +260,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 8,
@@ -259,7 +277,8 @@
       "values": "0, 1 o ?",
       "example": "$SMSG=PROT_C:1",
       "supported_versions": [
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "overcurrent_stop",
@@ -267,7 +286,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 9,
@@ -285,7 +305,8 @@
       "supported_versions": [
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": false,
       "default_setting_key": null,
@@ -293,7 +314,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": null
+        "4.4": null,
+        "5.0": null
       },
       "default_note": "Acción o consulta: sin valor predeterminado propio; ver estados de fábrica.",
       "id": 10,
@@ -311,7 +333,8 @@
       "supported_versions": [
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "map_m1",
@@ -319,7 +342,8 @@
         "4.1": null,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 11,
@@ -337,7 +361,8 @@
       "supported_versions": [
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "map_m2",
@@ -345,7 +370,8 @@
         "4.1": null,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 12,
@@ -364,7 +390,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": false,
       "default_setting_key": "int_1",
@@ -372,7 +399,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 13,
@@ -391,7 +419,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": false,
       "default_setting_key": "int_2",
@@ -399,7 +428,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 14,
@@ -418,7 +448,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": false,
       "default_setting_key": "int_3",
@@ -426,7 +457,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 15,
@@ -445,7 +477,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "out_1",
@@ -453,7 +486,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 16,
@@ -472,7 +506,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "out_2",
@@ -480,7 +515,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 17,
@@ -499,7 +535,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "blocking_output",
@@ -507,7 +544,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 18,
@@ -526,7 +564,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "name",
@@ -534,7 +573,8 @@
         "4.1": "Identidad de la tarjeta",
         "4.2": "Identidad de la tarjeta",
         "4.3": "Identidad de la tarjeta",
-        "4.4": "Identidad de la tarjeta"
+        "4.4": "Identidad de la tarjeta",
+        "5.0": "Identidad de la tarjeta"
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 19,
@@ -553,7 +593,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": false,
       "default_setting_key": "field_separator",
@@ -561,7 +602,8 @@
         "4.1": "|",
         "4.2": "|",
         "4.3": "|",
-        "4.4": "|"
+        "4.4": "|",
+        "5.0": "|"
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 20,
@@ -580,7 +622,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": false,
       "default_setting_key": "value_separator",
@@ -588,7 +631,8 @@
         "4.1": ";",
         "4.2": ";",
         "4.3": ";",
-        "4.4": ";"
+        "4.4": ";",
+        "5.0": ";"
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 21,
@@ -607,7 +651,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": false,
       "default_setting_key": "debug_events",
@@ -615,7 +660,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 22,
@@ -634,7 +680,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": null,
@@ -642,7 +689,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": null
+        "4.4": null,
+        "5.0": null
       },
       "default_note": "Acción o consulta: sin valor predeterminado propio; ver estados de fábrica.",
       "id": 23,
@@ -661,7 +709,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": null,
@@ -669,7 +718,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": null
+        "4.4": null,
+        "5.0": null
       },
       "default_note": "Acción o consulta: sin valor predeterminado propio; ver estados de fábrica.",
       "id": 24,
@@ -688,7 +738,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": null,
@@ -696,7 +747,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": null
+        "4.4": null,
+        "5.0": null
       },
       "default_note": "Acción o consulta: sin valor predeterminado propio; ver estados de fábrica.",
       "id": 25,
@@ -715,7 +767,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": false,
       "default_setting_key": null,
@@ -723,7 +776,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": null
+        "4.4": null,
+        "5.0": null
       },
       "default_note": "Acción o consulta: sin valor predeterminado propio; ver estados de fábrica.",
       "id": 26,
@@ -742,7 +796,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": null,
@@ -750,7 +805,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": null
+        "4.4": null,
+        "5.0": null
       },
       "default_note": "Acción o consulta: sin valor predeterminado propio; ver estados de fábrica.",
       "id": 27,
@@ -769,7 +825,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": null,
@@ -777,7 +834,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": null
+        "4.4": null,
+        "5.0": null
       },
       "default_note": "Acción o consulta: sin valor predeterminado propio; ver estados de fábrica.",
       "id": 28,
@@ -796,7 +854,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": null,
@@ -804,7 +863,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": null
+        "4.4": null,
+        "5.0": null
       },
       "default_note": "Acción o consulta: sin valor predeterminado propio; ver estados de fábrica.",
       "id": 29,
@@ -823,7 +883,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "int_1",
@@ -831,7 +892,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 30,
@@ -850,7 +912,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "int_1",
@@ -858,7 +921,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 31,
@@ -877,7 +941,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "int_2",
@@ -885,7 +950,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 32,
@@ -904,7 +970,8 @@
         "4.1",
         "4.2",
         "4.3",
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "int_2",
@@ -912,7 +979,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 33,
@@ -928,7 +996,8 @@
       "values": "Exactamente 4 caracteres",
       "example": "PC_1",
       "supported_versions": [
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "overcurrent_stop",
@@ -936,7 +1005,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 34,
@@ -952,7 +1022,8 @@
       "values": "Exactamente 4 caracteres",
       "example": "PC_0",
       "supported_versions": [
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": true,
       "default_setting_key": "overcurrent_stop",
@@ -960,7 +1031,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 35,
@@ -976,7 +1048,8 @@
       "values": "Exactamente 4 caracteres",
       "example": "PC_?",
       "supported_versions": [
-        "4.4"
+        "4.4",
+        "5.0"
       ],
       "requires_care": false,
       "default_setting_key": "overcurrent_stop",
@@ -984,7 +1057,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "default_note": "Ver factory_defaults para significado y unidad.",
       "id": 36,
@@ -1003,7 +1077,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "0 = seguimiento deshabilitado; el nivel eléctrico depende de la señal física.",
       "unit": null
@@ -1015,7 +1090,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "0 = seguimiento deshabilitado; el nivel eléctrico depende de la señal física.",
       "unit": null
@@ -1027,7 +1103,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "0 = seguimiento deshabilitado; el nivel eléctrico depende de la señal física.",
       "unit": null
@@ -1039,7 +1116,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "0 = bajo lógico. OUT_3 no tiene comando de edición en los parsers revisados; no expresa tensión ni cableado.",
       "unit": null
@@ -1051,7 +1129,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "0 = bajo lógico. OUT_3 no tiene comando de edición en los parsers revisados; no expresa tensión ni cableado.",
       "unit": null
@@ -1063,7 +1142,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "0 = bajo lógico. OUT_3 no tiene comando de edición en los parsers revisados; no expresa tensión ni cableado.",
       "unit": null
@@ -1075,7 +1155,8 @@
         "4.1": 4000,
         "4.2": 4000,
         "4.3": 4000,
-        "4.4": 4000
+        "4.4": 4000,
+        "5.0": 4000
       },
       "meaning": "Base común a ambos movimientos.",
       "unit": "ms"
@@ -1087,7 +1168,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "0 = sin tiempo extra; límite nominal de fábrica de 4 segundos.",
       "unit": "s"
@@ -1099,7 +1181,8 @@
         "4.1": 10,
         "4.2": 10,
         "4.3": 10,
-        "4.4": 10
+        "4.4": 10,
+        "5.0": 10
       },
       "meaning": "Rango TIEMPO: 0 a 10; máximo nominal 14 segundos.",
       "unit": "s"
@@ -1111,7 +1194,8 @@
         "4.1": 3000,
         "4.2": 3000,
         "4.3": 3000,
-        "4.4": 3000
+        "4.4": 3000,
+        "5.0": 3000
       },
       "meaning": "Espera con motor apagado; se añade al proceso, no a los 4 segundos de accionamiento.",
       "unit": "ms"
@@ -1123,7 +1207,8 @@
         "4.1": 5000,
         "4.2": 5000,
         "4.3": 5000,
-        "4.4": 5000
+        "4.4": 5000,
+        "5.0": 5000
       },
       "meaning": "Constante interna; no es un ajuste TIEMPO del usuario.",
       "unit": "ms"
@@ -1135,7 +1220,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "0 = terminar por sensores, sujeto al límite de tiempo; 1 = trabajar por tiempo.",
       "unit": null
@@ -1147,7 +1233,8 @@
         "4.1": null,
         "4.2": null,
         "4.3": null,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "FW4.4: 0 = desactivado; 1 = activado. En FW4.1–4.3 no existe este ajuste: el paro está fijo en la lógica.",
       "unit": null
@@ -1159,7 +1246,8 @@
         "4.1": null,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "0 = normal; 1 = intercambiado. FW4.1 no dispone del ajuste.",
       "unit": null
@@ -1171,7 +1259,8 @@
         "4.1": null,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "0 = normal; 1 = intercambiado. FW4.1 no dispone del ajuste.",
       "unit": null
@@ -1183,7 +1272,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "0 = ninguna salida GPS seleccionada.",
       "unit": null
@@ -1195,7 +1285,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "Campo histórico; no equivale al paro por sobrecorriente ni tiene comando MOTOR de edición.",
       "unit": null
@@ -1207,7 +1298,8 @@
         "4.1": "|",
         "4.2": "|",
         "4.3": "|",
-        "4.4": "|"
+        "4.4": "|",
+        "5.0": "|"
       },
       "meaning": "Carácter que separa campos de estado.",
       "unit": null
@@ -1219,7 +1311,8 @@
         "4.1": ";",
         "4.2": ";",
         "4.3": ";",
-        "4.4": ";"
+        "4.4": ";",
+        "5.0": ";"
       },
       "meaning": "Carácter entre nombre del campo y valor.",
       "unit": null
@@ -1231,7 +1324,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "0 = desactivados; independiente de la compilación Debug/Release.",
       "unit": null
@@ -1243,7 +1337,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "Se actualiza con la lectura del sensor; no asegura perno abierto o cerrado.",
       "unit": null
@@ -1255,7 +1350,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "Se actualiza con la lectura del sensor; no asegura perno abierto o cerrado.",
       "unit": null
@@ -1267,7 +1363,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "Estado vivo; puede cambiar durante la operación.",
       "unit": null
@@ -1279,7 +1376,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "Se alterna al arrancar y durante operación; puede observarse 1 tras el arranque.",
       "unit": null
@@ -1291,7 +1389,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "Se incrementa al arrancar: tras inicializar valores de fábrica puede observarse 1.",
       "unit": null
@@ -1303,7 +1402,8 @@
         "4.1": 5,
         "4.2": 6,
         "4.3": 6,
-        "4.4": 7
+        "4.4": 7,
+        "5.0": 7
       },
       "meaning": "Versión de datos; distinta de la versión de firmware.",
       "unit": null
@@ -1315,7 +1415,8 @@
         "4.1": 0,
         "4.2": 0,
         "4.3": 0,
-        "4.4": 0
+        "4.4": 0,
+        "5.0": 0
       },
       "meaning": "MovMotor se inicializa en 0; aumenta con movimientos reales.",
       "unit": null
@@ -1327,7 +1428,8 @@
         "4.1": "Identidad de la tarjeta",
         "4.2": "Identidad de la tarjeta",
         "4.3": "Identidad de la tarjeta",
-        "4.4": "Identidad de la tarjeta"
+        "4.4": "Identidad de la tarjeta",
+        "5.0": "Identidad de la tarjeta"
       },
       "meaning": "Nombre individual obtenido de la identidad programada; no existe un nombre numérico universal.",
       "unit": null
@@ -1338,10 +1440,13 @@
     "4.1",
     "4.2",
     "4.3",
-    "4.4"
+    "4.4",
+    "5.0"
   ],
   "hardware_versions": [
-    "3.0"
+    "2.0",
+    "3.0",
+    "4.0"
   ],
   "maintenance": "IDs are permanent, independent of array order. Assign a new unique ID for each added command; never recycle an existing ID."
 }
