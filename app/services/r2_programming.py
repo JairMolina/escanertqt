@@ -47,7 +47,7 @@ def statuses():
         states={r['pcb']:dict(r) for r in c.execute('SELECT * FROM r2_programming_state')}
         explicit=set(states)
         if c.execute("SELECT 1 FROM sqlite_master WHERE name='esp32_ota_jobs'").fetchone():
-            # v1.4.122: solo R2; los trabajos de la R1 (ESP32 o STM32) no son evidencia de programacion R2
+            # v1.4.123: solo R2; los trabajos de la R1 (ESP32 o STM32) no son evidencia de programacion R2
             for r in c.execute("SELECT j.pcb,j.payload FROM esp32_ota_jobs j JOIN pcb_inventario p ON p.id=j.pcb "
                                "WHERE j.state='verified' AND p.tipo='R2' ORDER BY j.created"):
                 if r['pcb'] not in explicit:

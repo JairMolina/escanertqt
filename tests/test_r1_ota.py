@@ -1,4 +1,4 @@
-"""v1.4.122: OTA de la R1 por Web Bluetooth.
+"""v1.4.123: OTA de la R1 por Web Bluetooth.
 
 - STM32: la web arma la imagen .tqtstm (TQTSTM2) con la aplicacion 5.0 del catalogo y la identidad de la placa,
   firma el manifiesto con el prefijo TQT-STM-v1 y cifra con AES-CTR; el resultado solo se guarda cuando el ESP32

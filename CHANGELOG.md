@@ -1,6 +1,6 @@
 # Historial de versiones — Escáner TQT
 
-## v1.4.122 — 2026-12-07
+## v1.4.123 — 2026-12-07
 
 Programación · **OTA de la R1 por Web Bluetooth** (detalle en `docs/R1_MULTIHW.md`):
 - **STM32:** «Actualizar STM32 por Bluetooth».
@@ -17,6 +17,20 @@ Trama de estado **S30**: la R1 5.0 agrega `AMP` después de `MOV`.
 - **Hay que volver a descargar el agente.**
 - Las plataformas externas que lean la trama por posición deben considerar el campo nuevo.
 
+## v1.4.122 — 2026-12-07
+
+Pruebas TQT · «Reporte Externo» (botón amarillo junto a «Cerrar reporte»): el reporte de la tarjeta en lenguaje
+sencillo para cualquier persona: resultado, qué se revisó (abrir/cerrar el perno por cable, por Bluetooth desde la
+R1 y desde la R2), motivo de una falla y observaciones, sin comandos, tramas, MAC ni LOG. Módulo
+`static/js/tqt_reporte_externo.js`. Al imprimir/guardar PDF (técnico y externo) el archivo se llama
+«Reporte · TQT_Rx_Vxx_xxxx» según la tarjeta.
+
+Administración · «Descargar copia de la base (.db)» funciona al primer clic: con una base de 200+ MB la copia y su
+verificación tardaban más que el límite de Cloudflare (~100 s) y la primera petición fallaba. Ahora la copia se
+prepara en segundo plano (`POST /api/admin/respaldo/preparar`, estado en `GET …/preparar/{id}`), el botón muestra
+«Preparando copia… N s» y el navegador la baja directo con un enlace de un solo uso (`GET …/archivo/{id}`, caduca
+en 15 min) sin cargar la base en la memoria de la página.
+
 ## v1.4.121 — 2026-12-04
 
 Programación · R1 STM32, **línea multi-HW** (detalle en `docs/R1_MULTIHW.md`):
@@ -27,6 +41,10 @@ Programación · R1 STM32, **línea multi-HW** (detalle en `docs/R1_MULTIHW.md`)
 - Estaciones: hay que volver a descargar el agente para grabar la 4.9. Un agente anterior la rechaza sin grabar.
 
 Programación · tarjetas **finalizadas**: ya no se marcan «Desactualizada» aunque exista una versión más nueva. Están selladas y su primera carga fue por J-Link, así que el aviso parecía una falla. Ahora muestran «Finalizada»: en R1, R2 y R3, en la lista y en el detalle, y en R2 sin la versión «vigente». Las tarjetas en proceso, y las devueltas, sí siguen mostrando el aviso.
+
+## v1.4.120 — 2026-12-04
+
+Caiquén · el escáner reconoce el QR real `ECUMATICS_V11_0001` y lo registra como `CQ-V11-0001`. El mismo formato se reconoce desde los otros módulos para evitar clasificarlo como una placa ajena.
 
 ## v1.4.119 — 2026-12-04
 

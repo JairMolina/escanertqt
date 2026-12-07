@@ -18,7 +18,7 @@ from app.services import esp32_firmware as fw
 
 INFO_LABEL=b'TQT-OTA-INFO-v1'
 DATA_LABEL=b'TQT-OTA-DATA-v1'
-STM_LABEL=b'TQT-STM-v1'      # v1.4.122: manifiesto de una imagen del STM32 de la R1 (.tqtstm)
+STM_LABEL=b'TQT-STM-v1'      # v1.4.123: manifiesto de una imagen del STM32 de la R1 (.tqtstm)
 LIFETIME=3600
 
 
@@ -83,7 +83,7 @@ def capability(pcb_id):
     with db.transaction() as c:
         ensure(c)
         pcb=inv.get_pcb(pcb_id,conn=c)
-        if pcb and pcb['tipo']=='R1':   # v1.4.122: la R1 recibe su clave al instalar el ESP32 5.x por serial desde la web
+        if pcb and pcb['tipo']=='R1':   # v1.4.123: la R1 recibe su clave al instalar el ESP32 5.x por serial desde la web
             key=c.execute('SELECT 1 FROM esp32_unit_keys WHERE pcb=?',(pcb_id,)).fetchone()
             return dict(eligible=bool(key),current_fw=pcb.get('firmware') or '',requires_serial=not key,requires_probe=bool(key),
                         reason='probe' if key else 'r1_serial',needs_enrollment=False,hw=pcb['version'],generic_base_id=None,
@@ -173,7 +173,7 @@ def finish(identifier,info,operator):
             result=dict(verified=False,migration_required=True,fw=payload['fw'])
             c.execute("UPDATE esp32_ota_jobs SET state='verified',result=? WHERE id=?",(json.dumps(result),identifier))
             return result
-        if pcb['tipo']=='R1':   # v1.4.122: ESP32 de la R1: solo MAC (pcb.firmware es la versión del STM32)
+        if pcb['tipo']=='R1':   # v1.4.123: ESP32 de la R1: solo MAC (pcb.firmware es la versión del STM32)
             updated=inv.guardar_programacion(pcb['id'],payload['mac'],None,operator,conn=c)
             result=dict(verified=True,pcb=updated,fw=payload['fw'],nombre_ble=info['nombre'],app_sha256=payload['app_sha256'],target='esp32')
             c.execute("UPDATE esp32_ota_jobs SET state='verified',result=? WHERE id=?",(json.dumps(result),identifier))
@@ -204,13 +204,13 @@ def cancel(identifier,operator,error=''):
                 now=time.time()
                 c.execute('INSERT INTO r2_programming_attempts VALUES(?,?,?,?,?,?,?,?,?,?,NULL,?)',
                           ('ota-'+identifier,row['pcb'],row['firmware'],'',operator,'ble_ota','error',now,now,row['payload'],error[:1000]))
-            elif error and pcb:   # v1.4.122: la R1 deja constancia del fallo en el historial
+            elif error and pcb:   # v1.4.123: la R1 deja constancia del fallo en el historial
                 target='STM32' if json.loads(row['payload']).get('target')=='stm32' else 'ESP32'
                 db.log_evento('OTA_R1_FALLIDA',None,None,f'{pcb["nombre"]}; {target}; job={identifier}; {error[:300]}',operator,conn=c)
     return dict(cancelled=row['state']!='verified')
 
 
-# ---------------------------------------------------------------- v1.4.122: OTA del STM32 de la R1 por el ESP32
+# ---------------------------------------------------------------- v1.4.123: OTA del STM32 de la R1 por el ESP32
 def stm_container(app,ident,fw_version,hw_list):
     """Imagen .tqtstm versión 2 (igual que laptop/r1_ota.py): cabecera TQTSTM2 + aplicación + identidad."""
     lst=','.join(hw_list)

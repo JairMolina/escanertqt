@@ -19,7 +19,7 @@
     const FIELDS = ['BLK', 'OUT1', 'OUT2', 'OUT3', 'INT1', 'INT2', 'INT3', 'EST1', 'EST2', 'EST3',
         'MOTOR', 'SEN_MOT', 'TIEMPO', 'DBG', 'VIVA', 'TQT', 'ON', 'OFF', 'PB', 'err',
         'RESET', 'VER', 'HW', 'MOV', 'Mensaje', 'IDR', 'MACR', 'ID', 'MAC'];
-    const FIELDS30 = [...FIELDS.slice(0, 24), 'AMP', ...FIELDS.slice(24)];   // v1.4.122: R1 FW 5.0 (corriente del motor)
+    const FIELDS30 = [...FIELDS.slice(0, 24), 'AMP', ...FIELDS.slice(24)];   // v1.4.123: R1 FW 5.0 (corriente del motor)
     const STEP_NAMES = [
         'Restablecer e identificar R1', 'Verificar estado inicial del motor',
         'R1 serial · Primer movimiento', 'R1 serial · Repetición sin movimiento',
@@ -64,7 +64,7 @@
         const found = POST_RE.exec(line);
         if (!found) return null;
         const body = found[1];
-        const m = /^S(29|30)([^\w\s])/.exec(body);   // v1.4.122: S30 = S29 + AMP (R1 FW 5.0)
+        const m = /^S(29|30)([^\w\s])/.exec(body);   // v1.4.123: S30 = S29 + AMP (R1 FW 5.0)
         if (!m) return null;
         const names = m[1] === '29' ? FIELDS : FIELDS30;
         const entries = body.slice(4).split(m[2]);

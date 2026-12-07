@@ -185,7 +185,7 @@
         } }, 'Descartar pendiente');
         const btnOtaCancel = h('button', { class: 'btn', type: 'button', onclick: () => otaController?.abort() }, 'Detener actualización Bluetooth');
         const otaHint = h('p', { class: 'hint', 'aria-live': 'polite' });
-        // v1.4.122: R1 · STM32 por Bluetooth (el ESP32 5.x de la R1 recibe la imagen y la graba por el cargador del STM32)
+        // v1.4.123: R1 · STM32 por Bluetooth (el ESP32 5.x de la R1 recibe la imagen y la graba por el cargador del STM32)
         const stmOtaSelect = h('select', { id: 'esp-r1-stm-fw', class: 'input' });
         const stmOtaHint = h('p', { class: 'hint', 'aria-live': 'polite' });
         const btnStmOta = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => ejecutarOtaStm(false) }, 'Actualizar STM32 por Bluetooth');
@@ -373,7 +373,7 @@
             if (!S.vivo || n !== firmwareRequest) return;
             firmwareLoading = false;
             S.capability = capability?.ok ? capability.data : null;
-            {   // v1.4.122: solo la línea con cargador (perfil 3: 4.9/5.x) se actualiza por Bluetooth
+            {   // v1.4.123: solo la línea con cargador (perfil 3: 4.9/5.x) se actualiza por Bluetooth
                 const prev = stmOtaSelect.value;
                 const items = (stmCat?.ok ? stmCat.data.items : []).filter(f => f.profile === 3);
                 stmOtaSelect.replaceChildren(...items.map(f => h('option', { value: f.id },
@@ -497,7 +497,7 @@
                             if (requireProfile) {
                                 if (!linea.startsWith('TQT_INFO ')) continue;
                                 try { const info = JSON.parse(linea.slice(9));
-                                    // v1.4.122: la R1 responde «nombre» (BLE, el que pone su STM32) y «perfil» (identidad del inventario)
+                                    // v1.4.123: la R1 responde «nombre» (BLE, el que pone su STM32) y «perfil» (identidad del inventario)
                                     mac = extraerMac(info.mac || ''); nombre = info.perfil || info.nombre; hardware = info.hw; firmware = info.fw; otaProtocol = info.ota_protocol || (info.perfil && info.key_id ? 1 : 0); keyId = info.key_id || '';
                                 } catch (e) { continue; }
                                 if (mac) break;
@@ -624,7 +624,7 @@
                 marcarPaso('arranque', 'ok');
                 marcarPaso('mac', 'activo');
                 escribir('Leyendo nombre y MAC por USB…');
-                const conPerfil = esR2 || Boolean(fw.otaProtocol);   // v1.4.122: R1 5.x con OTA se verifica como la R2
+                const conPerfil = esR2 || Boolean(fw.otaProtocol);   // v1.4.123: R1 5.x con OTA se verifica como la R2
                 const leido = await leerMacPorSerial(port, conPerfil); const mac = leido.mac;
                 if (!mac) throw new Error('No se detectó la MAC por USB (sin comunicación). Revisa que soltaste BOOT y reiniciaste; puedes teclearla en «MAC y firmware».');
                 if (conPerfil && fw.nombreBle && leido.nombre !== fw.nombreBle) throw new Error(`Identidad incorrecta: la placa respondió «${leido.nombre || 'sin nombre'}» y se esperaba «${fw.nombreBle}». No se guardó la MAC.`);

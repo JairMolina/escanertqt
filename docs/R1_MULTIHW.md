@@ -1,4 +1,4 @@
-# R1 STM32: línea de firmware multi-HW (4.9 base por J-Link, 5.x por OTA) — v1.4.121 / v1.4.122
+# R1 STM32: línea de firmware multi-HW (4.9 base por J-Link, 5.x por OTA) — v1.4.121 / v1.4.123
 
 Fecha: 2026-12-04. Decisión del titular:
 - La R1 HW 2.0, 3.0 y 4.0 usa el mismo código, porque tiene los mismos pines.
@@ -33,7 +33,7 @@ Fecha: 2026-12-04. Decisión del titular:
 - Al subir un HEX que ya trae el cargador, se rechaza: se sube solo el Release de CubeIDE y la web agrega el cargador.
 - **Agente de la estación:** el agente empaqueta el `tqt_hex.py` de la web al descargarse. Una estación instalada con una versión anterior rechaza los trabajos 4.9 sin grabar nada («perfil no único»). Para grabar la 4.9 hay que **volver a descargar e instalar el agente** desde la web.
 
-## OTA de la R1 por la web (v1.4.122)
+## OTA de la R1 por la web (v1.4.123)
 
 Flujo para una R1 nueva o devuelta (HW 2.0, 3.0 o 4.0), todo desde **Programación › R1**:
 
@@ -53,7 +53,7 @@ Flujo para una R1 nueva o devuelta (HW 2.0, 3.0 o 4.0), todo desde **Programaci�
 Rechazos antes de transferir: ESP32 sin clave de la web, ESP32 4.x, clave/nombre/HW/MAC que no coinciden, imagen del STM32 pendiente en el ESP32, firmware sin cargador (4.4), nonce reutilizado.
 Una falla queda en el historial como `OTA_R1_FALLIDA` (STM32 o ESP32).
 
-## FW 5.0 final (v1.4.122)
+## FW 5.0 final (v1.4.123)
 
 - **Sobrecorriente:** si `PARO_C:1` y el motor se traba, ya no se queda a medio camino: se detiene, avisa (`err 15`, «error al abrir/cerrar») y **regresa al estado de origen** (si abría, vuelve a cerrado; si cerraba, vuelve a abierto). Si el regreso también falla, queda en ERROR con el mensaje de regreso fallido.
 - **AMP:** campo nuevo de la trama de estado, que pasa de **S29 a S30**. Va después de `MOV`, en amperes con un decimal.

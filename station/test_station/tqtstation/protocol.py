@@ -8,7 +8,7 @@ FIELDS = (
     "MOTOR", "SEN_MOT", "TIEMPO", "DBG", "VIVA", "TQT", "ON", "OFF", "PB", "err",
     "RESET", "VER", "HW", "MOV", "Mensaje", "IDR", "MACR", "ID", "MAC",
 )
-# v1.4.122: la R1 FW 5.0 manda S30 = S29 + AMP (corriente del motor en A) después de MOV.
+# v1.4.123: la R1 FW 5.0 manda S30 = S29 + AMP (corriente del motor en A) después de MOV.
 FIELDS30 = FIELDS[:24] + ("AMP",) + FIELDS[24:]
 HELP = {
  "AMP":"Corriente del motor en amperes (FW 5.0). En reposo ~0; en la trama de fin de movimiento, el máximo de ese movimiento.",

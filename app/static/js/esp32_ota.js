@@ -1,5 +1,5 @@
 /* BLE OTA v1. Device protocol is authenticated/encrypted by the server, not by browser-held keys.
-   v1.4.122: también la R1 (ESP32 5.x y, a través de él, el STM32 con imágenes .tqtstm). */
+   v1.4.123: también la R1 (ESP32 5.x y, a través de él, el STM32 con imágenes .tqtstm). */
 (function () {
     'use strict';
     const SERVICE = 'd45a0001-6a76-4e41-9f38-a7043f0ec069';
@@ -198,7 +198,7 @@
     }
     function stmPending() { try { return JSON.parse(sessionStorage.getItem(STM_STORAGE) || 'null'); } catch (_) { return null; } }
     function stmSave(value) { if (value) sessionStorage.setItem(STM_STORAGE, JSON.stringify(value)); else sessionStorage.removeItem(STM_STORAGE); }
-    /* v1.4.122: OTA del STM32 de la R1. El servidor arma la imagen .tqtstm (aplicación del catálogo + identidad de la placa),
+    /* v1.4.123: OTA del STM32 de la R1. El servidor arma la imagen .tqtstm (aplicación del catálogo + identidad de la placa),
        la firma con la clave de la unidad y la cifra; el ESP32 la guarda, la comprueba y la graba por el cargador del STM32. */
     async function executeStm(options, recovery = false) {
         const { pcb, firmwareId, api, signal, stage, progress, committing } = options;

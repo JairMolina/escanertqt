@@ -1262,7 +1262,7 @@
             : fields.ON === "1" && fields.OFF === "1" ? "Conflicto: ambos sensores activos" : "Posición no confirmada por sensores";
       sensors.replaceChildren(
         h("p", { class: "tqt-sensors-summary" }, position),
-        // v1.4.122: la R1 FW 5.0 agrega AMP (S30); se muestra aunque el contrato del agente solo liste los 29 campos
+        // v1.4.123: la R1 FW 5.0 agrega AMP (S30); se muestra aunque el contrato del agente solo liste los 29 campos
         ...[...(contract.fields.length ? contract.fields : Object.keys(fields)), ...(fields.AMP !== undefined && !contract.fields.includes("AMP") && contract.fields.length ? ["AMP"] : [])].map(
           (key) =>
             h(
@@ -1519,8 +1519,10 @@
             "div",
             { class: "row wrap" },
             h("h2", null, "Reporte · " + (report.card || r.inventory.nombre)),
-            button("Imprimir / guardar PDF", () => window.print()),
+            button("Imprimir / guardar PDF", () => imprimirReporte(report.card || r.inventory?.nombre)),
             button("Cerrar reporte", () => reportHost.replaceChildren()),
+            // v1.4.120: versión para cualquier lector (sin comandos, tramas ni LOG)
+            h("button", { class: "btn tqt-btn-externo", type: "button", onclick: () => openExternal(r, report, id) }, "Reporte Externo"),
           ),
           h(
             "p",
@@ -1653,6 +1655,64 @@
             h("a", { class: "btn", href: root + "/log" }, "Descargar LOG"),
           ),
           log,
+        ),
+      );
+      reportHost.tabIndex = -1;
+      reportHost.focus({ preventScroll: true });
+      reportHost.firstElementChild.scrollIntoView({ block: "start" });
+    }
+    // v1.4.120: el PDF se guarda como «Reporte · TQT_R1_V30_0029» (Chrome/Edge toman el nombre del título del documento)
+    function imprimirReporte(nombre) {
+      const previo = document.title;
+      document.title = window.TQTReporteExterno.tituloArchivo(nombre);
+      let hecho = false;
+      const restaurar = () => { if (!hecho) { hecho = true; document.title = previo; } };
+      window.addEventListener("afterprint", restaurar, { once: true });
+      try { window.print(); } finally { setTimeout(restaurar, 1000); }
+    }
+    // v1.4.120: Reporte Externo: lo que hizo el perno/motor en lenguaje sencillo, para cualquier persona
+    function openExternal(r, report, id) {
+      const d = window.TQTReporteExterno.construir(r, report);
+      const ficha = (pares) => h("dl", { class: "tqt-checks" }, ...pares.flatMap(([k, v]) => [h("dt", null, k), h("dd", null, v)]));
+      reportHost.replaceChildren(
+        h(
+          "article",
+          { class: "prog-panel tqt-report tqt-report-ext" },
+          h(
+            "div",
+            { class: "row wrap" },
+            h("h2", null, "Reporte de prueba · " + d.tarjeta),
+            button("Imprimir / guardar PDF", () => imprimirReporte(d.tarjeta)),
+            button("Ver reporte técnico", () => openReport(id)),
+            button("Cerrar reporte", () => reportHost.replaceChildren()),
+          ),
+          h("p", { class: "tqt-ext-res", "data-k": d.k }, h("b", null, d.resultado), d.avance ? " · " + d.avance : ""),
+          h("p", null, d.resumen),
+          ficha([["Tarjeta", d.tarjeta], ["Fecha", d.fecha], ["Duración", d.duracion], ["Realizó la prueba", d.operador],
+            ["Versión de firmware", String(d.firmware)], ["Versión de hardware", String(d.hardware)]]),
+          d.fallo ? h("p", { class: "tqt-ext-fallo" }, d.fallo) : null,
+          d.causa ? h("p", { class: "tqt-ext-fallo" }, d.causa) : null,
+          h("h3", null, "Qué se revisó"),
+          h("p", { class: "hint" }, "La tarjeta abre y cierra un perno con un motor. La prueba lo mueve por cable y por Bluetooth, desde la tarjeta principal (R1) y desde la secundaria (R2), y comprueba que quede en su lugar sin moverse de más."),
+          d.etapas.length
+            ? h(
+                "ol",
+                { class: "tqt-ext-pasos" },
+                ...d.etapas.map((e) =>
+                  h(
+                    "li",
+                    { "data-k": e.k },
+                    h("div", { class: "tqt-ext-top" }, h("b", null, e.titulo), h("span", { class: "tqt-ext-est" }, e.estado + (e.duracion !== "—" ? " · " + e.duracion : ""))),
+                    h("p", null, e.texto),
+                    e.motivo ? h("p", { class: "tqt-ext-motivo" }, "Motivo: " + e.motivo) : null,
+                  ),
+                ),
+              )
+            : h("p", null, "Esta prueba no llegó a registrar sus revisiones."),
+          d.posicionFinal ? h("p", null, d.posicionFinal) : null,
+          h("h3", null, "Observaciones"),
+          d.observaciones.length ? h("ul", null, ...d.observaciones.map((x) => h("li", null, x))) : h("p", null, "Sin observaciones."),
+          h("p", { class: "hint" }, "Este reporte resume la prueba automática de funcionamiento. El detalle técnico lo conserva el área de I+D. El resultado de la prueba no autoriza por sí solo la entrega de la tarjeta."),
         ),
       );
       reportHost.tabIndex = -1;

@@ -517,7 +517,7 @@ S29_FIELDS = (
     "MOTOR", "SEN_MOT", "TIEMPO", "DBG", "VIVA", "TQT", "ON", "OFF", "PB", "err",
     "RESET", "VER", "HW", "MOV", "Mensaje", "IDR", "MACR", "ID", "MAC",
 )
-# v1.4.122: la R1 FW 5.0 manda S30 = S29 + AMP (corriente del motor en A) después de MOV.
+# v1.4.123: la R1 FW 5.0 manda S30 = S29 + AMP (corriente del motor en A) después de MOV.
 S30_FIELDS = S29_FIELDS[:24] + ("AMP",) + S29_FIELDS[24:]
 _POST_RE = re.compile(r'AT\$POST=1,0,"(?P<body>[^"]*)"')
 

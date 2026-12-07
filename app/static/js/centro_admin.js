@@ -255,12 +255,30 @@
             });
         });
     }
+    // v1.4.122: la copia se prepara en segundo plano (una base grande tardaba más que el límite de Cloudflare
+    // y el primer clic fallaba); al estar lista el navegador la baja directo con un enlace de un solo uso.
     function descargarBd(btn) {
-        btn.disabled = true;
-        adm('/api/admin/respaldo/descargar', { raw: true, timeout: 120000 }).then(function (r) {
-            btn.disabled = false;
-            if (!r.ok) { if (r.status !== 401) msg('No se pudo descargar la base: ' + (r.error || r.status), true); return; }
-            r.res.blob().then(function (b) { var n = nombreArchivo(r.res, 'tqt_produccion.db'); descargar(b, n); msg('Descargado: ' + n + '. Contiene datos y cuentas reales: guárdalo en un lugar seguro.', false); });
+        var texto = btn.textContent, t0 = Date.now();
+        var fin = function (m, mal) { btn.disabled = false; btn.textContent = texto; if (m) msg(m, mal); };
+        btn.disabled = true; btn.textContent = 'Preparando copia…';
+        adm('/api/admin/respaldo/preparar', { method: 'POST', timeout: 30000 }).then(function (r) {
+            if (!r.ok) return fin(r.status === 401 ? '' : 'No se pudo preparar la copia: ' + (r.error || r.status), true);
+            var id = r.data.id;
+            var sondear = function () {
+                adm('/api/admin/respaldo/preparar/' + encodeURIComponent(id), { timeout: 30000 }).then(function (e) {
+                    if (!e.ok && e.status !== 0) return fin(e.status === 401 ? '' : 'No se pudo preparar la copia: ' + (e.error || e.status), true);
+                    var d = e.data || {};
+                    if (d.estado === 'error') return fin(d.error || 'No se pudo copiar la base.', true);
+                    if (d.estado === 'lista') {
+                        var a = h('a', { href: '/api/admin/respaldo/archivo/' + encodeURIComponent(id), download: d.nombre || '', style: 'display:none' });
+                        document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 2000);
+                        return fin('Descargando: ' + d.nombre + '. Contiene datos y cuentas reales: guárdalo en un lugar seguro.', false);
+                    }
+                    btn.textContent = 'Preparando copia… ' + Math.round((Date.now() - t0) / 1000) + ' s';
+                    setTimeout(sondear, 1500);
+                });
+            };
+            sondear();
         });
     }
     function bloqueCableR3(d0) {

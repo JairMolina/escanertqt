@@ -97,7 +97,7 @@ class OtaPrepare(BaseModel):
 
 
 class R1DeviceInfo(DeviceInfo):
-    """v1.4.122: el ESP32 de la R1 5.x informa además la versión del STM32 y si guarda una imagen pendiente."""
+    """v1.4.123: el ESP32 de la R1 5.x informa además la versión del STM32 y si guarda una imagen pendiente."""
     stm_fw: str = Field(default='',max_length=15,pattern=r'^(?:\d+(?:\.\d+)*)?$')
     stm_pending: bool = Field(default=False,strict=True)
     stm_ota: int = Field(default=0,ge=0,le=1,strict=True)

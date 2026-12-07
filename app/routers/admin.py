@@ -6,9 +6,12 @@ el nombre del respaldo.
 """
 import logging
 import os
+import secrets
 import shutil
 import sqlite3
 import tempfile
+import threading
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -514,3 +517,68 @@ async def descargar_bd(_: Dict = Depends(admin_requerido)):
     await run_in_threadpool(db.log_evento, "BD_DESCARGADA", None, nombre, "copia completa de la base", "admin")
     return FileResponse(carpeta / nombre, media_type="application/vnd.sqlite3", filename=nombre,
                         background=BackgroundTask(shutil.rmtree, carpeta, True))
+
+
+# v1.4.122: la copia de una base grande (200+ MB) en la Orange Pi tarda más que el límite de Cloudflare (~100 s)
+# antes de enviar el primer byte → el primer clic fallaba (524) y el segundo funcionaba por la caché del disco.
+# Ahora se prepara en segundo plano, la página consulta el estado y el navegador baja el archivo directo
+# (enlace de un solo uso, sin cargar cientos de MB en memoria de la página).
+_COPIAS: Dict[str, Dict[str, Any]] = {}
+_COPIAS_LOCK = threading.Lock()
+_COPIA_TTL_S = 15 * 60
+
+
+def _limpiar_copias() -> None:
+    ahora = time.time()
+    with _COPIAS_LOCK:
+        viejas = [k for k, c in _COPIAS.items() if ahora - c["creado"] > _COPIA_TTL_S]
+        for k in viejas:
+            shutil.rmtree(_COPIAS.pop(k)["carpeta"], ignore_errors=True)
+
+
+def _preparar_copia(cid: str) -> None:
+    c = _COPIAS[cid]
+    try:
+        _copia_bd(c["carpeta"] / c["nombre"])
+        c["estado"] = "lista"
+        db.log_evento("BD_DESCARGADA", None, c["nombre"], "copia completa de la base", "admin")
+    except Exception as e:  # noqa: BLE001 - se informa a la página
+        logger.exception("No se pudo preparar la copia de la base")
+        c["estado"], c["error"] = "error", f"No se pudo copiar la base: {e}"
+
+
+@router.post("/respaldo/preparar", summary="Preparar en segundo plano una copia de la base (solo administración)")
+def preparar_bd(_: Dict = Depends(admin_requerido)):
+    from datetime import datetime
+    _limpiar_copias()
+    with _COPIAS_LOCK:
+        en_curso = next((k for k, c in _COPIAS.items() if c["estado"] == "preparando"), None)
+        if en_curso:
+            return {"id": en_curso, "estado": "preparando"}
+        cid = secrets.token_urlsafe(32)
+        _COPIAS[cid] = {"estado": "preparando", "error": "", "creado": time.time(),
+                        "carpeta": Path(tempfile.mkdtemp(prefix="tqt_bd_")),
+                        "nombre": f"tqt_produccion_{settings.APP_VERSION}_{datetime.now():%Y%m%d-%H%M}.db"}
+    threading.Thread(target=_preparar_copia, args=(cid,), daemon=True, name="copia-bd").start()
+    return {"id": cid, "estado": "preparando"}
+
+
+@router.get("/respaldo/preparar/{cid}", summary="Estado de la copia de la base en preparación")
+def estado_copia_bd(cid: str, _: Dict = Depends(admin_requerido)):
+    c = _COPIAS.get(cid)
+    if not c:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="La copia ya no existe; vuelve a pedirla.")
+    return {"id": cid, "estado": c["estado"], "error": c["error"], "nombre": c["nombre"]}
+
+
+@router.get("/respaldo/archivo/{cid}", summary="Bajar la copia preparada (enlace de un solo uso)")
+def archivo_copia_bd(cid: str):
+    # Sin X-Admin-Token: lo abre el navegador como descarga normal. El id es secreto (256 bits), de un solo uso,
+    # caduca en 15 min y solo lo crea una sesión de administración; además la ruta exige sesión de la app.
+    with _COPIAS_LOCK:
+        c = _COPIAS.get(cid)
+        if not c or c["estado"] != "lista":
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="La copia no está lista o ya se descargó.")
+        _COPIAS.pop(cid)
+    return FileResponse(c["carpeta"] / c["nombre"], media_type="application/vnd.sqlite3", filename=c["nombre"],
+                        background=BackgroundTask(shutil.rmtree, c["carpeta"], True))

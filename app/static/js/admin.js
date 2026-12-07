@@ -205,16 +205,28 @@ document.addEventListener('DOMContentLoaded', () => {
                 h('tbody', null, tipos.map((t) => h('tr', null, h('td', { class: 'mono' }, t), ciclos.map((c) => h('td', { class: 'mono' }, String(inv[t][c] || 0)))))))))); }
         const resp = Array.isArray(d.respaldos) ? d.respaldos : [];
         // v1.3.69: copia completa de la base para restaurarla en otro equipo (p. ej. el Docker local)
+        // v1.4.122: copia preparada en segundo plano (una base grande tardaba más que el límite de Cloudflare
+        // y el primer clic fallaba); al estar lista el navegador la baja directo con un enlace de un solo uso.
         const btnBd = h('button', { class: 'btn', type: 'button', onclick: async () => {
-            btnBd.disabled = true;
-            const r = await adm('/api/admin/respaldo/descargar', { raw: true, timeout: 120000 });
-            btnBd.disabled = false;
-            if (!r.ok) { if (r.status !== 401) toast('No se pudo descargar la base: ' + (r.error || r.status), { kind: 'bad' }); return; }
-            const cd = r.res.headers.get('Content-Disposition') || ''; const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
-            const nombre = m ? decodeURIComponent(m[1]) : 'tqt_produccion.db';
-            const url = URL.createObjectURL(await r.res.blob()); const a = h('a', { href: url, download: nombre, style: 'display:none' }); document.body.append(a); a.click();
-            setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 2000);
-            toast(`Descargado: ${nombre}. Contiene datos y cuentas reales: guárdalo en un lugar seguro.`, { kind: 'ok', ms: 6000 });
+            const texto = btnBd.textContent; const t0 = Date.now();
+            const fin = (m, kind) => { btnBd.disabled = false; btnBd.textContent = texto; if (m) toast(m, { kind, ms: 6000 }); };
+            btnBd.disabled = true; btnBd.textContent = 'Preparando copia…';
+            const r = await adm('/api/admin/respaldo/preparar', { method: 'POST' });
+            if (!r.ok) return fin(r.status === 401 ? '' : 'No se pudo preparar la copia: ' + (r.error || r.status), 'bad');
+            const id = r.data.id;
+            for (;;) {
+                await new Promise((ok) => setTimeout(ok, 1500));
+                const e = await adm('/api/admin/respaldo/preparar/' + encodeURIComponent(id));
+                if (!e.ok && e.status !== 0) return fin(e.status === 401 ? '' : 'No se pudo preparar la copia: ' + (e.error || e.status), 'bad');
+                const d = e.data || {};
+                if (d.estado === 'error') return fin(d.error || 'No se pudo copiar la base.', 'bad');
+                if (d.estado === 'lista') {
+                    const a = h('a', { href: '/api/admin/respaldo/archivo/' + encodeURIComponent(id), download: d.nombre || '', style: 'display:none' });
+                    document.body.append(a); a.click(); setTimeout(() => a.remove(), 2000);
+                    return fin(`Descargando: ${d.nombre}. Contiene datos y cuentas reales: guárdalo en un lugar seguro.`, 'ok');
+                }
+                btnBd.textContent = `Preparando copia… ${Math.round((Date.now() - t0) / 1000)} s`;
+            }
         } }, 'Descargar copia de la base (.db)');
         // v1.4.6: «Cable R3» automático en la DYMO compartida al asignar una R3 a una TQT
         const cr3 = await adm('/api/admin/dymo/cable-r3-auto', { timeout: 8000 });

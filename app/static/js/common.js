@@ -153,8 +153,8 @@
     const SPEEDLOCKER_RE = /^(?:PCB[\s_-]*)?(?:SL|SPEED[\s_-]*LOCKER)(?:[\s_-]*V([0-9]{1,2})(?:[._]([0-9]))?)?[\s_-]+([0-9]{1,4})$/i;
     // v1.4.33: placas Skudo Sigfox (espejo de models._SIGFOX_REGEX; QR PROVISIONAL 'SF-0001' → 'SF-V1-0001').
     const SIGFOX_RE = /^(?:PCB[\s_-]*)?(?:SF|(?:SKUDO[\s_-]*)?SIGFOX)(?:[\s_-]*V([0-9]{1,2})(?:[._]([0-9]))?)?[\s_-]+([0-9]{1,4})$/i;
-    // v1.4.37: placas Caiquén (espejo de models._CAIQUEN_REGEX; QR PROVISIONAL 'CQ-0001' → 'CQ-V1-0001').
-    const CAIQUEN_RE = /^(?:PCB[\s_-]*)?(?:CQ|CAIQU[EÉ]N)(?:[\s_-]*V([0-9]{1,2})(?:[._]([0-9]))?)?[\s_-]+([0-9]{1,4})$/i;
+    // v1.4.37: placas Caiquén (espejo de models._CAIQUEN_REGEX; QR real 'ECUMATICS_V11_0001').
+    const CAIQUEN_RE = /^(?:PCB[\s_-]*)?(?:CQ|CAIQU[EÉ]N|ECUMATICS)(?:[\s_-]*V([0-9]{1,2})(?:[._]([0-9]))?)?[\s_-]+([0-9]{1,4})$/i;
     const esCaiquen = (raw) => { const m = CAIQUEN_RE.exec(String(raw || '').trim()); return !!m && Number(m[1] || 1) > 0 && Number(m[3]) > 0; };
     const esSigfox = (raw) => { const m = SIGFOX_RE.exec(String(raw || '').trim()); return !!m && Number(m[1] || 1) > 0 && Number(m[3]) > 0; };
     const esSpeedlocker = (raw) => { const s = String(raw || '').trim(); const m = SPEEDLOCKER_RE.exec(s); return !esSigfox(s) && !!m && Number(m[1] || 1) > 0 && Number(m[3]) > 0; };

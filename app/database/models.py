@@ -256,11 +256,11 @@ _SIGFOX_REGEX = re.compile(r"^(?:PCB[\s_\-]*)?(?:SF|(?:SKUDO[\s_\-]*)?SIGFOX)(?:
                            re.I | re.A)
 
 
-# v1.4.37: placas Caiquén. QR PROVISIONAL (falta foto del QR real): 'CQ-0001' / 'CQ_0001' → 'CQ-V1-0001'.
+# v1.4.37: placas Caiquén. QR real 'ECUMATICS_V11_0001' → 'CQ-V11-0001'.
 # Acepta también 'CAIQUEN-...' / 'CAIQUÉN-...', tolera '_'/espacios/minúsculas y prefijo 'PCB'; versión opcional = V1 (VERSION_CAIQUEN).
 # Para cambiar el formato basta con esta regex (y su espejo CAIQUEN_RE en static/js/common.js). Grupos: (mayor, menor, serie).
 VERSION_CAIQUEN = "1"   # provisional: sin versión en el QR = V1
-_CAIQUEN_REGEX = re.compile(r"^(?:PCB[\s_\-]*)?(?:CQ|CAIQU[EÉ]N)(?:[\s_\-]*V([0-9]{1,2})(?:[._]([0-9]))?)?[\s_\-]+([0-9]{1,4})$", re.I)
+_CAIQUEN_REGEX = re.compile(r"^(?:PCB[\s_\-]*)?(?:CQ|CAIQU[EÉ]N|ECUMATICS)(?:[\s_\-]*V([0-9]{1,2})(?:[._]([0-9]))?)?[\s_\-]+([0-9]{1,4})$", re.I)
 
 
 def parse_caiquen(texto: Optional[str]) -> Optional[Dict[str, str]]:
