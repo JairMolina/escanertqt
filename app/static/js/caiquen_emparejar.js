@@ -19,8 +19,8 @@
         const bajo = c.toLowerCase();
         const suelta = ((datos && datos.sin_pareja) || []).find((x) => String(x.nombre).toLowerCase() === bajo || String(x.etiqueta || '').toLowerCase() === bajo);
         const par = !suelta && datos && datos.parejas.find((x) => x.pcb && (String(x.pcb.nombre).toLowerCase() === bajo || String(x.pcb.etiqueta || '').toLowerCase() === bajo));
-        if (par) { const t = `${par.pcb.nombre} ya está con el Caiquén 212 ${par.serie}. Deshaz esa pareja primero.`; $('cqEpMsg').textContent = t; P.sonar.dup(); return { ok: false, texto: t }; }
-        sel = suelta ? { pcb: '#' + suelta.id, nombre: suelta.nombre } : { pcb: c, nombre: c };
+        if (par) { const t = `${par.pcb.etiqueta || par.pcb.nombre} ya está con el Caiquén 212 ${par.serie}. Deshaz esa pareja primero.`; $('cqEpMsg').textContent = t; P.sonar.dup(); return { ok: false, texto: t }; }
+        sel = suelta ? { pcb: '#' + suelta.id, nombre: suelta.etiqueta || suelta.nombre } : { pcb: c, nombre: c };
         $('cqEpMsg').textContent = '';
         P.sonar.ok(); pintaSel();
         $('cqEpSerie').focus();
@@ -64,7 +64,7 @@
     function vistaPrevia(p) {
         T.sheet({
             title: `Etiqueta · Caiquén 212 ${p.serie}`,
-            body: [h('div', { class: 'cqep-prev' }, h('img', { src: `/api/caiquen/parejas/${p.id}/etiqueta.svg`, alt: `Etiqueta de ${p.pcb.nombre} con el Caiquén 212 ${p.serie}` }))],
+            body: [h('div', { class: 'cqep-prev' }, h('img', { src: `/api/caiquen/parejas/${p.id}/etiqueta.svg`, alt: `Etiqueta de ${p.pcb.etiqueta || p.pcb.nombre} con el Caiquén 212 ${p.serie}` }))],
             actions: [{ label: 'Cerrar', kind: 'ghost', onClick: () => true }],
         });
     }
@@ -80,7 +80,7 @@
         if (P.soloLectura()) return;
         T.sheet({
             title: `Deshacer la pareja ${p.serie}`,
-            body: [h('p', null, `${p.pcb.nombre} y el Caiquén 212 ${p.serie} quedan sin pareja. La etiqueta ya impresa no se borra.`)],
+            body: [h('p', null, `${p.pcb.etiqueta || p.pcb.nombre} y el Caiquén 212 ${p.serie} quedan sin pareja. La etiqueta ya impresa no se borra.`)],
             actions: [
                 { label: 'Cancelar', kind: 'ghost', onClick: () => true },
                 { label: 'Deshacer pareja', kind: 'danger', icon: 'unlink', onClick: async () => {
@@ -103,14 +103,14 @@
         const dl = $('cqEpLista');
         const v = dl.value;
         dl.replaceChildren(h('option', { value: '' }, `Elegir de la lista sin pareja (${datos.sin_pareja.length})`),
-            ...datos.sin_pareja.map((x) => h('option', { value: String(x.id) }, x.nombre)));
+            ...datos.sin_pareja.map((x) => h('option', { value: String(x.id) }, x.etiqueta || x.nombre)));
         dl.value = v;
         $('cqEpCod').disabled = ro; $('cqEpSerie').disabled = ro; $('cqEpImp').disabled = ro; dl.disabled = ro;
         valida();
         $('cqEpPar').replaceChildren(lista.length
             ? h('ul', { class: 'cqep-lista' }, lista.map((p) => h('li', { class: 'cqep-par' },
                 h('span', { class: 'cqep-serie mono', title: 'Número de serie del Caiquén 212' }, p.serie),
-                h('b', { class: 'mono cqep-tarj' }, p.pcb.nombre),
+                h('b', { class: 'mono cqep-tarj' }, p.pcb.etiqueta || p.pcb.nombre),
                 h('span', { class: 'cqep-meta' }, `${P.fecha(p.creado_en)} · ${p.creado_por || '—'}`),
                 h('span', { class: 'cqep-imp' }, 'Impresa: ' + impresa(p)),
                 h('span', { class: 'cqep-btns' },
@@ -144,7 +144,7 @@
             $('cqEpForm').addEventListener('submit', (e) => { e.preventDefault(); const i = $('cqEpCod'), t = i.value; i.value = ''; leer(t); });
             $('cqEpLista').addEventListener('change', (e) => {
                 const x = datos && datos.sin_pareja.find((p) => String(p.id) === e.target.value);
-                if (x) { sel = { pcb: '#' + x.id, nombre: x.nombre }; $('cqEpMsg').textContent = ''; pintaSel(); $('cqEpSerie').focus(); }
+                if (x) { sel = { pcb: '#' + x.id, nombre: x.etiqueta || x.nombre }; $('cqEpMsg').textContent = ''; pintaSel(); $('cqEpSerie').focus(); }
             });
             const s = $('cqEpSerie');
             s.addEventListener('input', () => { s.value = s.value.replace(/\D/g, '').slice(0, 5); s.removeAttribute('aria-invalid'); valida(); });

@@ -1,5 +1,11 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.125 — 2026-12-07
+
+Caiquén · Emparejar muestra las tarjetas con el nombre de su QR (`ECUMATICS_V11_0001`) en la lista «sin pareja»,
+la tarjeta elegida, la tabla de parejas, la vista previa, los avisos y el modal de deshacer (antes salía el nombre
+interno `CQ-V11-0001`). La etiqueta DYMO ya usaba el nombre ECUMATICS.
+
 ## v1.4.124 — 2026-12-07
 
 Caiquén · sección «Emparejar» (grupo Operación): junta una tarjeta ECUMATICS con un dispositivo Caiquén 212
