@@ -237,6 +237,7 @@ Equipos fabricados y registrados:
             }
             function pintarPanel(enfocar) {
                 const t = st.abierta && st.tars ? st.tars.find((x) => x.id === st.abierta) : null;
+                const panelTop = panel && panel.dataset.t === String(st.abierta) ? panel.scrollTop : 0;   // v1.4.132: mismo detalle -> conserva su scroll
                 if (panel) { panel.remove(); panel = null; }
                 split.dataset.panel = t ? '1' : '';
                 if (!t) return;
@@ -279,7 +280,9 @@ Equipos fabricados y registrados:
                         h('div', { class: 'esc-acc esc-acc-peligro', 'data-escribe': true },
                             h('button', { class: 'btn', type: 'button', onclick: () => noSirve(t) }, icon('alert'), t.no_sirve ? 'Quitar «No sirve»' : 'No sirve…'),
                             h('button', { class: 'btn btn-danger', type: 'button', onclick: () => desemparejar([t.id]) }, icon('unlink'), 'Desemparejar'))));
+                panel.dataset.t = String(t.id);
                 split.append(panel);
+                if (panelTop) panel.scrollTop = panelTop;
                 if (enfocar) panel.focus({ preventScroll: true });
             }
             function abrir(id, enfocar) {

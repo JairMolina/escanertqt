@@ -172,9 +172,15 @@
             if (act.tagName === 'TR' && tr) fila = tr.dataset.k;
             else if (act.classList && act.classList.contains('esc-th')) col = act.dataset.col;
         }
+        // v1.4.132: al refrescar (eventos en vivo) la tabla se rehace; se conserva dónde ibas leyendo (scroll de la tabla y de la página)
+        const prev = host.querySelector('.esc-tw'), top = prev ? prev.scrollTop : 0, left = prev ? prev.scrollLeft : 0;
+        const pag = document.scrollingElement, pagTop = pag ? pag.scrollTop : 0;
         host.replaceChildren(tabla(o));
-        if (fila !== null) { const tr = [...host.querySelectorAll('tr[data-k]')].find((x) => x.dataset.k === fila); if (tr) tr.focus(); }
-        else if (col) { const b = host.querySelector(`.esc-th[data-col="${col}"]`); if (b) b.focus(); }
+        const nueva = host.querySelector('.esc-tw');
+        if (nueva && (top || left)) { nueva.scrollTop = top; nueva.scrollLeft = left; }
+        if (pag && pag.scrollTop !== pagTop) pag.scrollTop = pagTop;
+        if (fila !== null) { const tr = [...host.querySelectorAll('tr[data-k]')].find((x) => x.dataset.k === fila); if (tr) tr.focus({ preventScroll: true }); }
+        else if (col) { const b = host.querySelector(`.esc-th[data-col="${col}"]`); if (b) b.focus({ preventScroll: true }); }
     }
     /** Alterna orden: misma columna invierte, otra empieza ascendente. */
     function alternarOrden(actual, id) { return actual && actual.id === id ? { id, dir: actual.dir === 'asc' ? 'desc' : 'asc' } : { id, dir: 'asc' }; }

@@ -1,5 +1,9 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.132 — 2026-12-08
+
+Monitor: al actualizarse solo (eventos en vivo) las tablas ya no regresan arriba. `util.pintarTabla` conserva el desplazamiento de la tabla (vertical y horizontal) y de la página, y el foco ya no la mueve (`preventScroll`). En Tarjetas, el panel de detalle abierto también conserva su desplazamiento. Aplica a Inventario, Inventario TQTR, Tarjetas y Resumen (`tests/test_monitor_scroll.py`).
+
 ## v1.4.131 — 2026-12-08
 
 Monitor · **Tarjetas**: el «fw x.y» de la R1 y la R2 sale en naranja con un punto cuando la placa tiene un FW anterior al vigente (al pasar el ratón: «Desactualizada: tiene 4.4, vigente 5.0»).
