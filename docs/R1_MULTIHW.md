@@ -73,10 +73,32 @@ Una falla queda en el historial como `OTA_R1_FALLIDA` (STM32 o ESP32).
   - La trama de «abriendo» o «cerrando» sale antes de que arranque el motor, así que no sirve para medir.
 - La web y el agente de la estación aceptan S29 y S30. **Las plataformas externas que lean la trama por posición deben tomar en cuenta el campo nuevo.**
 
+## FW 5.0 con trama S38 (v1.4.127)
+
+La línea sigue siendo 5.0: todavía no se programa ninguna placa en serie.
+
+- **Límite de corriente configurable:** `$SMSG=AMP:n` suma n amperes (0.0 a 6.0) a una base de 4.0 A; `AMP:?` responde `AMP:x.y AMPMAX:x.y`. Un valor no válido responde `err 24` y conserva el límite.
+- **Detección simétrica:** el corte compara contra el cero de corriente medido al arrancar, no contra un cero fijo. Antes, al abrir no cortaba.
+- **Trama S38** = S30 + `AMPMAX`, `DIR`, `CAUSA`, `MS`, `MSPICO`, `MSREF`, `SAL` después de `AMP`, y `CRC` al final.
+  - `CAUSA`: 0 llegó, 1 tiempo límite, 2 sobrecorriente, 3 ya estaba, 4 regresó al origen, 5 falló el regreso, 6 no arrancó.
+  - `MSREF`: la tarjeta aprende el tiempo de cada dirección con 10 movimientos exitosos y lo congela. `MSREF:0` lo borra; `MSREF:?` responde `MSREF:ab,ci,n_ab,n_ci`.
+  - `CRC`: CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF) en hexadecimal, desde la `S` hasta el separador anterior a `CRC`. Se calcula al enviar, porque `Mensaje` cambia en cada reintento.
+- Web, servidor y agente aceptan S29, S30 y S38; **una S38 con CRC incorrecto se descarta**. Pruebas TQT muestra los 38 campos y, al terminar, manda `MSREF:0` para que la tarjeta aprenda la referencia en el vehículo.
+- Comandos agrega `AMP:n`, `AMP:?`, `MSREF:0` y `MSREF:?` (FW 5.0); el catálogo de errores agrega el 24.
+- La trama con el prefijo `AT$POST` mide unos 330 caracteres (peor caso 345). Falta confirmar que el rastreador la acepta completa.
+
+### Prueba física en la 0085 (HW 3.0), 2026-12-08, por COM7
+
+- OTA STM32 por Bluetooth desde la web con el HEX S38; todas las tramas con 38 campos y CRC correcto.
+- `AMP:2.4` → `AMPMAX:6.4`; `AMP:6.1`, `AMP:abc`, `AMP:2.45` y `MSREF:5` → err 24.
+- 11 ciclos: abrir unos 1.52 s a 0.7–0.8 A y cerrar unos 1.67 s a 1.0–1.2 A, `SAL=4`, `CAUSA=0`. `MSREF` quedó en 1532/1673 a los 10 movimientos y no cambió en el 11.
+- Frenado a mano con `PARO_C:1`: al abrir corta con 4.9 A (err 3) y al cerrar con 5.1 A (err 4); en los dos `CAUSA` pasa de 2 a 4 y el perno regresa a su origen. Los movimientos cortados no cuentan para `MSREF`.
+- Quedó con `PARO_C:0`, `AMP:0` y `MSREF:0`.
+
 ## Pendiente
 
-- Prueba física de la OTA desde la web en una HW 3.0 (J-Link 4.9 → ESP32 5.0 serial → STM32 5.0 Bluetooth) y en la 0070 (HW 2.0).
-- Prueba física del regreso al origen y de AMP.
+- Confirmar que el rastreador acepta el `AT$POST` de unos 345 caracteres.
+- Prueba física de la OTA desde la web en la 0070 (HW 2.0).
 - Aprobar las betas 4.9 y 5.0.
 
 ## Evidencia (emulador, sin tarjeta)

@@ -630,6 +630,14 @@ class TestStation:
         finally:
             try: self.ble.disconnect()
             except Exception as exc: self.log('AVISO BLE: '+str(exc))
+            # v1.4.127: con FW 5.0 (S38) se borra el tiempo de referencia aprendido en el banco,
+            # para que la tarjeta lo aprenda de nuevo en el vehículo con sus 10 primeros movimientos.
+            if self.latest is not None and 'MSREF' in self.latest.fields:
+                try:
+                    self.serial.send(serial_action('MSREF_CLEAR')); time.sleep(1.5)
+                    self.log('MSREF:0 enviado: la tarjeta aprenderá el tiempo de referencia en el vehículo.')
+                except Exception as exc:
+                    self.log('AVISO: no se pudo enviar MSREF:0 ('+str(exc)+'); mándalo desde Comandos antes de instalarla.')
             initial = self.identity_status or self.latest
             health = dict(getattr(self.serial, 'health', {}) or {})
             quality = communicate(health)

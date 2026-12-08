@@ -54,6 +54,7 @@ function validateValue(c,value,otherSeparator,format='serial'){
  const choices={sensors:['0','1'],binary:['0','1'],protection:['0','1','?'],mapping:['0','1'],input:['0','1','2','3'],output:['0','1'],blocking:['0','1','2','3','4']};
  if(choices[c.input]&&!choices[c.input].includes(s))return 'Elige uno de los valores documentados.';
  if(c.input==='time'&&(!/^\d+$/.test(s)||Number(s)<0||Number(s)>10))return 'Usa un número entero de 0 a 10.';
+ if(c.input==='amp'&&(!/^\d{1,2}(\.\d)?$/.test(s)||Number(s)>6))return 'Usa un número de 0.0 a 6.0 con un decimal como máximo.';
  if(c.input==='name'){
   if(!s.length)return 'Escribe un nombre. La documentación no confirma el uso de un nombre vacío.';
   if([...s].length>22)return 'El nombre admite hasta 22 caracteres.';
@@ -85,7 +86,7 @@ function compareCommands(commands,from,to){
  return commands.map(c=>({...c,inFrom:c.supported_versions.includes(from),inTo:c.supported_versions.includes(to)}));
 }
 function related(c,value){
- const fixed={0:[27],1:[28],2:[3,4],3:[2],4:[24],7:[8,9,String(value)==='0'?35:34],8:[36,7],9:value==='?'?[8]:[7,8],10:[11,12],11:[10,12],12:[10,11],25:[29],27:[0],28:[1],29:[25],30:[13],31:[13],32:[14],33:[14],34:[7,8],35:[7,8],36:[8]};
+ const fixed={0:[27],1:[28],2:[3,4],3:[2],4:[24],7:[8,9,String(value)==='0'?35:34],8:[36,7],9:value==='?'?[8]:[7,8],10:[11,12],11:[10,12],12:[10,11],25:[29],27:[0],28:[1],29:[25],30:[13],31:[13],32:[14],33:[14],34:[7,8],35:[7,8],36:[8],37:[38,7],38:[37],39:[40],40:[39]};
  if(c.id===13)return value==='0'?[31]:value==='2'?[30]:[];
  if(c.id===14)return value==='0'?[33]:value==='2'?[32]:[];
  if(c.id===5)return [6];
@@ -108,6 +109,8 @@ function technicalNotes(c){
  if(c.id===22)notes.push('Este ajuste controla mensajes de eventos TQT; no es MODO_DEBUG ni la selección de compilación Debug/Release.');
  if(c.id===23)notes.push('Reset reinicia la tarjeta y no es un restablecimiento de fábrica.');
  if(c.id===24)notes.push('Reset_BLE reinicia la alimentación del módulo Bluetooth.');
+ if([37,38].includes(c.id))notes.push('FW5.0: el límite del paro por sobrecorriente es 4.0 A + n (campo AMPMAX de la trama S38). Solo actúa con PARO_C:1. Un valor no válido responde err 24 y conserva el límite anterior.');
+ if([39,40].includes(c.id))notes.push('FW5.0: la tarjeta aprende MSREF con 10 movimientos exitosos por dirección y después lo congela. Los movimientos cortados o que regresan al origen no cuentan.');
  if([25,29].includes(c.id))notes.push('Restablece valores predeterminados y reinicia. Se pierde la configuración personalizada de EEPROM. El comando Reset_44 está documentado en FW4.1, 4.2, 4.3, 4.4 y 5.0.');
  if(c.id===26)notes.push('Es una confirmación del protocolo GPS, no una orden de operador. $OK y OK son las formas documentadas.');
  if(c.id===2)notes.push('El estado general incluye VER, HW, TIEMPO y SEN_MOT, entre otros campos. Usa la versión interna del firmware, no el nombre del archivo HEX.','MOTOR es un campo histórico del estado. No existe un comando $SMSG=MOTOR:... en los parsers revisados.');

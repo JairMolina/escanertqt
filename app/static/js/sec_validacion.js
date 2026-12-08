@@ -461,7 +461,8 @@
     const logPanel = h("details", { class: "tqt-fold tqt-fold-lg tqt-livewrap" },
       h("summary", null, ic("list"), h("h3", null, "Registro de comandos y respuestas (en vivo)"), logCount, ic("chev")), liveLog);
     // v1.4.126: 30 campos (S30 de la R1 FW 5.0 = S29 + AMP); una tarjeta con FW anterior deja AMP en «—»
-    const sensorsPanel = h("section", { class: "prog-panel tqt-card" }, h("h3", null, "Sensores y estados S29/S30"), sensors);
+    // v1.4.127: 38 campos con la S38 (diagnóstico y CRC); con una trama anterior quedan en «—»
+    const sensorsPanel = h("section", { class: "prog-panel tqt-card" }, h("h3", null, "Sensores y estados S29/S30/S38"), sensors);
     host.append(
       h("header", { class: "tqt-page-head" },
         h("span", { class: "tqt-eyebrow" }, "Validación · Banco de pruebas"),
@@ -1253,12 +1254,17 @@
       const at = keys.indexOf("MOV");
       return at < 0 ? [...keys, "AMP"] : [...keys.slice(0, at + 1), "AMP", ...keys.slice(at + 1)];
     }
+    // v1.4.127: unidades de los campos de la S38 que no tienen etiqueta por valor
+    const S38_UNITS = { AMPMAX: "A · límite del paro", MS: "ms del último movimiento", MSPICO: "ms arriba de 2 A", MSREF: "ms de referencia (0 = aprendiendo)", SAL: "cambios de sensores", CRC: "trama verificada" };
     function paintSensors(fields) {
       const labels = {
         ON: { 0: "Cierre inactivo", 1: "Sensor de cierre activo" },
         OFF: { 0: "Apertura inactiva", 1: "Sensor de apertura activo" },
         PB: { 0: "Sistema", 1: "Serial / plataforma", 2: "Bluetooth" },
         TQT: { 0: "En espera", 1: "Abriendo", 2: "Abierto", 3: "Cerrando", 4: "Cerrado", 5: "Error" },
+        // v1.4.127: diagnóstico de la trama S38 (R1 FW 5.0)
+        DIR: { 0: "Sin movimiento", 1: "Abrir", 2: "Cerrar" },
+        CAUSA: { 0: "Llegó", 1: "Tiempo límite", 2: "Sobrecorriente", 3: "Ya estaba", 4: "Regresó al origen", 5: "Falló el regreso", 6: "No arrancó" },
       };
       const position = fields.ON === undefined || fields.OFF === undefined
         ? "Sin lectura S29"
@@ -1273,10 +1279,11 @@
             h(
               "dl",
               { class: "tqt-sensor", title: contract.help[key] || key,
-                "data-error": (key === "err" && ["3", "4"].includes(fields[key])) || (key === "TQT" && fields[key] === "5") ? "true" : "false" },
+                "data-error": (key === "err" && ["3", "4"].includes(fields[key])) || (key === "TQT" && fields[key] === "5") || (key === "CAUSA" && ["1", "2", "5", "6"].includes(fields[key])) ? "true" : "false" },
               h("dt", null, key),
               h("dd", { class: "mono" }, fields[key] ?? "—",
-                h("small", { class: "tqt-state-label" }, key === "err" ? contract.errors[fields[key]] || "Sin lectura" : key === "MOV" ? "Movimientos registrados" : key === "AMP" ? (fields.AMP === undefined ? "Sin dato: FW anterior a 5.0 o agente sin actualizar" : "A · corriente del motor") : labels[key]?.[fields[key]] || "")),
+                h("small", { class: "tqt-state-label" }, key === "err" ? contract.errors[fields[key]] || "Sin lectura" : key === "MOV" ? "Movimientos registrados" : key === "AMP" ? (fields.AMP === undefined ? "Sin dato: FW anterior a 5.0 o agente sin actualizar" : "A · corriente del motor")
+                  : S38_UNITS[key] ? (fields[key] === undefined ? "Sin dato: trama anterior a S38" : S38_UNITS[key]) : labels[key]?.[fields[key]] || "")),
             ),
         ),
       );
@@ -1779,7 +1786,7 @@
         message(e.message, true);
       }
     }
-    fetch("/static/js/test_station_contract.json?v=1426")
+    fetch("/static/js/test_station_contract.json?v=1427")
       .then((r) => r.json())
       .then((d) => {
         contract = d;

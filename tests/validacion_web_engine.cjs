@@ -87,7 +87,25 @@ prueba('protocolo: S29, Lista para usarse y comandos idénticos a protocol.py', 
     assert.strictEqual(I.STEP_NAMES.length, 14);
     const contract = JSON.parse(fs.readFileSync(path.join(__dirname, '../app/static/js/test_station_contract.json'), 'utf8'));
     assert.deepStrictEqual(Array.from(I.STEP_NAMES), contract.step_names);
-    assert.deepStrictEqual(Array.from(I.FIELDS), contract.fields);
+    // v1.4.127: el contrato lista los 38 campos de la S38 (los de la S29 en el mismo orden).
+    assert.deepStrictEqual(Array.from(I.FIELDS38), contract.fields);
+    assert.deepStrictEqual(Array.from(I.FIELDS), contract.fields.filter(k => I.FIELDS.includes(k)));
+    assert.strictEqual(I.serialAction('MSREF_CLEAR'), '$SMSG=MSREF:0\r\n');
+});
+
+prueba('v1.4.127: S38 con CRC correcto se acepta y con CRC incorrecto se descarta', () => {
+    const vals = {};
+    for (const k of I.FIELDS38) vals[k] = '0';
+    Object.assign(vals, { ON: '1', OFF: '0', CAUSA: '4', AMPMAX: '6.4', MSREF: '1673' });
+    const body = 'S38|' + I.FIELDS38.slice(0, -1).map(k => k + ';' + vals[k]).join('|') + '|';
+    let c = 0xFFFF;
+    for (const ch of Buffer.from(body, 'latin1')) { c ^= ch << 8; for (let b = 0; b < 8; b++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; }
+    const crc = c.toString(16).toUpperCase().padStart(4, '0');
+    const st = I.parseStatus('AT$POST=1,0,"' + body + 'CRC;' + crc + '"');
+    assert.ok(st);
+    assert.strictEqual(st.fields.CAUSA, '4'); assert.strictEqual(st.fields.AMPMAX, '6.4'); assert.strictEqual(I.position(st), 'cerrado');
+    assert.strictEqual(I.parseStatus('AT$POST=1,0,"' + body + 'CRC;' + (crc === '0000' ? '0001' : '0000') + '"'), null);
+    assert.strictEqual(I.parseStatus('AT$POST=1,0,"' + body.replace('CAUSA;4', 'CAUSA;2') + 'CRC;' + crc + '"'), null);
 });
 
 prueba('14 etapas aprobadas con RX fragmentado, ACK por trama y eventos con forma del agente', async () => {

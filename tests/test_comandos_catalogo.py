@@ -44,9 +44,9 @@ class TestComandosCatalogo(unittest.TestCase):
     def test_catalog_defaults_and_metadata(self):
         catalog = json.loads((STATIC / 'catalogos/comandos_r1.json').read_text(encoding='utf-8'))
         commands = catalog['commands']
-        self.assertEqual(len(commands), 37)
+        self.assertEqual(len(commands), 41)
         self.assertEqual(len(set(c['id'] for c in commands)), len(commands))
-        self.assertEqual(len(catalog['factory_defaults']), 28)
+        self.assertEqual(len(catalog['factory_defaults']), 30)
         for command in commands:
             self.assertTrue(set(command['supported_versions']) <= set(catalog['firmware_versions']))
             for key in ('title', 'group', 'kind', 'input'):

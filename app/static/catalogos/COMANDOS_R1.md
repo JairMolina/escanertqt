@@ -109,7 +109,7 @@ En FW4.1–4.3 el paro por sobrecorriente se ejecuta en la lógica del motor y n
 
 Los valores de salidas son lógicos y los estados S_ON/S_OFF son iniciales: no determinan el voltaje, cableado ni la posición física del perno. Nombre, MAC e identidad corresponden a cada unidad; no se debe usar la identidad de ejemplo de un proyecto como valor universal.
 
-El JSON conserva los 37 comandos y añade `factory_defaults`, `default_setting_key` y `default_by_version` para relacionar cada comando de configuración con su valor inicial. `null` representa un ajuste no disponible o una acción sin valor propio; `default_note` distingue los casos.
+El JSON conserva los 41 comandos (37 de FW4.4 y 4 de FW5.0) y añade `factory_defaults`, `default_setting_key` y `default_by_version` para relacionar cada comando de configuración con su valor inicial. `null` representa un ajuste no disponible o una acción sin valor propio; `default_note` distingue los casos.
 
 ## Detalles importantes para la web
 
@@ -120,5 +120,19 @@ El JSON conserva los 37 comandos y añade `factory_defaults`, `default_setting_k
 - No existe un comando `$SMSG=MOTOR:...` en los parsers revisados. Que aparezca `MOTOR` en el estado no significa que exista una orden para editarlo.
 - El estado general incluye `VER`, `HW`, `TIEMPO`, `SEN_MOT` y otros datos. La tabla usa la versión interna del firmware, no el nombre del archivo HEX.
 - Los ajustes conservan FW4.4 y esquema EEPROM7. El cambio6→7 conserva campos previos y solo inicializa la nueva protección.
+
+## FW5.0: límite de corriente y trama S38
+
+| Comando | Para qué sirve | Ejemplo y valores |
+|---|---|---|
+| `$SMSG=AMP:n` | Suma n amperes a la base de 4.0 A del paro por sobrecorriente. | `$SMSG=AMP:2.4` → AMPMAX 6.4 A; de 0.0 a 6.0 con un decimal; un valor no válido da err 24 |
+| `$SMSG=AMP:?` | Consulta el ajuste y el límite activo. | Respuesta `AMP:2.4 AMPMAX:6.4` |
+| `$SMSG=MSREF:0` | Borra el tiempo de referencia aprendido. | Respuesta `MSREF:0,0,0,0` |
+| `$SMSG=MSREF:?` | Consulta el tiempo de referencia. | `MSREF:ab,ci,n_ab,n_ci` (ms de apertura y de cierre, muestras; 10 = congelado) |
+
+- La trama S38 agrega después de `AMP`: `AMPMAX` (límite activo en A), `DIR` (1 abrir, 2 cerrar), `CAUSA` (0 llegó, 1 tiempo límite, 2 sobrecorriente, 3 ya estaba, 4 regresó al origen, 5 falló el regreso, 6 no arrancó), `MS` (duración del último movimiento), `MSPICO` (ms en que la corriente pasó de 2 A), `MSREF` (referencia de la dirección del movimiento, 0 mientras aprende) y `SAL` (cambios de los sensores durante el movimiento). Al final va `CRC`: CRC-16/CCITT-FALSE en hexadecimal desde la `S` hasta el separador anterior a `CRC`.
+- Una trama S38 con CRC incorrecto se descarta y no cuenta como evidencia.
+- El banco de pruebas manda `MSREF:0` al terminar, para que la tarjeta aprenda el tiempo de referencia en el vehículo.
+- `AMP` y `MSREF` se guardan en un bloque aparte de la EEPROM (0x0100); `Reset_44` los regresa a 0.
 
 Archivo para incorporar posteriormente a la web: `comandos_r1_por_version.json`. No se modificó la web para integrar esta tabla.

@@ -258,5 +258,49 @@ class S30Tests(unittest.TestCase):
         self.assertIsNone(ts.parse_s29(line29.replace('S29|', 'S30|')))
 
 
+def s38_line(fields, vals, sep='|', spav=';', crc=None):
+    """Trama S38 como la arma el FW 5.0: el CRC cubre desde la 'S' hasta el separador anterior a 'CRC'."""
+    body = 'S38' + sep + sep.join(k + spav + vals[k] for k in fields[:-1]) + sep
+    if crc is None:
+        crc = '%04X' % ts.crc16_ccitt(body.encode())
+    return 'AT$POST=1,0,"' + body + 'CRC' + spav + crc + '"'
+
+
+class S38Tests(unittest.TestCase):
+    """v1.4.127: R1 FW 5.0 con diagnóstico remoto (AMPMAX, DIR, CAUSA, MS, MSPICO, MSREF, SAL) y CRC."""
+
+    def setUp(self):
+        self.vals = {k: '0' for k in ts.S38_FIELDS}
+        self.vals.update(MOV='23', AMP='4.9', AMPMAX='4.0', DIR='1', CAUSA='2', MS='1089', MSPICO='245',
+                         MSREF='1532', SAL='1', Mensaje='3.0')
+
+    def test_crc16_ccitt_false_check_value(self):
+        self.assertEqual(ts.crc16_ccitt(b'123456789'), 0x29B1)
+
+    def test_field_order(self):
+        f30 = ts.S30_FIELDS
+        at = f30.index('AMP') + 1
+        self.assertEqual(ts.S38_FIELDS, f30[:at] + ('AMPMAX', 'DIR', 'CAUSA', 'MS', 'MSPICO', 'MSREF', 'SAL') + f30[at:] + ('CRC',))
+        self.assertEqual(len(ts.S38_FIELDS), 38)
+
+    def test_s38_parsed_with_valid_crc(self):
+        parsed = ts.parse_s29(s38_line(ts.S38_FIELDS, self.vals))
+        self.assertIsNotNone(parsed)
+        self.assertEqual((parsed['CAUSA'], parsed['AMPMAX'], parsed['MSREF'], parsed['MOV']), ('2', '4.0', '1532', '23'))
+
+    def test_s38_with_other_separators(self):
+        self.assertIsNotNone(ts.parse_s29(s38_line(ts.S38_FIELDS, self.vals, sep='#', spav=':')))
+
+    def test_s38_with_bad_crc_or_altered_field_is_rejected(self):
+        line = s38_line(ts.S38_FIELDS, self.vals)
+        self.assertIsNone(ts.parse_s29(s38_line(ts.S38_FIELDS, self.vals, crc='0000')))
+        self.assertIsNone(ts.parse_s29(line.replace('CAUSA;2', 'CAUSA;0')))
+        self.assertIsNone(ts.parse_s29(s38_line(ts.S38_FIELDS, self.vals, crc='ZZZZ')))
+
+    def test_s38_with_missing_field_is_rejected(self):
+        fields = tuple(k for k in ts.S38_FIELDS if k != 'SAL')
+        self.assertIsNone(ts.parse_s29(s38_line(fields, self.vals)))
+
+
 if __name__ == '__main__':
     unittest.main()
