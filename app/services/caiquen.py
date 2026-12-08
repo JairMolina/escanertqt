@@ -133,6 +133,22 @@ def nombre_canonico(version: str, serie: str) -> str:
     return f"CQ-V{version}-{serie}"
 
 
+# v1.4.129: el nombre interno CQ-V11-0004 no se muestra nunca; lo visible es el QR ECUMATICS_V11_0004.
+# La versión se conserva tal cual (V11 = versión 11; V1.1 = 1.1) para que parse_caiquen la lea de vuelta igual.
+_CQ_TXT = re.compile(r"\bCQ-V(\d+(?:\.\d+)?)-(\d{1,9})\b")
+
+
+def ecumatics(nombre: Optional[str]) -> str:
+    """CQ-V11-0004 → ECUMATICS_V11_0004; CQ-V1.1-0002 → ECUMATICS_V1.1_0002. Otro texto se devuelve igual."""
+    m = _CQ_TXT.fullmatch((nombre or "").strip())
+    return f"ECUMATICS_V{m.group(1)}_{m.group(2)}" if m else (nombre or "")
+
+
+def ecu_txt(texto: Optional[str]) -> str:
+    """Reemplaza cualquier CQ-V…-… dentro de un mensaje o detalle por su nombre ECUMATICS."""
+    return _CQ_TXT.sub(lambda m: ecumatics(m.group(0)), texto or "")
+
+
 def _texto(valor: Optional[str], largo: int) -> str:
     return (valor or "").strip()[:largo]
 
@@ -154,7 +170,7 @@ def _fila(c: sqlite3.Connection, pcb_id: int) -> Dict[str, Any]:
     r = c.execute("SELECT * FROM caiquen_pcb WHERE id = ?", (pcb_id,)).fetchone()
     if not r:
         raise NoEncontrada(f"Placa Caiquén con ID {pcb_id} no encontrada.")
-    return dict(r)
+    return _con_etiqueta(dict(r))
 
 
 def _nombre_ocupado(c: sqlite3.Connection, nombre: str, excluir: Iterable[int] = ()) -> bool:
@@ -205,12 +221,12 @@ def escanear(codigo: str, lote: str = "", operador: Optional[str] = None) -> Dic
     with db.transaction() as c:
         fila = c.execute("SELECT * FROM caiquen_pcb WHERE nombre = ?", (p["nombre"],)).fetchone()
         if fila:
-            return {"resultado": "REPETIDA", "mensaje": f"{p['nombre']} ya estaba registrada.", "pcb": dict(fila)}
+            return {"resultado": "REPETIDA", "mensaje": f"{ecumatics(p['nombre'])} ya estaba registrada.", "pcb": _con_etiqueta(dict(fila))}
         cur = c.execute("INSERT INTO caiquen_pcb(nombre, version, serie, codigo_qr, lote, operador) VALUES (?,?,?,?,?,?)",
                         (p["nombre"], p["version"], p["serie"], (codigo or "").strip()[:120], _texto(lote, 60), operador))
         _evento(c, cur.lastrowid, p["nombre"], "RECIBIDA", "Alta por QR", operador)
         fila = _fila(c, cur.lastrowid)
-    return {"resultado": "AGREGADA", "mensaje": f"{p['nombre']} registrada.", "pcb": fila}
+    return {"resultado": "AGREGADA", "mensaje": f"{ecumatics(p['nombre'])} registrada.", "pcb": fila}
 
 
 def alta_manual(version: str, serie: str, lote: str = "", operador: Optional[str] = None) -> Dict[str, Any]:
@@ -228,10 +244,11 @@ def alta_manual(version: str, serie: str, lote: str = "", operador: Optional[str
 
 def _con_etiqueta(fila: Dict[str, Any]) -> Dict[str, Any]:
     """Añade `etiqueta`: el QR ECUMATICS tal como se leyó (ECUMATICS_V11_0001) si todavía corresponde a la
-    placa; si no (alta manual, QR CQ/CAIQUEN antiguo o versión/serie editadas después), el nombre interno."""
+    placa; si no (alta manual, QR CQ/CAIQUEN antiguo o versión/serie editadas después), el ECUMATICS derivado del
+    nombre interno (v1.4.129: nunca CQ)."""
     qr = (fila.get("codigo_qr") or "").strip()
     p = parse_caiquen(qr) if _ECUMATICS.match(qr) else None
-    fila["etiqueta"] = qr if p and p["nombre"] == fila["nombre"] else fila["nombre"]
+    fila["etiqueta"] = qr if p and p["nombre"] == fila["nombre"] else ecumatics(fila["nombre"])
     return fila
 
 
@@ -283,10 +300,18 @@ def por_codigo(codigo: str) -> Dict[str, Any]:
     with db.get_db() as c:
         r = c.execute("SELECT * FROM caiquen_pcb WHERE nombre = ?", (nombre,)).fetchone()
         if not r:
-            raise NoEncontrada(f"{nombre} no está registrada.")
-        eventos = [dict(e) for e in c.execute(
+            raise NoEncontrada(f"{ecumatics(nombre)} no está registrada.")
+        eventos = [_evento_visible(dict(e)) for e in c.execute(
             "SELECT id, accion, detalle, operador, creado_en FROM caiquen_eventos WHERE pcb_id = ? ORDER BY id DESC", (r["id"],))]
-    return {"pcb": dict(r), "eventos": eventos}
+    return {"pcb": _con_etiqueta(dict(r)), "eventos": eventos}
+
+
+def _evento_visible(e: Dict[str, Any]) -> Dict[str, Any]:
+    """v1.4.129: `etiqueta` ECUMATICS del evento (la columna nombre guarda el CQ interno) y detalle sin CQ."""
+    if "nombre" in e:
+        e["etiqueta"] = ecumatics(e["nombre"])
+    e["detalle"] = ecu_txt(e.get("detalle"))
+    return e
 
 
 def poner_firmware(pcb_id: int, firmware: Optional[str], operador: Optional[str] = None) -> Dict[str, Any]:
@@ -421,7 +446,7 @@ def resumen() -> Dict[str, Any]:
                  c.execute("SELECT lote, COUNT(*) FROM caiquen_pcb GROUP BY lote ORDER BY lote")]
         hoy = c.execute("SELECT COUNT(*) FROM caiquen_pcb WHERE date(recibida_en) = date('now','localtime')").fetchone()[0]
         actividad = _actividad(c, 14)
-        ultimos = [dict(r) for r in c.execute(f"SELECT {_COLS_EVENTO} FROM caiquen_eventos ORDER BY id DESC LIMIT 8")]
+        ultimos = [_evento_visible(dict(r)) for r in c.execute(f"SELECT {_COLS_EVENTO} FROM caiquen_eventos ORDER BY id DESC LIMIT 8")]
     return {"total": total, "por_estado": por_estado, "versiones": versiones, "firmwares": firmwares,
             "lotes": lotes, "hoy": hoy, "actividad": actividad, "ultimos": ultimos}
 
@@ -471,7 +496,7 @@ def eventos(accion: Optional[str] = None, q: Optional[str] = None, desde: Option
         where.append("date(creado_en) <= ?"); args.append(h)
     filtro = (" WHERE " + " AND ".join(where)) if where else ""
     with db.get_db() as c:
-        items = [dict(r) for r in c.execute(
+        items = [_evento_visible(dict(r)) for r in c.execute(
             f"SELECT {_COLS_EVENTO} FROM caiquen_eventos{filtro} ORDER BY id DESC LIMIT ? OFFSET ?", (*args, limit, offset))]
         total = c.execute(f"SELECT COUNT(*) FROM caiquen_eventos{filtro}", args).fetchone()[0]
     return {"items": items, "total": total}
@@ -502,9 +527,10 @@ def renombrar_lote(de: str, a: str, operador: Optional[str] = None) -> Dict[str,
     return {"afectadas": len(filas)}
 
 
-COLUMNAS_XLSX = [("Nombre", 18), ("Hardware", 10), ("Serie", 8), ("Firmware", 16), ("Estado", 12), ("Lote", 20),
-                 ("Nota", 30), ("Operador", 26), ("Recibida", 20), ("Programada", 20)]
-COLUMNAS_MOV = [("Fecha", 20), ("Placa", 18), ("Acción", 12), ("Detalle", 40), ("Operador", 26)]
+COLUMNAS_XLSX = [("Tarjeta ECUMATICS", 22), ("Hardware", 10), ("Serie", 8), ("Firmware", 16), ("Estado", 12), ("Lote", 20),
+                 ("Nota", 30), ("Operador", 26), ("Recibida", 20), ("Programada", 20),
+                 ("Caiquén 212 (serie)", 18), ("FW Caiquén 212", 16)]   # v1.4.129: pareja Caiquén 212
+COLUMNAS_MOV = [("Fecha", 20), ("Tarjeta ECUMATICS", 22), ("Acción", 12), ("Detalle", 40), ("Operador", 26)]
 
 
 def exportar_xlsx(q: Optional[str] = None, estado: Optional[str] = None, version: Optional[str] = None,
@@ -517,13 +543,22 @@ def exportar_xlsx(q: Optional[str] = None, estado: Optional[str] = None, version
 
     placas = listar(lote, 1_000_000, q, estado, version, firmware)["items"]
     movs = eventos(limit=2000)["items"]
+    from app.services import caiquen_parejas   # import tardío: caiquen_parejas importa este módulo
+    caiquen_parejas.asegurar()
+    with db.get_db() as c:
+        par = {r["pcb_id"]: (r["serie"], r["fw"] or "") for r in c.execute("SELECT pcb_id, serie, fw FROM caiquen_parejas")}
+    def _texto_plano(fila_xl) -> None:   # sin fórmulas: un texto que empieza con = se guarda como texto, tal cual
+        for celda in fila_xl:
+            if isinstance(celda.value, str) and celda.value[:1] == "=":
+                celda.data_type = "s"
     wb = Workbook()
     ws = wb.active
     ws.title = "Placas"
-    hojas = [(ws, COLUMNAS_XLSX, [[p["nombre"], f"V{p['version']}", p["serie"], p["firmware"] or "", p["estado"], p["lote"],
-                                  p["nota"], p["operador"] or "", p["recibida_en"], p["programada_en"] or ""] for p in placas]),
+    hojas = [(ws, COLUMNAS_XLSX, [[p["etiqueta"], f"V{p['version']}", p["serie"], p["firmware"] or "", p["estado"], p["lote"],
+                                  p["nota"], p["operador"] or "", p["recibida_en"], p["programada_en"] or "",
+                                  *par.get(p["id"], ("", ""))] for p in placas]),
              (wb.create_sheet("Movimientos"), COLUMNAS_MOV,
-              [[e["creado_en"], e["nombre"], e["accion"], e["detalle"], e["operador"] or ""] for e in movs])]
+              [[e["creado_en"], e["etiqueta"], e["accion"], e["detalle"], e["operador"] or ""] for e in movs])]
     for hoja, columnas, filas in hojas:
         hoja.append([t for t, _ in columnas])
         for i, (_, ancho) in enumerate(columnas, start=1):
@@ -531,6 +566,7 @@ def exportar_xlsx(q: Optional[str] = None, estado: Optional[str] = None, version
             hoja.column_dimensions[get_column_letter(i)].width = ancho
         for f in filas:
             hoja.append(f)
+            _texto_plano(hoja[hoja.max_row])
         hoja.freeze_panes = "A2"
     buf = io.BytesIO()
     wb.save(buf)

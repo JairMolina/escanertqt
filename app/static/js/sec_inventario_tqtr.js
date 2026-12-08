@@ -111,7 +111,8 @@
 
             // ---------------------------------------------------------------- armazón: pestañas + acciones
             const panel = h('div', { class: 'itq-panel', role: 'tabpanel', id: 'itqPanel', tabindex: '-1' });
-            const tabs = PESTANAS.map(([k, l]) => h('button', { type: 'button', role: 'tab', id: `itqTab-${k}`, 'aria-controls': 'itqPanel', 'aria-selected': String(st.tab === k), tabindex: st.tab === k ? '0' : '-1', onclick: () => irTab(k) }, l));
+            // v1.4.129: el consultor entra a esta sección; Configuración es solo para editar → se le oculta (data-escribe)
+            const tabs = PESTANAS.map(([k, l]) => h('button', { 'data-escribe': k === 'configuracion' ? '' : null, type: 'button', role: 'tab', id: `itqTab-${k}`, 'aria-controls': 'itqPanel', 'aria-selected': String(st.tab === k), tabindex: st.tab === k ? '0' : '-1', onclick: () => irTab(k) }, l));
             const tablist = h('div', { class: 'itq-tabs', role: 'tablist', 'aria-label': 'Vistas del inventario TQTR' }, tabs);
             tablist.addEventListener('keydown', (e) => {
                 const i = PESTANAS.findIndex(([k]) => k === st.tab); let j = -1;
@@ -123,6 +124,7 @@
             host.append(h('div', { class: 'itq stack' }, h('div', { class: 'esc-bar itq-top' }, tablist, h('div', { class: 'grow' }), bExport, T.botonCorreo(() => ({ tipo: 'inventario_tqtr', titulo: 'Inventario TQTR' })), bNuevo), panel));
 
             function irTab(k) {
+                if (k === 'configuracion' && T.acceso && T.acceso.rol === 'consultor') k = 'dashboard';   // v1.4.129: oculta al consultor (también con flechas)
                 st.tab = k;
                 tabs.forEach((b, i) => { const on = PESTANAS[i][0] === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
                 panel.setAttribute('aria-labelledby', `itqTab-${k}`);
@@ -597,7 +599,7 @@
                     { id: 'costo_armado_mxn', titulo: 'Costo por armado', cls: 'num', cel: (d) => h('span', { class: 'mono', dataset: { fuera: d.incluido && (!d.variante || d.variante === par.producto) ? '' : '1' } }, mxn(d.costo_armado_mxn)) },
                     { id: 'variante', titulo: 'Aplica a', cls: 'c-2', cel: (d) => (!d.incluido ? T.badge('No se suma', 'warn', 'minus') : d.variante ? T.badge(d.variante, d.variante === par.producto ? 'ok' : '', 'tag') : muted('Todos')), valor: (d) => (d.incluido ? d.variante : 'zz') },
                     { id: 'valor_existencia', titulo: 'En existencia', cls: 'num c-2', cel: (d) => h('span', { class: 'mono' }, d.valor_existencia === null ? '—' : mxn(d.valor_existencia)), sort: (x, y) => (x.valor_existencia || 0) - (y.valor_existencia || 0) },
-                    { id: 'acc', titulo: '', sr: 'Acciones', sortable: false, cls: 'act', cel: (d) => h('button', { class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Editar costo de ${d.descripcion}`, onclick: () => editarCosto(d) }, icon('edit'), 'Editar') },
+                    { id: 'acc', titulo: '', sr: 'Acciones', sortable: false, cls: 'act', cel: (d) => h('button', { 'data-escribe': '', class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Editar costo de ${d.descripcion}`, onclick: () => editarCosto(d) }, icon('edit'), 'Editar') },
                 ];
                 const tw = h('div');
                 st.ksort = st.ksort || { id: 'grupo', dir: 'asc' };
@@ -691,7 +693,7 @@
                     { id: 'entrega_dias', titulo: 'Entrega', cel: entrega },
                     { id: 'sugerida', titulo: 'Comprar', cls: 'num', cel: (x) => h('span', { class: 'mono' }, x.sugerida ? fmt(x.sugerida) : '—'), sort: (a, b) => a.sugerida - b.sugerida },
                     { id: 'proveedor', titulo: 'Proveedor', cls: 'c-3', cel: (x) => x.proveedor || muted('—') },
-                    { id: 'acc', titulo: '', sr: 'Acciones', sortable: false, cls: 'act', cel: (x) => h('button', { class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Editar stock mínimo de ${x.descripcion}`, onclick: () => editarStock(x) }, icon('edit'), 'Editar') },
+                    { id: 'acc', titulo: '', sr: 'Acciones', sortable: false, cls: 'act', cel: (x) => h('button', { 'data-escribe': '', class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Editar stock mínimo de ${x.descripcion}`, onclick: () => editarStock(x) }, icon('edit'), 'Editar') },
                 ];
                 const enCamino = sm.items.filter((x) => x.pedido).length, porComprar = comprar.filter((x) => !x.pedido).length;
                 const out = [];
@@ -859,8 +861,8 @@
                                 if (!r.ok) { toast(r.error, { kind: 'bad' }); return; }
                                 toast(`«${x.valor}» ahora ${e.target.selectedOptions[0].textContent.toLowerCase()}`, { kind: 'ok' }); st.conf = null; st.dash = null; cargar();
                             }) : null,
-                            h('button', { class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Renombrar ${x.valor}`, onclick: () => renombrar(x) }, icon('edit')),
-                            h('button', { class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Quitar ${x.valor}`, onclick: () => quitar(`${B}/configuracion/${x.id}`, x.valor) }, icon('trash'))))),
+                            h('button', { 'data-escribe': '', class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Renombrar ${x.valor}`, onclick: () => renombrar(x) }, icon('edit')),
+                            h('button', { 'data-escribe': '', class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Quitar ${x.valor}`, onclick: () => quitar(`${B}/configuracion/${x.id}`, x.valor) }, icon('trash'))))),
                         h('div', { class: 'row' }, inp, ef, h('button', { 'data-escribe': '', class: 'btn', type: 'button', onclick: agregar }, icon('plus'), 'Agregar')));
                 });
                 // valores de efecto en los selects de movimiento
@@ -877,7 +879,7 @@
                 const productos = h('section', { class: 'esc-card' }, h('div', { class: 'esc-h' }, h('h2', null, 'Productos finales')),
                     h('p', { class: 'muted' }, 'Una salida de un producto final descuenta de cada componente la cantidad de su BOM.'),
                     h('ul', { class: 'itq-lista' }, st.conf.productos.map((p) => h('li', null, h('span', { class: 'grow' }, p.nombre),
-                        h('button', { class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Quitar ${p.nombre}`, onclick: () => quitar(`${B}/productos/${p.id}`, p.nombre) }, icon('trash'))))),
+                        h('button', { 'data-escribe': '', class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Quitar ${p.nombre}`, onclick: () => quitar(`${B}/productos/${p.id}`, p.nombre) }, icon('trash'))))),
                     h('div', { class: 'row' }, pin, h('button', { 'data-escribe': '', class: 'btn', type: 'button', onclick: unaVez(addProd) }, icon('plus'), 'Agregar')));
                 const reglas = h('section', { class: 'esc-card' }, h('div', { class: 'esc-h' }, h('h2', null, 'Reglas de inventario')),
                     h('dl', { class: 'itq-reglas' }, (cat.regla || []).map((r) => [h('dt', null, r.valor), h('dd', null, r.descripcion)])));

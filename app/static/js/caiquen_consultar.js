@@ -4,8 +4,8 @@
 (function () {
     'use strict';
     const T = window.TQT, P = window.CQ;
-    const { h, icon } = T;
-    const ACCION = { RECIBIDA: 'Recibida', PROGRAMADA: 'Programada', EDITADA: 'Editada', ELIMINADA: 'Eliminada', MASA: 'Cambio en masa' };
+    const { h, icon, api } = T;
+    const ACCION = { RECIBIDA: 'Recibida', PROGRAMADA: 'Programada', EDITADA: 'Editada', ELIMINADA: 'Eliminada', MASA: 'Cambio en masa', emparejada: 'Emparejada', desemparejada: 'Desemparejada', fw_caiquen: 'FW del Caiquén 212' };
     let sec = null, ui = {}, ultimo = '', seq = 0;
 
     function inicial() {
@@ -22,31 +22,40 @@
         ultimo = codigo; const n = ++seq;
         P.cam.bloquear();
         ui.res.setAttribute('aria-busy', 'true');
-        ui.res.replaceChildren(h('div', { class: 'tp-carga' }, h('span', { class: 'tp-giro', 'aria-hidden': 'true' }), 'Buscando ' + codigo + '…'));
+        ui.res.replaceChildren(h('div', { class: 'tp-carga' }, h('span', { class: 'tp-giro', 'aria-hidden': 'true' }), 'Buscando ' + P.ecumatics(codigo) + '…'));
         const r = await P.porCodigo(codigo);
-        if (n !== seq) return { ok: true, texto: 'Consultando ' + codigo };   // llegó otra búsqueda
+        if (n !== seq) return { ok: true, texto: 'Consultando ' + P.ecumatics(codigo) };   // llegó otra búsqueda
         P.cam.liberar(); ui.res.removeAttribute('aria-busy');
         if (r.status === 404) {
             P.sonar.mal();
-            ui.res.replaceChildren(h('div', { class: 'c-vacio' }, icon('alert'), h('b', null, `${codigo} no está registrada`),
+            ui.res.replaceChildren(h('div', { class: 'c-vacio' }, icon('alert'), h('b', null, `${P.ecumatics(codigo)} no está registrada`),
                 h('span', null, 'Revisa la serie o regístrala en Recibir si es una placa nueva.'),
                 P.soloLectura() ? null : h('button', { class: 'btn', type: 'button', onclick: () => P.abrir('recibir') }, icon('recibir'), 'Ir a Recibir')));
-            return { ok: false, texto: `${codigo} no está registrada en Caiquén` };
+            return { ok: false, texto: `${P.ecumatics(codigo)} no está registrada en Caiquén` };
         }
         if (!r.ok) { P.sonar.mal(); ui.res.replaceChildren(P.error((r.error || 'No se pudo consultar la placa.') + ' Revisa la conexión.', () => buscar(ultimo))); return { ok: false, texto: r.error || 'No se pudo consultar la placa' }; }
         P.sonar.ok();
         ficha(r.data.pcb, r.data.eventos || []);
-        return { ok: true, texto: `Ficha de ${r.data.pcb.nombre} abierta` };
+        pareja(r.data.pcb.id, n);
+        return { ok: true, texto: `Ficha de ${P.ecu(r.data.pcb)} abierta` };
     }
 
     function dato(t, v, mono) { return h('div', null, h('dt', null, t), h('dd', { class: mono ? 'mono' : null }, v == null || v === '' ? '—' : v)); }
+
+    /** v1.4.129: Caiquén 212 emparejado (serie y FW) dentro de la ficha. */
+    async function pareja(id, n) {
+        const r = await api(`/api/caiquen/pcb/${id}/pareja`);
+        const dl = ui.res.querySelector('.c-datos');
+        if (n !== seq || !r.ok || !r.data || !dl) return;
+        dl.append(dato('Caiquén 212', r.data.serie, true), dato('FW del Caiquén 212', r.data.fw || 'Sin dato', true));
+    }
 
     function ficha(p, eventos) {
         const evs = eventos.slice().sort((a, b) => String(b.creado_en || '').localeCompare(String(a.creado_en || '')));
         ui.res.replaceChildren(
             h('article', { class: 'c-ficha', dataset: { estado: p.estado || '' }, 'aria-labelledby': 'cNom' },
                 h('header', { class: 'c-cab' },
-                    h('h2', { class: 'c-nom mono', id: 'cNom' }, p.nombre),
+                    h('h2', { class: 'c-nom mono', id: 'cNom' }, P.ecu(p)),
                     P.estadoBadge(p.estado)),
                 h('dl', { class: 'c-datos' },
                     dato('Hardware', P.hw(p.version), true),
@@ -82,7 +91,7 @@
                 buscar(ui.cod.value);
             } }, h('div', { class: 'field' }, h('label', { for: 'cCod' }, 'Placa'),
                 h('div', { class: 'man-fila' }, ui.cod, h('button', { class: 'btn', type: 'submit' }, icon('search'), 'Consultar')),
-                h('p', { class: 'ayuda', id: 'cCodAy' }, 'QR (ECUMATICS_V11_0004), nombre (CQ-V11-0004) o solo la serie de una V1.')));
+                h('p', { class: 'ayuda', id: 'cCodAy' }, 'QR (ECUMATICS_V11_0004) o solo la serie de una V1.')));
             el.querySelector('#cLado').replaceChildren(f, ui.res);
             inicial();
             document.addEventListener('caiquen:cambio', () => { if (sec.hidden && ultimo && ui.res.querySelector('.c-ficha')) ui.stale = true; });   // se refresca al volver

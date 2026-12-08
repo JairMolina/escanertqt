@@ -16,6 +16,14 @@ from app.services import materiales as mat
 XLSX_MAX = 5 * 1024 * 1024
 
 
+def _disposicion(nombre: str) -> str:
+    """v1.4.129: «Caiquén» rompía la cabecera (no es latin-1 seguro → la descarga fallaba). ASCII + filename* UTF-8."""
+    import unicodedata
+    from urllib.parse import quote
+    ascii_ = unicodedata.normalize("NFKD", nombre).encode("ascii", "ignore").decode()
+    return f"attachment; filename=\"{ascii_}\"; filename*=UTF-8''{quote(nombre)}"
+
+
 class ComponenteIn(BaseModel):
     tarjeta: Optional[str] = Field(None, max_length=40)
     categoria: Optional[str] = Field(None, max_length=120)
@@ -94,7 +102,7 @@ def _router(slug: str) -> APIRouter:
         datos = await _ejecutar(svc.exportar_xlsx, slug)
         nombre = f"Cotizador_{svc.MODULOS_COSTEO[slug]['nombre'].replace(' ', '')}_{datetime.now():%Y%m%d}.xlsx"
         return Response(datos, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        headers={"Content-Disposition": f'attachment; filename="{nombre}"'})
+                        headers={"Content-Disposition": _disposicion(nombre)})
 
     @r.patch("/{cid}", summary="Editar un material")
     async def editar(cid: int, body: ComponenteIn):

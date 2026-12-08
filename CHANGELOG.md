@@ -1,5 +1,25 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.129 — 2026-12-08
+
+Caiquén · **Emparejar**: firmware del Caiquén 212.
+- Campo opcional «Firmware del Caiquén 212» al emparejar (hasta 40 caracteres: letras, números, punto, guion o +).
+- En la lista de parejas se ve «FW …» y el botón **FW** lo pone, cambia o quita (`PUT /api/caiquen/parejas/{id}/fw`). El buscador también encuentra por FW.
+- **Consultar** muestra en la ficha de la tarjeta ECUMATICS el Caiquén 212 emparejado y su FW (`GET /api/caiquen/pcb/{id}/pareja`).
+- Cada cambio de FW queda en el historial (evento `fw_caiquen`). Columna `fw` nueva en `caiquen_parejas` (se añade sola).
+
+Caiquén · **siempre ECUMATICS, nunca CQ**: el nombre interno `CQ-V11-0004` ya no se muestra en ninguna vista, aviso, historial, movimiento ni Excel; se ve `ECUMATICS_V11_0004` (QR leído o derivado para altas manuales; `caiquen.ecumatics()` y `CQ.ecumatics()`). La búsqueda sigue aceptando CQ, ECUMATICS o la serie; la BD no cambia.
+- Excel de Caiquén: primera columna «Tarjeta ECUMATICS» y nuevas «Caiquén 212 (serie)» y «FW Caiquén 212»; Movimientos con ECUMATICS; un texto que empieza con «=» se guarda como texto, no como fórmula (`tests/test_caiquen_ecumatics.py`).
+
+Roles · **el consultor descarga los Excel de todos los módulos** (revisado con `tests/test_consultor_descargas.py`: Escáner TQT, reporte de Tarjetas, Inventario TQTR, Impresora, TPMS, AntiJammer, SpeedLocker, Sigfox, Caiquén y Costos de cada uno).
+- Consola: el consultor ya entra a **Inventario TQTR** (solo lectura) para descargar su Excel; los botones de Configuración se le ocultan.
+- Costos de Caiquén: la descarga fallaba con cualquier rol por la «é» del nombre del archivo; ahora la cabecera lleva nombre ASCII + `filename*` UTF-8.
+
+Administración · **«Descargar copia de la base (.db)» con barra de progreso y tiempo restante** (`static/js/descarga_bd.js`, en /admin y en el centro de administración del portal).
+- Preparación: `GET /api/admin/respaldo/preparar/{id}` devuelve `fase`, `pct`, `faltan_s` y `bytes`. La verificación de integridad no informa avance: se estima como 0.8 × lo que tardó la copia.
+- Descarga: en Chrome/Edge se elige dónde guardar al hacer clic y el archivo se escribe a disco por partes, con MB, velocidad y tiempo restante. En otros navegadores la descarga la muestra el propio navegador.
+- Validación multiagente (Haiku backend, Sonnet frontend y seguridad, Opus visual): copia en un solo paso (por bloques se reiniciaba con escrituras concurrentes; el avance se mide por el tamaño del destino); columna `fw` migrada por ruta de BD; FW en su propia fila en móvil; sin `.db` vacío si falla; hora de las parejas en hora local; el consultor no ve Configuración ni «Editar» de Costos/Stock en Inventario TQTR.
+
 ## v1.4.126 — 2026-12-07
 
 Programación · **TQT R1 en dos partes**: pestañas «STM32 · cable o Bluetooth» y «ESP32 · cable o Bluetooth». La R1 elegida se conserva al cambiar de pestaña.

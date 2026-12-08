@@ -492,11 +492,20 @@ async def export_excel(
 
 
 # v1.3.69: descarga de una copia consistente de la base (backup en caliente, incluye el WAL) para restaurarla en otro equipo
-def _copia_bd(destino: Path) -> None:
+def _copia_bd(destino: Path, avance: Optional[Dict[str, Any]] = None) -> None:
+    """`avance` (v1.4.129): si se da, se va llenando con fase, páginas copiadas/total y tiempos para la barra de progreso."""
     src = sqlite3.connect(str(settings.DB_PATH))
     dst = sqlite3.connect(str(destino))
     try:
-        src.backup(dst)
+        if avance is None:
+            src.backup(dst)
+        else:
+            # Un solo paso (como sin avance): por bloques, SQLite reinicia la copia cada vez que otra conexión escribe
+            # y con uso intenso no terminaba. El avance se mide por lo que va creciendo el archivo destino.
+            tam = src.execute("PRAGMA page_count").fetchone()[0] * src.execute("PRAGMA page_size").fetchone()[0]
+            avance.update(fase="copiando", t_copia=time.time(), total=tam, destino=str(destino))
+            src.backup(dst)
+            avance.update(fase="verificando", t_verif=time.time())
         if dst.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
             raise RuntimeError("La copia no pasó la verificación de integridad.")
     finally:
@@ -539,8 +548,9 @@ def _limpiar_copias() -> None:
 def _preparar_copia(cid: str) -> None:
     c = _COPIAS[cid]
     try:
-        _copia_bd(c["carpeta"] / c["nombre"])
+        _copia_bd(c["carpeta"] / c["nombre"], c["avance"])
         c["estado"] = "lista"
+        c["bytes"] = (c["carpeta"] / c["nombre"]).stat().st_size
         db.log_evento("BD_DESCARGADA", None, c["nombre"], "copia completa de la base", "admin")
     except Exception as e:  # noqa: BLE001 - se informa a la página
         logger.exception("No se pudo preparar la copia de la base")
@@ -557,7 +567,7 @@ def preparar_bd(_: Dict = Depends(admin_requerido)):
             return {"id": en_curso, "estado": "preparando"}
         cid = secrets.token_urlsafe(32)
         _COPIAS[cid] = {"estado": "preparando", "error": "", "creado": time.time(),
-                        "carpeta": Path(tempfile.mkdtemp(prefix="tqt_bd_")),
+                        "carpeta": Path(tempfile.mkdtemp(prefix="tqt_bd_")), "avance": {"fase": "iniciando"}, "bytes": 0,
                         "nombre": f"tqt_produccion_{settings.APP_VERSION}_{datetime.now():%Y%m%d-%H%M}.db"}
     threading.Thread(target=_preparar_copia, args=(cid,), daemon=True, name="copia-bd").start()
     return {"id": cid, "estado": "preparando"}
@@ -568,7 +578,29 @@ def estado_copia_bd(cid: str, _: Dict = Depends(admin_requerido)):
     c = _COPIAS.get(cid)
     if not c:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="La copia ya no existe; vuelve a pedirla.")
-    return {"id": cid, "estado": c["estado"], "error": c["error"], "nombre": c["nombre"]}
+    return {"id": cid, "estado": c["estado"], "error": c["error"], "nombre": c["nombre"], "bytes": c.get("bytes", 0),
+            **_progreso(c.get("avance") or {})}
+
+
+def _progreso(a: Dict[str, Any]) -> Dict[str, Any]:
+    """v1.4.129: porcentaje y segundos restantes estimados de la preparación (copia ≈ 60 % por tamaño del destino,
+    verificación ≈ 40 %).
+    La verificación (integrity_check) no informa avance: se estima como 0.8 × lo que tardó la copia."""
+    ahora, fase = time.time(), a.get("fase", "iniciando")
+    tot = a.get("total") or 0
+    try:
+        hechas = min(os.path.getsize(a["destino"]), tot) if fase == "copiando" else 0
+    except (KeyError, OSError):
+        hechas = 0
+    if fase == "copiando" and tot and hechas:
+        trans = ahora - a["t_copia"]
+        resto = trans / hechas * (tot - hechas)
+        return {"fase": fase, "pct": round(60 * hechas / tot, 1), "faltan_s": round(resto + 0.8 * (trans + resto), 1)}
+    if fase == "verificando" and "t_verif" in a and "t_copia" in a:
+        esperado = max(0.8 * (a["t_verif"] - a["t_copia"]), 0.5)
+        trans = ahora - a["t_verif"]
+        return {"fase": fase, "pct": round(60 + 39 * min(trans / esperado, 1), 1), "faltan_s": round(max(esperado - trans, 0), 1)}
+    return {"fase": fase, "pct": 0, "faltan_s": None}
 
 
 @router.get("/respaldo/archivo/{cid}", summary="Bajar la copia preparada (enlace de un solo uso)")

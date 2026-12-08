@@ -71,7 +71,7 @@
             return { ok: false, texto: msg };
         }
         const d = r.data || {}, [k, txt] = RES[d.resultado] || ['bad', ''];
-        const texto = d.pcb ? `${d.pcb.nombre} · ${txt}${d.pcb.lote ? ' · lote ' + d.pcb.lote : ''}` : (d.mensaje || 'Código no válido');
+        const texto = d.pcb ? `${P.ecu(d.pcb)} · ${txt}${d.pcb.lote ? ' · lote ' + d.pcb.lote : ''}` : (d.mensaje || 'Código no válido');
         if (vigente) { pintaEstado(k, texto); if (k === 'bad') P.sonar.mal(); }
         if (d.resultado === 'AGREGADA') { P.cambio(); }
         return { ok: k !== 'bad', texto };

@@ -68,8 +68,8 @@
                 ? h('ol', { class: 'd-feed' }, evs.map((e) => h('li', null,
                     h('span', { class: 'd-feed-a' }, ACCION[e.accion] || e.accion || 'Evento'),
                     e.nombre && e.accion !== 'ELIMINADA'
-                        ? h('button', { class: 'i-nom mono', type: 'button', onclick: () => P.abrir('consultar', e.nombre) }, e.nombre)
-                        : h('span', { class: 'mono' }, e.nombre || ''),
+                        ? h('button', { class: 'i-nom mono', type: 'button', onclick: () => P.abrir('consultar', e.nombre) }, P.ecu(e))
+                        : h('span', { class: 'mono' }, P.ecu(e)),
                     e.detalle ? h('span', { class: 'd-feed-d' }, e.detalle) : null,
                     h('span', { class: 'd-feed-m' }, P.fecha(e.creado_en) + (e.operador ? ' · ' + e.operador : '')))))
                 : h('p', { class: 'hist-vacio' }, 'Todavía no hay movimientos.'));

@@ -26,7 +26,7 @@
         const enFalla = p.estado === 'FALLA';
         ui.falla.lastChild.textContent = enFalla ? 'Quitar falla' : 'Marcar falla';
         ui.placa.replaceChildren(...[   // replaceChildren no ignora null: se filtra
-            h('div', { class: 'p-cab' }, h('b', { class: 'p-nom mono' }, p.nombre), P.estadoBadge(p.estado)),
+            h('div', { class: 'p-cab' }, h('b', { class: 'p-nom mono' }, P.ecu(p)), P.estadoBadge(p.estado)),
             h('dl', { class: 'p-datos' },
                 h('div', null, h('dt', null, 'Hardware'), h('dd', { class: 'mono' }, P.hw(p.version))),
                 h('div', null, h('dt', null, 'Firmware actual'), h('dd', { class: 'mono' }, p.firmware || 'Sin firmware')),
@@ -37,7 +37,7 @@
     function pintaSesion() {
         ui.sesN.textContent = st.sesion.length ? `(${st.sesion.length})` : '';
         ui.sesLista.replaceChildren(...st.sesion.slice(0, 15).map((x) => h('li', null,
-            h('span', { class: 'cod mono' }, x.nombre), h('span', { class: 'meta mono' }, x.firmware))));
+            h('span', { class: 'cod mono' }, P.ecumatics(x.nombre)), h('span', { class: 'meta mono' }, x.firmware))));
         ui.sesVacio.hidden = st.sesion.length > 0;
     }
 
@@ -45,13 +45,13 @@
         const codigo = P.normal(texto);
         if (!codigo || st.ocupado) return;
         st.ocupado = true; st.placa = null; pintaPlaca();
-        aviso('', 'Buscando ' + codigo + '…');
+        aviso('', 'Buscando ' + P.ecumatics(codigo) + '…');
         P.cam.bloquear();
         const r = await P.porCodigo(codigo);
         st.ocupado = false; P.cam.liberar();
         if (r.status === 404) {
             P.sonar.mal(); pintaPlaca();
-            aviso('bad', `${codigo} no está registrada. Regístrala primero en Recibir.`);
+            aviso('bad', `${P.ecumatics(codigo)} no está registrada. Regístrala primero en Recibir.`);
             ui.placa.replaceChildren(h('div', { class: 'p-vacio' }, h('span', null, 'Placa no encontrada.'),
                 h('button', { class: 'btn btn-sm', type: 'button', onclick: () => P.abrir('recibir') }, icon('recibir'), 'Ir a Recibir')));
             return;
@@ -64,7 +64,7 @@
         st.placa = r.data.pcb; pintaPlaca();
         if (ui.lote.checked && ui.fw.value.trim()) { await guardar(); return; }
         P.sonar.ok();
-        aviso('', `${st.placa.nombre} lista. Revisa el firmware y guarda.`);
+        aviso('', `${P.ecu(st.placa)} lista. Revisa el firmware y guarda.`);
         ui.fw.focus({ preventScroll: true });
     }
 
@@ -80,7 +80,7 @@
         st.placa = (r.data && r.data.pcb) || Object.assign({}, p, { firmware: fw });
         st.sesion = [{ nombre: st.placa.nombre, firmware: fw }].concat(st.sesion.filter((x) => x.nombre !== st.placa.nombre));
         P.sonar.ok(); P.cam.destello('ok');
-        aviso('ok', `${st.placa.nombre} programada con ${fw}.${ui.lote.checked ? ' Escanea la siguiente.' : ''}`);
+        aviso('ok', `${P.ecu(st.placa)} programada con ${fw}.${ui.lote.checked ? ' Escanea la siguiente.' : ''}`);
         pintaPlaca(); pintaSesion(); P.cambio();
         ui.cod.value = '';
     }
@@ -90,23 +90,23 @@
         if (!p) return;
         if (p.estado === 'FALLA') {
             const destino = p.firmware ? 'PROGRAMADA' : 'RECIBIDA';
-            return parchar(p, { estado: destino }, `${p.nombre} ya no está en falla (${P.ESTADOS[destino].txt.toLowerCase()}).`);
+            return parchar(p, { estado: destino }, `${P.ecu(p)} ya no está en falla (${P.ESTADOS[destino].txt.toLowerCase()}).`);
         }
         const nota = h('textarea', { class: 'input', id: 'pfNota', rows: '3', maxlength: '300' });
         const err = h('p', { class: 'hoja-err', role: 'alert' });
         T.sheet({
             title: 'Marcar falla',
             body: [
-                h('p', null, `${p.nombre} quedará en estado Falla y dejará de contar como lista.`),
+                h('p', null, `${P.ecu(p)} quedará en estado Falla y dejará de contar como lista.`),
                 h('div', { class: 'field' }, h('label', { for: 'pfNota' }, 'Qué falló (opcional)'), nota),
                 err,
             ],
             actions: [
                 { label: 'Cancelar', kind: 'ghost', onClick: () => true },
-                { label: `Marcar ${p.nombre} como falla`, kind: 'danger', icon: 'alert', onClick: async () => {
+                { label: `Marcar ${P.ecu(p)} como falla`, kind: 'danger', icon: 'alert', onClick: async () => {
                     const body = { estado: 'FALLA' };
                     if (nota.value.trim()) body.nota = nota.value.trim();
-                    const ok = await parchar(p, body, `${p.nombre} marcada como falla.`);
+                    const ok = await parchar(p, body, `${P.ecu(p)} marcada como falla.`);
                     if (!ok) { err.textContent = 'No se pudo marcar la falla. Revisa la conexión e inténtalo otra vez.'; return false; }
                     return true;
                 } },
@@ -147,7 +147,7 @@
         } },
         h('div', { class: 'field' }, h('label', { for: 'pCod' }, 'Placa'),
             h('div', { class: 'man-fila' }, ui.cod, h('button', { class: 'btn', type: 'submit' }, icon('search'), 'Buscar')),
-            h('p', { class: 'ayuda', id: 'pCodAy' }, 'QR (ECUMATICS_V11_0004), nombre (CQ-V11-0004) o solo la serie de una V1.')));
+            h('p', { class: 'ayuda', id: 'pCodAy' }, 'QR (ECUMATICS_V11_0004) o solo la serie de una V1.')));
 
         const fGuardar = h('form', { class: 'p-fw', id: 'pForm', novalidate: true, onsubmit: (e) => { e.preventDefault(); guardar(); } },
             h('div', { class: 'field' }, h('label', { for: 'pFw' }, 'Firmware'), ui.fw,

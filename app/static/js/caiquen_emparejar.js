@@ -1,7 +1,7 @@
 /* caiquen_emparejar.js - Emparejar (v1.4.124): una tarjeta ECUMATICS (placa de Caiquén) + un «Caiquén 212» de B-Electronics
  * (solo se teclea su número de serie de 5 dígitos). Al emparejar se imprime una etiqueta DYMO con QR.
  * API: GET/POST /api/caiquen/parejas · DELETE /parejas/{id} · GET /parejas/{id}/etiqueta.svg · POST /parejas/{id}/imprimir
- *      · GET /api/caiquen/etiquetas/estado */
+ *      · PUT /parejas/{id}/fw (v1.4.129, firmware del Caiquén 212) · GET /api/caiquen/etiquetas/estado */
 (function () {
     'use strict';
     const T = window.TQT, P = window.CQ;
@@ -19,8 +19,8 @@
         const bajo = c.toLowerCase();
         const suelta = ((datos && datos.sin_pareja) || []).find((x) => String(x.nombre).toLowerCase() === bajo || String(x.etiqueta || '').toLowerCase() === bajo);
         const par = !suelta && datos && datos.parejas.find((x) => x.pcb && (String(x.pcb.nombre).toLowerCase() === bajo || String(x.pcb.etiqueta || '').toLowerCase() === bajo));
-        if (par) { const t = `${par.pcb.etiqueta || par.pcb.nombre} ya está con el Caiquén 212 ${par.serie}. Deshaz esa pareja primero.`; $('cqEpMsg').textContent = t; P.sonar.dup(); return { ok: false, texto: t }; }
-        sel = suelta ? { pcb: '#' + suelta.id, nombre: suelta.etiqueta || suelta.nombre } : { pcb: c, nombre: c };
+        if (par) { const t = `${P.ecu(par.pcb)} ya está con el Caiquén 212 ${par.serie}. Deshaz esa pareja primero.`; $('cqEpMsg').textContent = t; P.sonar.dup(); return { ok: false, texto: t }; }
+        sel = suelta ? { pcb: '#' + suelta.id, nombre: P.ecu(suelta) } : { pcb: c, nombre: P.ecumatics(c) };
         $('cqEpMsg').textContent = '';
         P.sonar.ok(); pintaSel();
         $('cqEpSerie').focus();
@@ -36,11 +36,43 @@
         valida();
     }
 
+    const FW_RE = /^[0-9A-Za-z][0-9A-Za-z._+\- ]{0,39}$/;
+    const fwOk = (v) => !v.trim() || FW_RE.test(v.trim().replace(/\s+/g, ' '));
+
+    /** v1.4.129: poner, cambiar o quitar el FW del Caiquén 212 de una pareja. */
+    function editarFw(p) {
+        if (P.soloLectura()) return;
+        const inp = h('input', { class: 'input mono', id: 'cqEpFwEd', type: 'text', maxlength: '40', autocomplete: 'off', spellcheck: 'false', value: p.fw || '', 'aria-describedby': 'cqEpFwEdAy' });
+        const ay = h('p', { class: 'ayuda', id: 'cqEpFwEdAy' }, 'Déjalo vacío para quitar el firmware.');
+        const ayuda = ay.textContent;
+        inp.addEventListener('input', () => { inp.removeAttribute('aria-invalid'); ay.textContent = ayuda; });
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const b = inp.closest('[role="dialog"], dialog, .sheet'); const g = b && [...b.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Guardar'); if (g) g.click(); } });
+        T.sheet({
+            title: `Firmware del Caiquén 212 ${p.serie}`,
+            body: [h('div', { class: 'field' }, h('label', { for: 'cqEpFwEd' }, 'Firmware'), inp, ay)],
+            actions: [
+                { label: 'Cancelar', kind: 'ghost', onClick: () => true },
+                { label: 'Guardar', kind: 'primary', icon: 'check', onClick: async () => {
+                    if (!fwOk(inp.value)) { inp.setAttribute('aria-invalid', 'true'); ay.textContent = 'Usa letras, números, punto, guion o + (hasta 40).'; inp.focus(); return false; }
+                    const r = await api(`/api/caiquen/parejas/${p.id}/fw`, { method: 'PUT', body: { fw: inp.value.trim() } });
+                    if (!r.ok) { ay.textContent = fin(r.error || 'No se pudo guardar el firmware'); return false; }
+                    T.toast(r.data.fw ? `Caiquén ${p.serie}: FW ${r.data.fw}` : `Caiquén ${p.serie}: firmware quitado`, { kind: 'ok' });
+                    P.cambio(); cargar();
+                    return true;
+                } },
+            ],
+        });
+        setTimeout(() => inp.focus(), 50);
+    }
+
     function serieOk() { return /^\d{5}$/.test($('cqEpSerie').value.trim()); }
     function valida(mostrar) {
         const s = $('cqEpSerie'), mal = s.value.trim() !== '' && !serieOk();
         if (mostrar || !mal) { if (mostrar && !serieOk()) s.setAttribute('aria-invalid', 'true'); else s.removeAttribute('aria-invalid'); }
         $('cqEpSerieAy').textContent = (mostrar && !serieOk()) ? 'El número de serie son exactamente 5 dígitos (por ejemplo 00123).' : 'Los 5 dígitos del número de serie impreso en el Caiquén 212.';
+        const fw = $('cqEpFw'), fwMal = !fwOk(fw.value);
+        if (fwMal) fw.setAttribute('aria-invalid', 'true'); else fw.removeAttribute('aria-invalid');
+        $('cqEpFwAy').textContent = fwMal ? 'Usa letras, números, punto, guion o + (hasta 40).' : 'Versión que trae el Caiquén (por ejemplo 2.1.0). Puedes ponerla o cambiarla después.';
         $('cqEpOk').disabled = P.soloLectura() || enviando || !sel;
     }
 
@@ -48,15 +80,16 @@
         if (enviando || P.soloLectura()) return;
         if (!sel) { $('cqEpMsg').textContent = 'Escanea o elige primero la tarjeta ECUMATICS.'; $('cqEpCod').focus(); return; }
         if (!serieOk()) { valida(true); $('cqEpSerie').focus(); return; }
+        if (!fwOk($('cqEpFw').value)) { valida(); $('cqEpFw').focus(); return; }
         enviando = true; valida();
         const imprimir = $('cqEpImp').checked;
-        const r = await api('/api/caiquen/parejas', { method: 'POST', body: { pcb: sel.pcb, serie: $('cqEpSerie').value.trim(), imprimir } });
+        const r = await api('/api/caiquen/parejas', { method: 'POST', body: { pcb: sel.pcb, serie: $('cqEpSerie').value.trim(), fw: $('cqEpFw').value.trim() || null, imprimir } });
         enviando = false;
         if (!r.ok) { $('cqEpMsg').textContent = fin(r.error || 'No se pudo emparejar'); valida(); return; }
         const d = r.data, im = d.impresion;
         const txt = imprimir ? (im && im.ok ? 'Etiqueta impresa' : 'Etiqueta sin imprimir: ' + ((im && im.mensaje) || 'DYMO no disponible')) : 'Sin imprimir etiqueta';
         T.toast(`Caiquén 212 ${d.serie} + ${sel.nombre}. ${fin(txt)}`, { kind: imprimir && !(im && im.ok) ? 'warn' : 'ok' });
-        sel = null; $('cqEpSerie').value = ''; $('cqEpMsg').textContent = '';
+        sel = null; $('cqEpSerie').value = ''; $('cqEpFw').value = ''; $('cqEpMsg').textContent = '';
         pintaSel(); P.cambio(); cargar();
         $('cqEpCod').focus();
     }
@@ -64,7 +97,7 @@
     function vistaPrevia(p) {
         T.sheet({
             title: `Etiqueta · Caiquén 212 ${p.serie}`,
-            body: [h('div', { class: 'cqep-prev' }, h('img', { src: `/api/caiquen/parejas/${p.id}/etiqueta.svg`, alt: `Etiqueta de ${p.pcb.etiqueta || p.pcb.nombre} con el Caiquén 212 ${p.serie}` }))],
+            body: [h('div', { class: 'cqep-prev' }, h('img', { src: `/api/caiquen/parejas/${p.id}/etiqueta.svg`, alt: `Etiqueta de ${P.ecu(p.pcb)} con el Caiquén 212 ${p.serie}` }))],
             actions: [{ label: 'Cerrar', kind: 'ghost', onClick: () => true }],
         });
     }
@@ -80,7 +113,7 @@
         if (P.soloLectura()) return;
         T.sheet({
             title: `Deshacer la pareja ${p.serie}`,
-            body: [h('p', null, `${p.pcb.etiqueta || p.pcb.nombre} y el Caiquén 212 ${p.serie} quedan sin pareja. La etiqueta ya impresa no se borra.`)],
+            body: [h('p', null, `${P.ecu(p.pcb)} y el Caiquén 212 ${p.serie} quedan sin pareja. La etiqueta ya impresa no se borra.`)],
             actions: [
                 { label: 'Cancelar', kind: 'ghost', onClick: () => true },
                 { label: 'Deshacer pareja', kind: 'danger', icon: 'unlink', onClick: async () => {
@@ -98,23 +131,25 @@
         if (!datos) return;
         const ro = P.soloLectura();
         const q = busca.trim().toLowerCase();
-        const lista = datos.parejas.filter((p) => !q || `${p.serie} ${p.pcb.nombre} ${p.pcb.etiqueta || ''} ${p.creado_por || ''}`.toLowerCase().includes(q));
+        const lista = datos.parejas.filter((p) => !q || `${p.serie} ${p.fw || ''} ${p.pcb.nombre} ${p.pcb.etiqueta || ''} ${p.creado_por || ''}`.toLowerCase().includes(q));
         $('cqEpCuenta').textContent = `${datos.parejas.length} ${datos.parejas.length === 1 ? 'pareja' : 'parejas'} · ${datos.sin_pareja.length} sin pareja`;
         const dl = $('cqEpLista');
         const v = dl.value;
         dl.replaceChildren(h('option', { value: '' }, `Elegir de la lista sin pareja (${datos.sin_pareja.length})`),
-            ...datos.sin_pareja.map((x) => h('option', { value: String(x.id) }, x.etiqueta || x.nombre)));
+            ...datos.sin_pareja.map((x) => h('option', { value: String(x.id) }, P.ecu(x))));
         dl.value = v;
-        $('cqEpCod').disabled = ro; $('cqEpSerie').disabled = ro; $('cqEpImp').disabled = ro; dl.disabled = ro;
+        $('cqEpCod').disabled = ro; $('cqEpSerie').disabled = ro; $('cqEpFw').disabled = ro; $('cqEpImp').disabled = ro; dl.disabled = ro;
         valida();
         $('cqEpPar').replaceChildren(lista.length
             ? h('ul', { class: 'cqep-lista' }, lista.map((p) => h('li', { class: 'cqep-par' },
                 h('span', { class: 'cqep-serie mono', title: 'Número de serie del Caiquén 212' }, p.serie),
-                h('b', { class: 'mono cqep-tarj' }, p.pcb.etiqueta || p.pcb.nombre),
+                h('b', { class: 'mono cqep-tarj' }, P.ecu(p.pcb)),
+                h('span', { class: 'cqep-fw mono', title: 'Firmware del Caiquén 212' }, 'FW ' + (p.fw || 'sin dato')),
                 h('span', { class: 'cqep-meta' }, `${P.fecha(p.creado_en)} · ${p.creado_por || '—'}`),
                 h('span', { class: 'cqep-imp' }, 'Impresa: ' + impresa(p)),
                 h('span', { class: 'cqep-btns' },
                     h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => vistaPrevia(p), 'aria-label': `Vista previa de la etiqueta ${p.serie}` }, icon('search'), 'Vista previa'),
+                    ro ? null : h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => editarFw(p), 'aria-label': `Firmware del Caiquén 212 ${p.serie}` }, icon('programar'), 'FW'),
                     ro ? null : h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => reimprimir(p), 'aria-label': `Reimprimir la etiqueta ${p.serie}` }, icon('printer'), 'Reimprimir'),
                     ro ? null : h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => deshacer(p), 'aria-label': `Deshacer la pareja ${p.serie}` }, icon('unlink'), 'Deshacer')))))
             : h('p', { class: 'cqep-nada' }, datos.parejas.length ? 'Ninguna pareja coincide con la búsqueda.' : 'Aún no hay parejas.'));
@@ -144,12 +179,14 @@
             $('cqEpForm').addEventListener('submit', (e) => { e.preventDefault(); const i = $('cqEpCod'), t = i.value; i.value = ''; leer(t); });
             $('cqEpLista').addEventListener('change', (e) => {
                 const x = datos && datos.sin_pareja.find((p) => String(p.id) === e.target.value);
-                if (x) { sel = { pcb: '#' + x.id, nombre: x.etiqueta || x.nombre }; $('cqEpMsg').textContent = ''; pintaSel(); $('cqEpSerie').focus(); }
+                if (x) { sel = { pcb: '#' + x.id, nombre: P.ecu(x) }; $('cqEpMsg').textContent = ''; pintaSel(); $('cqEpSerie').focus(); }
             });
             const s = $('cqEpSerie');
             s.addEventListener('input', () => { s.value = s.value.replace(/\D/g, '').slice(0, 5); s.removeAttribute('aria-invalid'); valida(); });
             s.addEventListener('blur', () => { if (s.value.trim() !== '') valida(true); });
             s.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); emparejar(); } });
+            $('cqEpFw').addEventListener('input', () => valida());
+            $('cqEpFw').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); emparejar(); } });
             $('cqEpOk').addEventListener('click', emparejar);
             $('cqEpBusca').addEventListener('input', (e) => { busca = e.target.value; pintar(); });
             document.addEventListener('caiquen:cambio', () => { if (sec.hidden) viejo = true; });

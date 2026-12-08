@@ -159,7 +159,7 @@ class TestInvitacionesModulo(unittest.TestCase):
         self.assertNotIn('data-sec="tarjetas"', html); self.assertNotIn('data-sec="pcb"', html)   # son del módulo Escáner TQT
         for ident in ("admGate", "btnVaciar", "btnReset", "formClave", "mCsv", "admExcel", "admExcelMail"):
             self.assertIn(f'id="{ident}"', html)
-        js = c.get("/static/js/centro_admin.js").text
+        js = c.get("/static/js/centro_admin.js").text + c.get("/static/js/descarga_bd.js").text   # v1.4.129: la descarga de la BD vive en descarga_bd.js
         for ruta in ("/api/admin/login", "/api/admin/resumen", "/api/admin/movimientos", "/api/admin/reset",
                      "/api/admin/cambiar-clave", "/api/admin/respaldo/preparar", "/api/admin/respaldo/archivo/", "/api/admin/export/excel", "/api/admin/dymo/cable-r3-auto", "/vaciar", "/api/plataforma/admin/modulos"):
             self.assertIn(ruta, js)

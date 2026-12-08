@@ -461,6 +461,8 @@ class TestDescargarBD(AdminBase):
                 break
             time.sleep(0.1)
         self.assertEqual(e["estado"], "lista", e)
+        self.assertGreater(e["bytes"], 0)   # v1.4.129: tamaño para la barra de descarga
+        self.assertIn("pct", e); self.assertIn("faltan_s", e); self.assertIn("fase", e)
         a = self.client.get(f"/api/admin/respaldo/archivo/{cid}")
         self.assertEqual(a.status_code, 200, a.text)
         self.assertTrue(a.content.startswith(b"SQLite format 3"))

@@ -46,7 +46,7 @@
 
     P.registrar('excel', {
         montar() {
-            ui.q = h('input', { class: 'input', id: 'xQ', type: 'search', autocomplete: 'off', spellcheck: 'false', maxlength: '80', placeholder: 'Nombre, serie, firmware o nota' });
+            ui.q = h('input', { class: 'input', id: 'xQ', type: 'search', autocomplete: 'off', spellcheck: 'false', maxlength: '80', placeholder: 'ECUMATICS, serie, firmware o nota' });
             ui.q.addEventListener('input', T.debounce(() => { f.q = ui.q.value.trim(); actualizar(); }, 300));
             ui.est = sel('xEst', 'Estado', 'estado'); ui.ver = sel('xVer', 'Hardware', 'version');
             ui.fw = sel('xFw', 'Firmware', 'firmware'); ui.lote = sel('xLote', 'Lote', 'lote');

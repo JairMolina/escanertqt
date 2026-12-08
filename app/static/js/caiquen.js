@@ -43,9 +43,16 @@
     /** Texto leído/tecleado → código para el servidor. Solo dígitos = serie de una V1. */
     function normal(texto) {
         let c = String(texto || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 300);
-        if (/^[0-9]{1,4}$/.test(c)) c = 'CQ-V1-' + c.padStart(4, '0');
+        if (/^[0-9]{1,4}$/.test(c)) c = 'ECUMATICS_V1_' + c.padStart(4, '0');   // v1.4.129: nunca CQ visible (el servidor lo lee igual)
         return c;
     }
+    /** v1.4.129: el nombre interno CQ-V11-0004 nunca se muestra: se ve ECUMATICS_V11_0004 (espejo de caiquen.ecumatics; versión tal cual). */
+    function ecumatics(nombre) {
+        const m = /^CQ-V(\d+(?:\.\d+)?)-(\d{1,9})$/.exec(String(nombre || '').trim());
+        return m ? `ECUMATICS_V${m[1]}_${m[2]}` : String(nombre || '');
+    }
+    /** Nombre visible de una placa o evento: `etiqueta` del servidor o el ECUMATICS derivado. */
+    const ecu = (x) => (x && (x.etiqueta || ecumatics(x.nombre))) || '';
     const sonar = {
         ok: () => { if (window.SoundFX) window.SoundFX.playScan('R2'); if (window.Haptics) window.Haptics.scan(); },
         dup: () => { if (window.SoundFX) window.SoundFX.playDup(); if (window.Haptics) window.Haptics.dup(); },
@@ -216,7 +223,7 @@
 
     window.CQ = {
         registrar, ir, abrir, cam, escaneo, actual: () => actual, resumen, cambio, porCodigo, soloLectura, yo: yoP,
-        ESTADOS, estadoBadge, hw, fecha, normal, sonar, error, ajeno,
+        ESTADOS, estadoBadge, hw, fecha, normal, sonar, error, ajeno, ecumatics, ecu,
     };
 
     // Las vistas se registran en sus scripts (cargados después); al terminar el documento se elige la pestaña.

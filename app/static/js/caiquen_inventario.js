@@ -15,7 +15,7 @@
     const hayFiltros = () => Object.values(st.f).some((v) => v !== '');
     // El servidor manda `etiqueta`: el QR impreso (ECUMATICS_V11_0001) si aún corresponde a la placa, o el
     // nombre interno CQ-V… (altas manuales y registros antiguos). La ficha se abre siempre por `nombre`.
-    const nombreVisible = (p) => p.etiqueta || p.nombre;
+    const nombreVisible = (p) => P.ecu(p);
 
     // ------------------------------------------------------------------ filtros
     function opcion(valor, texto, n) { return h('option', { value: valor }, n == null ? texto : `${texto} (${n})`); }
@@ -105,7 +105,7 @@
                 h('td', { class: 'i-c-est', 'data-l': 'Estado' }, P.estadoBadge(p.estado)),
                 h('td', { 'data-l': 'Lote' }, p.lote || h('span', { class: 'i-nada' }, '—')),
                 h('td', { 'data-l': 'Recibida' }, P.fecha(p.recibida_en, false)),
-                ro ? null : h('td', { class: 'i-c-acc' }, h('button', { class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': 'Editar ' + p.nombre, onclick: () => editar(p) }, icon('edit'), h('span', null, 'Editar'))));
+                ro ? null : h('td', { class: 'i-c-acc' }, h('button', { class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': 'Editar ' + nombreVisible(p), onclick: () => editar(p) }, icon('edit'), h('span', null, 'Editar'))));
         });
         ui.zona.replaceChildren(h('div', { class: 'i-tabla' }, h('table', { class: 'grid' },
             h('caption', { class: 'sr-only' }, 'Placas Caiquén' + (hayFiltros() ? ' filtradas' : '')),
@@ -167,13 +167,13 @@
             const v = c.i.value.trim().replace(/^v/i, '');
             if (!/^[0-9]{1,2}$/.test(v) || !Number(v)) { c.i.setAttribute('aria-invalid', 'true'); err.textContent = 'Escribe la versión de hardware como número, por ejemplo 1.'; return undefined; }
             return v;
-        }, 'Cambia el nombre de las placas (CQ-V1-0004 → CQ-V2-0004). Si ya existe una con ese nombre no se cambia ninguna.');
+        }, 'Cambia la versión de las placas (ECUMATICS_V1_0004 → ECUMATICS_V2_0004). Si ya existe una con ese nombre no se cambia ninguna.');
     };
     const masaLote = () => { const c = campoTexto('mLote', 'Lote', '', { list: 'dlLotes', maxlength: '60' }); hojaMasa('Mover a lote', c.f, 'lote', () => c.i.value.trim(), 'Déjalo vacío para dejarlas sin lote.'); };
     const masaEstado = () => { const c = campoEstado('mEst', 'RECIBIDA'); hojaMasa('Cambiar estado', c.f, 'estado', () => c.s.value); };
     function masaEliminar() {
         const ps = seleccionadas(), n = ps.length, err = h('p', { class: 'hoja-err', role: 'alert' });
-        const nombres = ps.slice(0, 10).map((p) => h('li', { class: 'mono' }, p.nombre));
+        const nombres = ps.slice(0, 10).map((p) => h('li', { class: 'mono' }, nombreVisible(p)));
         T.sheet({
             title: `Eliminar ${plural(n, 'placa')}`,
             body: [
@@ -199,7 +199,7 @@
         const err = h('p', { class: 'hoja-err', role: 'alert' });
         let armado = false;
         T.sheet({
-            title: 'Editar ' + p.nombre,
+            title: 'Editar ' + nombreVisible(p),
             body: [
                 h('div', { class: 'hoja-dos' }, cVer.f, cSer.f),
                 cFw.f, h('div', { class: 'hoja-dos' }, cEst.f, cLote.f),
@@ -207,11 +207,11 @@
                 err,
             ],
             actions: [
-                { label: `Eliminar ${p.nombre}`, kind: 'danger', icon: 'trash', onClick: async (btn) => {
-                    if (!armado) { armado = true; err.textContent = `Se eliminará ${p.nombre}. No se puede deshacer. Pulsa otra vez para confirmar.`; btn.lastChild.textContent = `Confirmar: eliminar ${p.nombre}`; return false; }
+                { label: `Eliminar ${nombreVisible(p)}`, kind: 'danger', icon: 'trash', onClick: async (btn) => {
+                    if (!armado) { armado = true; err.textContent = `Se eliminará ${nombreVisible(p)}. No se puede deshacer. Pulsa otra vez para confirmar.`; btn.lastChild.textContent = `Confirmar: eliminar ${p.nombre}`; return false; }
                     const r = await api(`/api/caiquen/pcb/${p.id}`, { method: 'DELETE' });
                     if (!r.ok) { err.textContent = (r.error || 'No se pudo eliminar.') + ' Inténtalo otra vez.'; return false; }
-                    T.toast(`${p.nombre} eliminada`, { kind: 'ok' }); st.sel.delete(p.id); P.cambio(); cargar();
+                    T.toast(`${nombreVisible(p)} eliminada`, { kind: 'ok' }); st.sel.delete(p.id); P.cambio(); cargar();
                     return true;
                 } },
                 { label: 'Guardar cambios', kind: 'primary', icon: 'check', onClick: async () => {
@@ -265,13 +265,13 @@
                     const r = await api('/api/caiquen/pcb/manual', { method: 'POST', body: { version: ver, serie: ser, lote: cLote.i.value.trim() } });
                     if (r.status === 409) {
                         const nom = `CQ-V${Number(ver)}-${ser.padStart(4, '0')}`;
-                        err.replaceChildren(h('span', null, `${nom} ya está registrada. `),
+                        err.replaceChildren(h('span', null, `${P.ecumatics(nom)} ya está registrada. `),
                             h('button', { class: 'btn btn-sm', type: 'button', onclick: () => { document.querySelector('.scrim')?.click(); P.abrir('consultar', nom); } }, 'Ver su ficha'));
                         return false;
                     }
                     if (!r.ok) { err.textContent = (r.error || 'No se pudo dar de alta.') + ' Revisa los datos e inténtalo otra vez.'; return false; }
                     const pcb = (r.data && r.data.pcb) || {};
-                    T.toast(`${pcb.nombre || 'Placa'} dada de alta`, { kind: 'ok' }); P.cambio(); cargar();
+                    T.toast(`${P.ecu(pcb) || 'Placa'} dada de alta`, { kind: 'ok' }); P.cambio(); cargar();
                     return true;
                 } },
             ],

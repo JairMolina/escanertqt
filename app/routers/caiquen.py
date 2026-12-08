@@ -53,11 +53,12 @@ class MasaSl(BaseModel):
 
 
 def _http(e: svc.CaiquenError) -> HTTPException:
+    msg = svc.ecu_txt(str(e))   # v1.4.129: los mensajes nunca muestran el nombre interno CQ
     if isinstance(e, svc.NoEncontrada):
-        return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=msg)
     if isinstance(e, svc.Duplicada):
-        return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
-    return HTTPException(status_code=422, detail=str(e))
+        return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=msg)
+    return HTTPException(status_code=422, detail=msg)
 
 
 async def _ejecutar(fn, *args):
@@ -150,7 +151,12 @@ async def resumen():
 class ParejaCq(BaseModel):
     pcb: Union[int, str] = Field(..., description="QR leído, nombre CQ-… o id (entero)")
     serie: str = Field(..., max_length=40)
+    fw: Optional[str] = Field(None, max_length=60, description="v1.4.129: firmware del Caiquén 212 (opcional)")
     imprimir: bool = False
+
+
+class FwCq(BaseModel):
+    fw: Optional[str] = Field(None, max_length=60, description="Firmware del Caiquén 212; vacío lo quita")
 
 
 def _imprimir(p: dict, por: Optional[str], copias: int = 1) -> dict:
@@ -176,9 +182,10 @@ async def parejas():
 async def emparejar(body: ParejaCq, request: Request):
     try:
         serie = parejas_svc.validar_serie(body.serie)
+        parejas_svc.validar_fw(body.fw)
     except svc.Invalida as e:
         raise HTTPException(status_code=400, detail=str(e))
-    p = await _ejecutar(parejas_svc.emparejar, body.pcb, serie, _email(request))
+    p = await _ejecutar(parejas_svc.emparejar, body.pcb, serie, _email(request), body.fw)
     imp = {"ok": False, "mensaje": "Sin imprimir."}
     if body.imprimir:
         try:
@@ -188,6 +195,16 @@ async def emparejar(body: ParejaCq, request: Request):
         except ValueError as e:   # DYMO fuera de línea: la pareja ya quedó guardada
             imp = {"ok": False, "mensaje": str(e)}
     return {**p, "impresion": imp}
+
+
+@router.put("/parejas/{pareja_id}/fw", summary="v1.4.129: poner, cambiar o quitar el firmware del Caiquén 212")
+async def fw_pareja(pareja_id: int, body: FwCq, request: Request):
+    return await _ejecutar(parejas_svc.cambiar_fw, pareja_id, body.fw, _email(request))
+
+
+@router.get("/pcb/{pcb_id}/pareja", summary="v1.4.129: pareja Caiquén 212 de una placa (serie y FW) o null")
+async def pareja_de_pcb(pcb_id: int):
+    return await _ejecutar(parejas_svc.de_pcb, pcb_id)
 
 
 @router.delete("/parejas/{pareja_id}", summary="Deshacer una pareja")

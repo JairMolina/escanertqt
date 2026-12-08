@@ -42,8 +42,8 @@
             h('thead', null, h('tr', null, ['Placa', 'Acción', 'Detalle', 'Operador', 'Fecha'].map((t) => h('th', { scope: 'col' }, t)))),
             h('tbody', null, st.items.map((e) => h('tr', null,
                 h('th', { scope: 'row', class: 'i-c-nom' }, e.nombre && e.accion !== 'ELIMINADA'
-                    ? h('button', { class: 'i-nom mono', type: 'button', title: 'Ver ficha e historial', onclick: () => P.abrir('consultar', e.nombre) }, e.nombre)
-                    : h('span', { class: 'mono' }, e.nombre || '—')),
+                    ? h('button', { class: 'i-nom mono', type: 'button', title: 'Ver ficha e historial', onclick: () => P.abrir('consultar', e.nombre) }, P.ecu(e))
+                    : h('span', { class: 'mono' }, P.ecu(e) || '—')),
                 h('td', { 'data-l': 'Acción', class: 'm-acc' }, TXT[e.accion] || e.accion || '—'),
                 h('td', { 'data-l': 'Detalle', class: 'm-det' }, e.detalle || '—'),
                 h('td', { 'data-l': 'Operador' }, e.operador || '—'),
