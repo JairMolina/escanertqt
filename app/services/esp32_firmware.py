@@ -410,6 +410,28 @@ def rows(c,hw='',tipo='R2'):
     return sorted(found,key=order,reverse=True)
 
 
+_R1_ESP32_RE=re.compile(r'^([^;]+);.*?ESP32 R1 FW ([0-9]+(?:\.[0-9]+)*)')
+
+
+def r1_esp32(c,nombres=None):
+    """v1.4.133: ESP32 de cada R1 según la bitácora (instalación por serial u OTA verificada).
+
+    pcb.firmware de una R1 es el del STM32; el del ESP32 solo queda en los eventos ESP32_PROGRAMADA y
+    ESP32_OTA_VERIFICADA («<nombre>; ...; ESP32 R1 FW x.y; ...»). Devuelve ({nombre: fw}, vigente), donde
+    vigente es la versión más alta del catálogo ESP32 de la R1 (None si no hay catálogo)."""
+    found=rows(c,'','R1')
+    vigente=found[0]['fw'] if found else None
+    want=None if nombres is None else {n for n in nombres if n}
+    fw={}
+    for r in c.execute("SELECT detalle FROM escaneos WHERE evento IN ('ESP32_PROGRAMADA','ESP32_OTA_VERIFICADA') "
+                       "AND detalle LIKE '%ESP32 R1 FW %' ORDER BY id"):
+        m=_R1_ESP32_RE.match(r['detalle'] or '')
+        if not m: continue
+        nombre=m.group(1).strip().replace('_','-')
+        if want is None or nombre in want: fw[nombre]=m.group(2)
+    return fw,vigente
+
+
 def generic_base(c,hw):
     """v1.4.118: id de la base genérica 4.0 (alta por BLE) del HW de la placa ('20', '30', ...); None si no hay."""
     return next((r['id'] for r in rows(c,hw,'R2') if json.loads(r['metadata']).get('bootstrap')),None)

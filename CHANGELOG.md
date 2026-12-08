@@ -1,5 +1,11 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.133 — 2026-12-08
+
+Programación R1: la tarjeta solo sale «Actualizada» cuando el STM32 **y** el ESP32 (Bluetooth/OTA) están en la versión vigente; sin el ESP32 5.x no se puede actualizar por OTA.
+- Estados parciales: «Falta ESP32» en morado (STM32 al día, ESP32 pendiente) y «Falta STM32» en azul (ESP32 al día, STM32 pendiente). Si faltan los dos sigue «Desactualizada» (naranja). Las finalizadas no cambian.
+- La versión del ESP32 de cada R1 sale de la bitácora (`ESP32_PROGRAMADA` por serial y `ESP32_OTA_VERIFICADA`); la vigente es la más alta del catálogo ESP32 de la R1 (`esp32_firmware.r1_esp32`). `GET /api/pcb` y `GET /api/stm32/estado/{id}` devuelven `esp32_fw` y `esp32_vigente` (`tests/test_r1_esp32_estado.py`).
+
 ## v1.4.132 — 2026-12-08
 
 Monitor: al actualizarse solo (eventos en vivo) las tablas ya no regresan arriba. `util.pintarTabla` conserva el desplazamiento de la tabla (vertical y horizontal) y de la página, y el foco ya no la mueve (`preventScroll`). En Tarjetas, el panel de detalle abierto también conserva su desplazamiento. Aplica a Inventario, Inventario TQTR, Tarjetas y Resumen (`tests/test_monitor_scroll.py`).

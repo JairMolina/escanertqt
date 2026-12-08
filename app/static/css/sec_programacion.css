@@ -17,6 +17,8 @@
 .prog-r2-state[data-s="updated"] { color: var(--ok,#48ce95); }
 .prog-r2-state[data-s="final"] { color: var(--muted,#8a94a6); }   /* v1.4.121: tarjeta finalizada, sin aviso de version nueva */
 .prog-r2-state[data-s="outdated"], .prog-r2-state[data-s="unknown"], .prog-r2-state[data-s="busy"] { color: var(--warn,#efb44b); }
+.prog-r2-state[data-s="need_esp32"] { color: #b07cf0; }   /* v1.4.133: R1 con STM32 al día y ESP32 pendiente */
+.prog-r2-state[data-s="need_stm32"] { color: #5aa9f0; }   /* v1.4.133: R1 con ESP32 al día y STM32 pendiente */
 .prog-estado[hidden] { display:none; }
 
 .prog-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }

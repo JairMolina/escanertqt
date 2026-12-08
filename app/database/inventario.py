@@ -277,6 +277,15 @@ def listar_pcb(
         fin = db.ids_finalizadas(c) if any(i.get("tarjeta_id") for i in items) else set()
         for i in items:
             i["tarjeta_finalizada"] = i.get("tarjeta_id") in fin
+        # v1.4.133: la R1 solo queda «Actualizada» con STM32 y ESP32 al día -> versión del ESP32 por placa
+        r1 = [i["nombre"] for i in items if i.get("tipo") == "R1"]
+        if r1:
+            from app.services import esp32_firmware as ef   # import tardío: ef importa este módulo
+            fw, vig = ef.r1_esp32(c, r1)
+            for i in items:
+                if i.get("tipo") == "R1":
+                    i["esp32_fw"] = fw.get(i["nombre"])
+                    i["esp32_vigente"] = vig
         return {"total": total, "items": items}
     return db._con_conn(conn, db_path, _q)
 

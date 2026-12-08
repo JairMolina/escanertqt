@@ -168,6 +168,10 @@ def observed_state(pcb_id):
                   recorded_at=event['creado_en'] if event else None,verified_at=None,
                   job_id=None,uid=None,current_unconfirmed=False,
                   note='Dato de inventario; el contenido actual del STM32 no se ha leído.' if fw else 'No hay una programación verificada ni un firmware registrado.')
+        if p['tipo']=='R1':   # v1.4.133: ESP32 (Bluetooth/OTA) de la R1 según la bitácora
+            from app.services import esp32_firmware as ef
+            efw,evig=ef.r1_esp32(c,[p['nombre']])
+            data.update(esp32_fw=efw.get(p['nombre']),esp32_vigente=evig)
         attempts=c.execute('SELECT id,state,created,updated,payload,result FROM stm32_jobs WHERE pcb=? ORDER BY created DESC,id DESC',(p['id'],)).fetchall()
         verified=[]
         for row in attempts:
