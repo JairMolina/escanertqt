@@ -24,11 +24,20 @@
     "VER",
     "HW",
     "MOV",
+    "AMP",
+    "AMPMAX",
+    "DIR",
+    "CAUSA",
+    "MS",
+    "MSPICO",
+    "MSREF",
+    "SAL",
     "Mensaje",
     "IDR",
     "MACR",
     "ID",
-    "MAC"
+    "MAC",
+    "CRC"
   ],
   "help": {
     "BLK": "Salida asociada al bloqueo externo del rastreador. 0 significa deshabilitada.",
@@ -60,7 +69,15 @@
     "MACR": "MAC del dispositivo R relacionado según la identidad compilada; NO es la MAC que transmite R1 al pedir MAC al ESP32.",
     "ID": "Sufijo del nombre de tarjeta obtenido de su identidad fija.",
     "MAC": "MAC que R1 consulta al ESP32 por UART. Debe contrastarse con la MAC BLE observada, teniendo en cuenta privacidad BLE de Windows.",
-    "AMP": "Corriente del motor en amperes (R1 FW 5.0, trama S30). En reposo 0.0; en las tramas de fin de movimiento (abierto, cerrado, error) es la corriente máxima de ese movimiento."
+    "AMP": "Corriente del motor en amperes (R1 FW 5.0, tramas S30 y S38). En reposo 0.0; en las tramas de fin de movimiento (abierto, cerrado, error) es la corriente máxima de ese movimiento.",
+    "AMPMAX": "Límite activo del paro por sobrecorriente en amperes (R1 FW 5.0, trama S38): 4.0 A de base más el ajuste AMP:n. Solo actúa con PARO_C:1.",
+    "DIR": "Dirección del último movimiento pedido (S38): 1 abrir, 2 cerrar, 0 sin movimiento desde el arranque. Durante el regreso al origen conserva la dirección pedida.",
+    "CAUSA": "Cómo terminó el último movimiento (S38): 0 llegó, 1 tiempo límite, 2 sobrecorriente, 3 ya estaba en posición, 4 regresó al origen, 5 falló el regreso, 6 no arrancó.",
+    "MS": "Duración en milisegundos del último movimiento hasta el sensor o el corte (S38).",
+    "MSPICO": "Milisegundos del último movimiento en que la corriente pasó de 2 A (S38). Un valor alto sin corte indica esfuerzo del motor.",
+    "MSREF": "Tiempo de referencia aprendido para la dirección del último movimiento, en ms (S38). 0 mientras aprende; se congela a los 10 movimientos exitosos por dirección. MSREF:0 lo borra.",
+    "SAL": "Cambios de estado de los sensores durante el último movimiento (S38). Lo normal es 4 (uno se suelta y el otro llega, con rebote); más indica sensores inestables.",
+    "CRC": "CRC-16/CCITT-FALSE en hexadecimal (S38) desde la 'S' hasta el separador anterior a CRC. Una trama con CRC incorrecto se descarta."
   },
   "errors": {
     "0": "Sin error activo",
@@ -86,7 +103,8 @@
     "20": "Separador de sensores inválido",
     "21": "Separador de valor inválido",
     "22": "Modo debug incorrecto",
-    "23": "Tiempo fuera de rango"
+    "23": "Tiempo fuera de rango",
+    "24": "Valor fuera de rango (AMP o MSREF)"
   },
   "step_names": [
     "Restablecer e identificar R1",

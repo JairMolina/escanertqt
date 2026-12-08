@@ -20,6 +20,22 @@ Administración · **«Descargar copia de la base (.db)» con barra de progreso 
 - Descarga: en Chrome/Edge se elige dónde guardar al hacer clic y el archivo se escribe a disco por partes, con MB, velocidad y tiempo restante. En otros navegadores la descarga la muestra el propio navegador.
 - Validación multiagente (Haiku backend, Sonnet frontend y seguridad, Opus visual): copia en un solo paso (por bloques se reiniciaba con escrituras concurrentes; el avance se mide por el tamaño del destino); columna `fw` migrada por ruta de BD; FW en su propia fila en móvil; sin `.db` vacío si falla; hora de las parejas en hora local; el consultor no ve Configuración ni «Editar» de Costos/Stock en Inventario TQTR.
 
+## v1.4.128 — 2026-12-08
+
+Programación R1 · se retira la semilla **5.0 S30** (`seed-R1-multihw-fw50`): la 5.0 vigente es la S38 aprobada desde la web. Al arrancar se borra si sigue en beta (queda el evento `STM32_FIRMWARE_RETIRADO`); un firmware aprobado nunca se quita solo. El HEX S30 pasa a `tests/fixtures` como dato de prueba. El agente sube a 1.4.128 junto con la web (sin cambios de funcionamiento).
+
+## v1.4.127 — 2026-12-08
+
+R1 FW 5.0 · **trama S38** con diagnóstico remoto y CRC, en la web, el servidor y el agente (1.4.127):
+- Campos nuevos después de AMP: **AMPMAX** (límite activo del paro), **DIR**, **CAUSA** (cómo terminó el movimiento), **MS**, **MSPICO**, **MSREF** (tiempo de referencia aprendido) y **SAL** (cambios de sensores); al final **CRC** (CRC-16/CCITT-FALSE).
+- Una S38 con CRC incorrecto se descarta y no cuenta como evidencia. S29 y S30 se siguen aceptando.
+
+Pruebas TQT · el panel «Sensores y estados S29/S30/S38» muestra los 38 campos, con etiquetas para DIR y CAUSA. Al terminar la prueba de banco, si la tarjeta manda S38, se envía `MSREF:0` para que aprenda la referencia en el vehículo.
+
+Comandos · FW 5.0 agrega `$SMSG=AMP:n` (4.0 A + n, de 0.0 a 6.0), `AMP:?`, `MSREF:0` y `MSREF:?`. Error 24: valor fuera de rango (AMP o MSREF).
+
+Caché · `validacion_web.js`, `sec_validacion.js` y `comandos_core.js` llevan `?v=14127`; el contrato de sensores, `?v=1427`.
+
 ## v1.4.126 — 2026-12-07
 
 Programación · **TQT R1 en dos partes**: pestañas «STM32 · cable o Bluetooth» y «ESP32 · cable o Bluetooth». La R1 elegida se conserva al cambiar de pestaña.

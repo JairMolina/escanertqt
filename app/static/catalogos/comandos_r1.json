@@ -2,7 +2,7 @@
   "product": "TQT R1 STM32",
   "hardware": "3.0",
   "firmware_reviewed": "5.0",
-  "availability_basis": "Presencia comprobada en las fuentes locales 4.1/4.2, base web 4.3 y firmware corregido 4.4. No demuestra versiones anteriores ni prueba física de todos los comandos. FW5.0 (línea multi-HW 2.0/3.0/4.0 con cargador y OTA): mismos comandos que 4.4, probados en físico en R1 HW 2.0 (0070) y HW 3.0 (0085) el 2026-12-07; agrega AMP (trama S30) y el regreso al estado de origen por sobrecorriente.",
+  "availability_basis": "Presencia comprobada en las fuentes locales 4.1/4.2, base web 4.3 y firmware corregido 4.4. No demuestra versiones anteriores ni prueba física de todos los comandos. FW5.0 (línea multi-HW 2.0/3.0/4.0 con cargador y OTA): mismos comandos que 4.4, probados en físico en R1 HW 2.0 (0070) y HW 3.0 (0085) el 2026-12-07; agrega AMP (trama S30) y el regreso al estado de origen por sobrecorriente. FW5.0 con trama S38 (2026-12-08, 0085): agrega AMP:n/AMP:? (límite = 4.0 A + n, campo AMPMAX) y MSREF:0/MSREF:? (tiempo de referencia), más los campos DIR, CAUSA, MS, MSPICO, MSREF, SAL y CRC.",
   "serial_terminator": "\r\n",
   "ble_payload": "4 caracteres, sin CR/LF; el puente ESP32 agrega el fin de línea por UART.",
   "default_motor_overcurrent_stop": false,
@@ -1066,6 +1066,106 @@
       "group": "protection",
       "kind": "query",
       "input": "none"
+    },
+    {
+      "command": "$SMSG=AMP:n",
+      "description": "Suma n amperes a la base de 4.0 A del paro por sobrecorriente. El límite activo se informa en el campo AMPMAX de la trama S38.",
+      "values": "Decimal de 0.0 a 6.0 con un decimal como máximo (AMPMAX = 4.0 + n). Un valor no válido responde err 24 y no cambia el límite.",
+      "example": "$SMSG=AMP:2.4",
+      "requires_care": true,
+      "default_setting_key": "amp_extra",
+      "default_by_version": {
+        "4.1": null,
+        "4.2": null,
+        "4.3": null,
+        "4.4": null,
+        "5.0": 0
+      },
+      "id": 37,
+      "title": "Ajustar límite de corriente",
+      "group": "protection",
+      "kind": "config",
+      "input": "amp",
+      "channel": "Serial/GPS",
+      "supported_versions": [
+        "5.0"
+      ],
+      "default_note": "Ver factory_defaults para significado y unidad."
+    },
+    {
+      "command": "$SMSG=AMP:?",
+      "description": "Consulta el ajuste de corriente y el límite activo.",
+      "values": "Respuesta AMP:x.y AMPMAX:x.y",
+      "example": "$SMSG=AMP:?",
+      "requires_care": false,
+      "default_setting_key": "amp_extra",
+      "default_by_version": {
+        "4.1": null,
+        "4.2": null,
+        "4.3": null,
+        "4.4": null,
+        "5.0": 0
+      },
+      "id": 38,
+      "title": "Consultar límite de corriente",
+      "group": "protection",
+      "kind": "query",
+      "input": "none",
+      "channel": "Serial/GPS",
+      "supported_versions": [
+        "5.0"
+      ],
+      "default_note": "Ver factory_defaults para significado y unidad."
+    },
+    {
+      "command": "$SMSG=MSREF:0",
+      "description": "Borra el tiempo de referencia aprendido (MSREF). La tarjeta vuelve a aprenderlo con los siguientes 10 movimientos exitosos por dirección y después lo congela.",
+      "values": "Solo 0. Respuesta MSREF:0,0,0,0",
+      "example": "$SMSG=MSREF:0",
+      "requires_care": true,
+      "default_setting_key": "msref",
+      "default_by_version": {
+        "4.1": null,
+        "4.2": null,
+        "4.3": null,
+        "4.4": null,
+        "5.0": 0
+      },
+      "id": 39,
+      "title": "Borrar tiempo de referencia",
+      "group": "movement",
+      "kind": "config",
+      "input": "none",
+      "channel": "Serial/GPS",
+      "supported_versions": [
+        "5.0"
+      ],
+      "default_note": "Ver factory_defaults para significado y unidad."
+    },
+    {
+      "command": "$SMSG=MSREF:?",
+      "description": "Consulta el tiempo de referencia de apertura y cierre y cuántos movimientos lleva aprendidos.",
+      "values": "Respuesta MSREF:ab,ci,n_ab,n_ci (ms de apertura, ms de cierre, muestras de cada uno; 10 = congelado)",
+      "example": "$SMSG=MSREF:?",
+      "requires_care": false,
+      "default_setting_key": "msref",
+      "default_by_version": {
+        "4.1": null,
+        "4.2": null,
+        "4.3": null,
+        "4.4": null,
+        "5.0": 0
+      },
+      "id": 40,
+      "title": "Consultar tiempo de referencia",
+      "group": "movement",
+      "kind": "query",
+      "input": "none",
+      "channel": "Serial/GPS",
+      "supported_versions": [
+        "5.0"
+      ],
+      "default_note": "Ver factory_defaults para significado y unidad."
     }
   ],
   "defaults_scope": "Valores de fábrica o restablecimiento; una actualización conserva configuración válida existente. Los estados vivos cambian con arranque, sensores y operación.",
@@ -1433,6 +1533,32 @@
       },
       "meaning": "Nombre individual obtenido de la identidad programada; no existe un nombre numérico universal.",
       "unit": null
+    },
+    {
+      "key": "amp_extra",
+      "label": "Corriente extra sobre la base (AMP)",
+      "values_by_version": {
+        "4.1": null,
+        "4.2": null,
+        "4.3": null,
+        "4.4": null,
+        "5.0": 0
+      },
+      "meaning": "0.0 = límite de 4.0 A (AMPMAX). Reset_44 lo regresa a 0.",
+      "unit": "A"
+    },
+    {
+      "key": "msref",
+      "label": "Tiempo de referencia aprendido (MSREF)",
+      "values_by_version": {
+        "4.1": null,
+        "4.2": null,
+        "4.3": null,
+        "4.4": null,
+        "5.0": 0
+      },
+      "meaning": "0 = sin aprender; se aprende con 10 movimientos exitosos por dirección y se congela. MSREF:0 y Reset_44 lo borran.",
+      "unit": "ms"
     }
   ],
   "catalog_schema": 1,

@@ -20,6 +20,17 @@
         'MOTOR', 'SEN_MOT', 'TIEMPO', 'DBG', 'VIVA', 'TQT', 'ON', 'OFF', 'PB', 'err',
         'RESET', 'VER', 'HW', 'MOV', 'Mensaje', 'IDR', 'MACR', 'ID', 'MAC'];
     const FIELDS30 = [...FIELDS.slice(0, 24), 'AMP', ...FIELDS.slice(24)];   // v1.4.123: R1 FW 5.0 (corriente del motor)
+    // v1.4.127: S38 = S30 + diagnóstico remoto después de AMP y CRC-16/CCITT-FALSE al final.
+    const FIELDS38 = [...FIELDS30.slice(0, 25), 'AMPMAX', 'DIR', 'CAUSA', 'MS', 'MSPICO', 'MSREF', 'SAL', ...FIELDS30.slice(25), 'CRC'];
+    const FIELDS_BY_N = { '29': FIELDS, '30': FIELDS30, '38': FIELDS38 };
+    function crc16(str) {
+        let c = 0xFFFF;
+        for (let k = 0; k < str.length; k++) {
+            c ^= (str.charCodeAt(k) & 0xFF) << 8;
+            for (let b = 0; b < 8; b++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF;
+        }
+        return c;
+    }
     const STEP_NAMES = [
         'Restablecer e identificar R1', 'Verificar estado inicial del motor',
         'R1 serial · Primer movimiento', 'R1 serial · Repetición sin movimiento',
@@ -35,6 +46,7 @@
         MOTOR_STATUS: '$SMSG=Status_Motor\r\n', MAP_QUERY: '$SMSG=MAP?\r\n',
         MAP_M1_0: '$SMSG=MAP_M1:0\r\n', MAP_M1_1: '$SMSG=MAP_M1:1\r\n',
         MAP_M2_0: '$SMSG=MAP_M2:0\r\n', MAP_M2_1: '$SMSG=MAP_M2:1\r\n',
+        MSREF_CLEAR: '$SMSG=MSREF:0\r\n',   // v1.4.127: FW 5.0 S38
     };
     const OK = '$OK\r\n';
     const STATUS_TX = ACTIONS.STATUS;
@@ -64,9 +76,9 @@
         const found = POST_RE.exec(line);
         if (!found) return null;
         const body = found[1];
-        const m = /^S(29|30)([^\w\s])/.exec(body);   // v1.4.123: S30 = S29 + AMP (R1 FW 5.0)
+        const m = /^S(29|30|38)([^\w\s])/.exec(body);   // v1.4.123: S30 = S29 + AMP; v1.4.127: S38 con diagnóstico y CRC
         if (!m) return null;
-        const names = m[1] === '29' ? FIELDS : FIELDS30;
+        const names = FIELDS_BY_N[m[1]];
         const entries = body.slice(4).split(m[2]);
         if (entries.length !== names.length) return null;
         const fields = {};
@@ -76,6 +88,10 @@
             const v = entry.slice(expected.length);
             if (!':;=,'.includes(v[0])) return null;
             fields[expected] = v.slice(1);
+        }
+        if (fields.CRC !== undefined) {   // v1.4.127: S38 con CRC incorrecto no sirve como evidencia
+            const i = body.lastIndexOf(m[2] + 'CRC');
+            if (i < 0 || !/^[0-9A-Fa-f]{1,4}$/.test(fields.CRC) || parseInt(fields.CRC, 16) !== crc16(body.slice(0, i + 1))) return null;
         }
         return { fields, raw: line };
     }
@@ -200,7 +216,7 @@
             let partial = false;
             if (hasHeader) {
                 this._observeRetry(line);
-                if ((line.includes('"S29') || line.includes('"S30')) && (!line.endsWith('"') || line.split('|').length - 1 < 29)) {
+                if ((line.includes('"S29') || line.includes('"S30') || line.includes('"S38')) && (!line.endsWith('"') || line.split('|').length - 1 < 29)) {
                     partial = true; this._partial++;
                     this.onInfo('ERROR RX: S29 incompleto, longitud=' + line.length + '; campos=' + (line.split('|').length - 1) + '/29; no sirve para validación');
                 }
@@ -748,6 +764,12 @@
                 else { issue = String(e && e.message || e); label = 'fallido'; this.log('SESIÓN INTERRUMPIDA: ' + (e && e.constructor && e.constructor.name) + ': ' + issue); }
             } finally {
                 try { await this.ble.disconnect(); } catch (e) { this.log('AVISO BLE: ' + e.message); }
+                // v1.4.127: con FW 5.0 (S38) se borra el tiempo de referencia aprendido en el banco,
+                // para que la tarjeta lo aprenda de nuevo en el vehículo con sus 10 primeros movimientos.
+                if (this.latest && this.latest.fields.MSREF !== undefined) {
+                    try { await this._send(serialAction('MSREF_CLEAR')); await dormir(1500); this.log('MSREF:0 enviado: la tarjeta aprenderá el tiempo de referencia en el vehículo.'); }
+                    catch (e) { this.log('AVISO: no se pudo enviar MSREF:0 (' + e.message + '); mándalo desde Comandos antes de instalarla.'); }
+                }
                 const base = this.identity_status || this.latest, f = base ? base.fields : {};
                 const health = Object.assign({}, this.serial.health), quality = communicate(health);
                 const warnings = buildWarnings(health, this.warnings);
@@ -1166,6 +1188,6 @@
         // v1.4.0: extras (no forman parte de K1 pero son útiles para la UI)
         desconectar, onMonitor, reutilizarPuerto, vista, contexto: CONTEXTO,
         _interno: { parseStatus, readReady, position, serialAction, normalizeMac, communicate, buildWarnings,
-            SerialLink, BleLink, WindowsBleLink, Motor, Publicador, TestFailure, NoVerification, Interrupted, CFG, STEP_NAMES, FIELDS, huellaMac, bleNames },
+            SerialLink, BleLink, WindowsBleLink, Motor, Publicador, TestFailure, NoVerification, Interrupted, CFG, STEP_NAMES, FIELDS, FIELDS38, huellaMac, bleNames },
     };
 })();

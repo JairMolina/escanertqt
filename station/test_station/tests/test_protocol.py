@@ -34,3 +34,27 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(normalize_mac('AA-BB:cc:dd:ee:ff'),'AABBCCDDEEFF')
 
 if __name__=='__main__':unittest.main()
+
+
+class S38ProtocolTests(unittest.TestCase):
+    """v1.4.127: el agente lee la S38 de la R1 FW 5.0 y descarta la que trae CRC incorrecto."""
+
+    def line(self, crc=None, **over):
+        from tqtstation.protocol import FIELDS38, crc16_ccitt
+        vals = {k: '0' for k in FIELDS38}
+        vals.update(over)
+        body = 'S38|' + '|'.join(k + ';' + vals[k] for k in FIELDS38[:-1]) + '|'
+        crc = crc or '%04X' % crc16_ccitt(body.encode())
+        return 'AT$POST=1,0,"' + body + 'CRC;' + crc + '"'
+
+    def test_valid_s38(self):
+        st = parse_status(self.line(CAUSA='4', DIR='2', ON='0', OFF='1'))
+        self.assertIsNotNone(st)
+        self.assertEqual((st.fields['CAUSA'], st.fields['DIR'], st.position), ('4', '2', 'abierto'))
+
+    def test_bad_crc_rejected(self):
+        self.assertIsNone(parse_status(self.line(crc='0000')))
+        self.assertIsNone(parse_status(self.line().replace('SAL;0', 'SAL;9')))
+
+    def test_msref_clear_action(self):
+        self.assertEqual(serial_action('MSREF_CLEAR'), b'$SMSG=MSREF:0\r\n')

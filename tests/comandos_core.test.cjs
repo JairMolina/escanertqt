@@ -10,8 +10,8 @@ const get=syntax=>commands.find(c=>c.command===syntax);
 const state={hw:'3.0',fw:'4.4',q:'',compatible:true,channel:'all',group:'all',kind:'all',favoriteOnly:false,newOnly:false};
 
 test('stable catalog IDs are unique and metadata survives array reorder',()=>{
- assert.equal(commands.length,37);
- assert.equal(catalog.factory_defaults.length,28);
+ assert.equal(commands.length,41);   // v1.4.127: + AMP:n, AMP:?, MSREF:0, MSREF:? (FW 5.0)
+ assert.equal(catalog.factory_defaults.length,30);   // v1.4.127: + amp_extra, msref
  const reversed=core.enrich({...catalog,commands:[...catalog.commands].reverse()});
  assert.deepEqual(reversed.find(c=>c.id===6),commands.find(c=>c.id===6));
  assert.throws(()=>core.enrich({commands:[catalog.commands[0],catalog.commands[0]]}));
@@ -54,6 +54,13 @@ test('time bounds and malformed values',()=>{
  const time=get('$SMSG=TIEMPO:n');
  for(let n=0;n<=10;n++)assert.equal(core.validateValue(time,String(n)), '');
  for(const n of ['-1','11','1.2','','1x','1\n2'])assert.ok(core.validateValue(time,n));
+});
+test('v1.4.127: AMP accepts 0.0 to 6.0 with one decimal',()=>{
+ const amp=get('$SMSG=AMP:n');
+ for(const v of ['0','0.0','2.4','6','6.0'])assert.equal(core.validateValue(amp,v),'');
+ for(const v of ['6.1','2.45','-1','abc','','1.','.5','10'])assert.ok(core.validateValue(amp,v));
+ assert.equal(core.buildPayload(amp,'2.4'),'$SMSG=AMP:2.4');
+ assert.equal(core.filterCommands(commands,{...state,fw:'5.0'}).length,41);
 });
 test('name and separator validation prevents broken platform frames',()=>{
  const name=get('$SMSG=Nombre:texto'),sep=get('$SMSG=SPAS;c');

@@ -519,6 +519,29 @@ S29_FIELDS = (
 )
 # v1.4.123: la R1 FW 5.0 manda S30 = S29 + AMP (corriente del motor en A) después de MOV.
 S30_FIELDS = S29_FIELDS[:24] + ("AMP",) + S29_FIELDS[24:]
+# v1.4.127: S38 = S30 + diagnóstico (AMPMAX, DIR, CAUSA, MS, MSPICO, MSREF, SAL) después de AMP y CRC al final.
+S38_FIELDS = S30_FIELDS[:25] + ("AMPMAX", "DIR", "CAUSA", "MS", "MSPICO", "MSREF", "SAL") + S30_FIELDS[25:] + ("CRC",)
+_FIELDS_BY_N = {"29": S29_FIELDS, "30": S30_FIELDS, "38": S38_FIELDS}
+
+
+def crc16_ccitt(data):
+    """CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF), igual que el FW 5.0 de la R1."""
+    crc = 0xFFFF
+    for byte in data:
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 else (crc << 1) & 0xFFFF
+    return crc
+
+
+def _crc_ok(body, sep, crc):
+    i = body.rfind(sep + "CRC")
+    if i < 0:
+        return False
+    try:
+        return int(crc, 16) == crc16_ccitt(body[:i + 1].encode("latin-1"))
+    except (ValueError, UnicodeEncodeError):
+        return False
 _POST_RE = re.compile(r'AT\$POST=1,0,"(?P<body>[^"]*)"')
 
 
@@ -528,10 +551,10 @@ def parse_s29(line):
     if not found:
         return None
     body = found.group("body")
-    m = re.match(r"S(?P<n>29|30)(?P<sep>[^\w\s])", body)
+    m = re.match(r"S(?P<n>29|30|38)(?P<sep>[^\w\s])", body)
     if not m:
         return None
-    fields = S29_FIELDS if m.group("n") == "29" else S30_FIELDS
+    fields = _FIELDS_BY_N[m.group("n")]
     entries = body[4:].split(m.group("sep"))
     if len(entries) != len(fields):
         return None
@@ -543,6 +566,8 @@ def parse_s29(line):
         if v[0] not in ":;=,":
             return None
         values[expected] = v[1:]
+    if "CRC" in values and not _crc_ok(body, m.group("sep"), values["CRC"]):
+        return None   # v1.4.127: S38 con CRC incorrecto no cuenta como evidencia
     return values
 
 
