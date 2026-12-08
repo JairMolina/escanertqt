@@ -10,6 +10,8 @@ window.TQTSTM32 = function (host, ctx) {
     const firmwareHint = h('p', { class: 'hint', 'aria-live': 'polite' }, 'Cargando firmware…');
     let firmwareItems = [], firmwareCatalogueKnown = false;
     const hwKey = hw => String(hw || '').replace(/^V/i, '').replace(/\./g, '');
+    // v1.4.130: un FW multi-HW guarda su lista («2.0,3.0,4.0»); cuenta si la placa está en la lista
+    const hwMatch = (list, hw) => String(list || '').split(',').some(x => x.trim() && hwKey(x.trim()) === hwKey(hw));
     function newerVersion(a, b) {
         const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
         for (let i = 0; i < Math.max(x.length, y.length); i++) {
@@ -21,7 +23,7 @@ window.TQTSTM32 = function (host, ctx) {
     function firmwareState(installed, hw, items, finalizada) {
         let latest = null;
         items.forEach(f => {
-            if ((f.release_status || 'aprobado') === 'aprobado' && hwKey(f.hw) === hwKey(hw) && (!latest || newerVersion(f.fw, latest))) latest = f.fw;
+            if ((f.release_status || 'aprobado') === 'aprobado' && hwMatch(f.hw, hw) && (!latest || newerVersion(f.fw, latest))) latest = f.fw;
         });
         let state = !installed ? 'unprogrammed' : !latest || !/^\d+(\.\d+)*$/.test(installed) ? 'unknown' : newerVersion(latest, installed) ? 'outdated' : 'updated';
         if (finalizada && installed && state !== 'updated') { state = 'final'; latest = null; }

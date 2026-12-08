@@ -1,5 +1,11 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.130 — 2026-12-08
+
+Programación R1 (STM32): la lista y el detalle vuelven a marcar «Desactualizada» a las tarjetas en proceso con un FW anterior al aprobado vigente.
+- Causa: los FW multi-HW (4.9 y 5.0 S38) guardan su HW como lista («2.0,3.0,4.0») y la vista comparaba el texto completo contra el HW de la placa, así que nunca contaban; una R1 HW 3.0 con 4.4 (p. ej. la 0127) salía «Actualizada».
+- Ahora cuenta si el HW de la placa está en la lista (`hwMatch` en `stm32_programacion.js`), igual que el servidor (`stm32_firmware.hw_match`). Las tarjetas finalizadas siguen sin aviso (`tests/test_fw_multihw_estado.py`).
+
 ## v1.4.129 — 2026-12-08
 
 Caiquén · **Emparejar**: firmware del Caiquén 212.
