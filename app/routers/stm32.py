@@ -61,6 +61,13 @@ class FirmwareUpload(HexSubido):
     fw: str = Field(default='', max_length=7)
 
 
+@router.get('/fw-desactualizadas')
+def fw_desactualizadas():
+    """v1.4.131: {r1:{pcb_id:fw_vigente}, r2:{...}} de las placas en proceso con FW anterior al vigente (monitor · Tarjetas)."""
+    from app.services import fw_vigencia
+    return run(fw_vigencia.desactualizadas)
+
+
 @router.get('/firmwares')
 def firmwares(tipo: str = 'R1', hw: str = ''):
     if tipo not in ('R1','R3'):

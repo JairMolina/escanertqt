@@ -12,7 +12,7 @@
         montar(host, ctx) {
             const { T, api, h, icon, toast, sheet, util } = ctx;
             const P = ctx.params();
-            const st = { tars: null, error: '', estado: ['completa', 'incompleta', 'sin_mac', 'r1r2', 'programada', 'validada', 'finalizada', 'entregada', 'devuelta', 'no_sirve'].includes(P.get('estado')) ? P.get('estado') : '', q: P.get('q') || '', sort: { id: 'num', dir: 'asc' }, sug: null, limit: 200, abierta: P.get('id') ? +P.get('id') : null, sel: new Set() };
+            const st = { tars: null, error: '', estado: ['completa', 'incompleta', 'sin_mac', 'r1r2', 'programada', 'validada', 'finalizada', 'entregada', 'devuelta', 'no_sirve'].includes(P.get('estado')) ? P.get('estado') : '', q: P.get('q') || '', sort: { id: 'num', dir: 'asc' }, sug: null, limit: 200, abierta: P.get('id') ? +P.get('id') : null, sel: new Set(), fwOld: { r1: {}, r2: {} } };
             const conFw = T.conFw;   // v1.4.8: helper común
 
             const q = h('input', { class: 'input', type: 'search', id: 'tarQ', placeholder: 'Número, serie, MAC o gabinete', 'aria-label': 'Buscar tarjeta por número, nombre de placa o MAC', 'data-buscar': '1', value: st.q, autocomplete: 'off' });
@@ -66,8 +66,8 @@
             const COLS = [
                 { id: 'num', titulo: 'Tarjeta', cel: (t) => h('span', { class: 'mono', style: 'font-size:15px;font-weight:600' }, t.id_tarjeta_num,
                     ctx.lote()?.todos ? h('small', { class: 'dim', style: 'display:block' }, T.loteEtiqueta(t)) : null), sort: (a, b) => util.cmp(a.id_tarjeta_num, b.id_tarjeta_num) },
-                { id: 'r1', titulo: 'R1', cel: (t) => util.placaCelda(conFw(t, 'r1'), 'R1'), valor: (t) => t.nombre_r1 },
-                { id: 'r2', titulo: 'R2', cel: (t) => util.placaCelda(conFw(t, 'r2'), 'R2'), valor: (t) => t.nombre_r2 },
+                { id: 'r1', titulo: 'R1', cel: (t) => util.placaCelda(conFw(t, 'r1'), 'R1', t.r1 && st.fwOld.r1[t.r1.id]), valor: (t) => t.nombre_r1 },
+                { id: 'r2', titulo: 'R2', cel: (t) => util.placaCelda(conFw(t, 'r2'), 'R2', t.r2 && st.fwOld.r2[t.r2.id]), valor: (t) => t.nombre_r2 },
                 { id: 'r3', titulo: 'R3', cls: 'c-2', cel: (t) => util.placaCelda(conFw(t, 'r3'), 'R3'), valor: (t) => t.nombre_r3 },
                 // v1.4.112: Entrega = fecha en que quedó ENTREGADA (FINALIZADA + entregada a almacén); una fecha sin FINALIZADA no se muestra
                 { id: 'entrega', titulo: 'Entrega', cls: 'c-3', cel: (t) => (t.entregada ? h('span', { class: 'mono' }, t.fecha_real) : h('span', { class: 'muted' }, '—')), valor: (t) => (t.entregada ? t.fecha_real : '') },
@@ -447,7 +447,10 @@ Equipos fabricados y registrados:
 
             async function cargar(mostrar) {
                 if (mostrar && !st.tars) tw.replaceChildren(util.cargando('Cargando las tarjetas…'));
+                // v1.4.131: FW desactualizado (R1/R2 en proceso) para el punto naranja; si falla, la tabla sale igual sin marcas
+                const fwReq = api('/api/stm32/fw-desactualizadas').then((r) => { if (r.ok) st.fwOld = { r1: r.data.r1 || {}, r2: r.data.r2 || {} }; }).catch(() => {});
                 try { st.tars = await ctx.tarjetas(); st.error = ''; } catch (e) { st.error = e.message; }
+                await fwReq;
                 if (st.error && !st.tars) { tw.replaceChildren(util.errorBox(st.error, () => cargar(true))); return; }
                 if (st.abierta && !st.tars.find((t) => t.id === st.abierta)) st.abierta = null;
                 lista(); pintarPanel(false); cargarSug(); if (desdeIn.value) reporteDia();

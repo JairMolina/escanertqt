@@ -85,11 +85,12 @@
     const cmp = (a, b) => (a === b ? 0 : a === null || a === undefined || a === '' ? 1 : b === null || b === undefined || b === '' ? -1 : String(a).localeCompare(String(b), 'es', { numeric: true }));
 
     /** Placa (R1/R2/R3) resumida para tablas y paneles: nombre en mono; MAC y firmware solo en R1/R2. */
-    function placaCelda(p, slot) {
+    // v1.4.131: `vigente` = FW vigente si la placa está desactualizada (se pinta en naranja, igual que «Desactualizada» en Programación)
+    function placaCelda(p, slot, vigente) {
         if (!p) return h('span', { class: 'muted' }, '—');
         const r3 = slot === 'R3' || p.tipo === 'R3';
         return h('div', { class: 'esc-placa' }, h('span', { class: 'mono nm' }, p.nombre),
-            r3 ? h('span', { class: 'sub' }, T.r3Programada(p) ? 'Programada' : 'Sin programar', p.aprobada ? ' · Aprobada' : ' · Sin aprobar') : h('span', { class: 'mono sub' }, p.mac ? String(p.mac).toUpperCase() : 'sin MAC', p.firmware ? h('span', { class: 'fw' }, ` · fw ${p.firmware}`) : null));
+            r3 ? h('span', { class: 'sub' }, T.r3Programada(p) ? 'Programada' : 'Sin programar', p.aprobada ? ' · Aprobada' : ' · Sin aprobar') : h('span', { class: 'mono sub' }, p.mac ? String(p.mac).toUpperCase() : 'sin MAC', p.firmware ? h('span', vigente ? { class: 'fw fw-old', title: `Desactualizada: tiene ${p.firmware}, vigente ${vigente}` } : { class: 'fw' }, ` · fw ${p.firmware}`, vigente ? h('span', { class: 'fw-old-dot', 'aria-label': 'desactualizada' }) : null) : null));
     }
 
     /**

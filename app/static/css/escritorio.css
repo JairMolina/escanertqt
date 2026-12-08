@@ -404,3 +404,6 @@ details.esc-dia[open] > summary.esc-dia-sum { margin-bottom: 10px; }
 .esc-falta li { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .esc-falta-ambito { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); min-width: 44px; }
 .esc-falta .hint { margin: 0; }
+/* v1.4.131: FW desactualizado en la tabla de Tarjetas (R1/R2 en proceso) */
+.esc-placa .fw-old { color: var(--warn); font-weight: 700; }
+.esc-placa .fw-old-dot { display: inline-block; width: 8px; height: 8px; margin-left: 5px; border-radius: 50%; background: var(--warn); vertical-align: middle; }

@@ -1,5 +1,11 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.131 — 2026-12-08
+
+Monitor · **Tarjetas**: el «fw x.y» de la R1 y la R2 sale en naranja con un punto cuando la placa tiene un FW anterior al vigente (al pasar el ratón: «Desactualizada: tiene 4.4, vigente 5.0»).
+- Misma regla que Programación: R1 = versión aprobada más alta compatible con su HW (incluye los FW multi-HW); R2 = estado «Desactualizada» de Programación R2. Las tarjetas finalizadas no se marcan.
+- Nuevo `GET /api/stm32/fw-desactualizadas` (`app/services/fw_vigencia.py`); si falla, la tabla se muestra igual sin marcas (`tests/test_fw_desactualizadas_monitor.py`).
+
 ## v1.4.130 — 2026-12-08
 
 Programación R1 (STM32): la lista y el detalle vuelven a marcar «Desactualizada» a las tarjetas en proceso con un FW anterior al aprobado vigente.
