@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # v1.4.121: cargador residente de la R1 (protocolo 2, lista de HW). Solo se agrega a los firmware TQTFWM3
 # (linea multi-HW 4.9/5.x) al armar la primera grabacion por J-Link; nunca se guarda dentro del catalogo.
 BOOTLOADER = dict(version='1.1', path=ROOT / 'firmware/stm32_r1/tqt_bootloader_v1.1.bin')
+RETIRED = ('seed-R1-multihw-fw50',)   # v1.4.128: semillas que ya no se ocupan (se borran si siguen en beta)
 
 
 def bootloader():
@@ -117,11 +118,16 @@ def ensure(c):
                   ('base-'+kind,kind,meta['hw'],meta['fw'],path.name,meta['sha256'],meta['source_sha256'],json.dumps(meta),image,0,'sistema'))
     # v1.4.118: HW 2.0 (devoluciones). Se siembran en beta: el operador las elige a mano y las aprueba tras la prueba física.
     # v1.4.121: R1 4.9 multi-HW (2.0,3.0,4.0) con cargador V1.1, base por J-Link para despues actualizar por OTA; beta.
-    # v1.4.123: R1 5.0 multi-HW (regreso al origen por sobrecorriente y AMP en la trama S30); se instala por OTA Bluetooth; beta.
+    # v1.4.128: la semilla R1 5.0 con trama S30 (v1.4.123) se retira; la 5.0 vigente es la S38 que se sube y aprueba desde
+    # la web. Solo se borra mientras siga en beta: un firmware aprobado nunca se quita solo.
+    for identifier in RETIRED:
+        r=c.execute('SELECT metadata FROM stm32_firmwares WHERE id=?',(identifier,)).fetchone()
+        if r and json.loads(r['metadata']).get('release_status','aprobado')=='beta':
+            c.execute('DELETE FROM stm32_firmwares WHERE id=?',(identifier,))
+            db.log_evento('STM32_FIRMWARE_RETIRADO',None,None,f'{identifier}: semilla R1 5.0 S30 reemplazada por la 5.0 S38','sistema',conn=c)
     for identifier, kind, rel, created in [('seed-R1-hw20-fw44','R1','firmware/stm32_r1/r1_hw20_fw44.hex',1),
                                            ('seed-R3-hw20-fw11','R3','firmware/stm32_r3/r3_fw11.hex',1),
-                                           ('seed-R1-multihw-fw49','R1','firmware/stm32_r1/r1_multihw_fw49.hex',2),
-                                           ('seed-R1-multihw-fw50','R1','firmware/stm32_r1/r1_multihw_fw50.hex',3)]:
+                                           ('seed-R1-multihw-fw49','R1','firmware/stm32_r1/r1_multihw_fw49.hex',2)]:
         path=ROOT/rel
         if not path.is_file() or c.execute('SELECT 1 FROM stm32_firmwares WHERE id=?',(identifier,)).fetchone():
             continue

@@ -21,8 +21,18 @@ from app.database import db, inventario as inv
 from app.services import esp32_firmware as fw, esp32_ota as ota, stm32_firmware as sf, tqt_hex as hx
 from app.services import test_station as ts
 
-SEED50 = 'seed-R1-multihw-fw50'
-R1HEX = sf.ROOT / 'firmware/stm32_r1'
+RETIRED50 = 'seed-R1-multihw-fw50'   # v1.4.128: semilla 5.0 S30 retirada
+FIX50 = sf.ROOT / 'tests/fixtures/r1_multihw_fw50_s30.hex'   # la misma imagen, ahora solo como dato de prueba
+_fw50 = {}
+
+
+def fw50():
+    """Registra el HEX 5.0 de prueba como lo haria un operador (beta) y devuelve su id."""
+    if 'id' not in _fw50:
+        _fw50['id'] = sf.save(FIX50.read_text(encoding='ascii'), 'R1', FIX50.name, '', '', OPER)['id']
+    return _fw50['id']
+
+
 OPER = 'prueba-ota-r1'
 
 
@@ -65,15 +75,33 @@ class StmCatalogueTests(unittest.TestCase):
     def setUpClass(cls):
         db.init_db()
 
-    def test_fw50_seed_beta_for_hw20_30_40_only(self):
+    def test_fw50_uploaded_beta_for_hw20_30_40_only(self):
+        ident = fw50()
         for hw in ('20', '30', '40'):
             items = {i['id']: i for i in sf.catalogue('R1', hw)['items']}
-            self.assertIn(SEED50, items, hw)
-            self.assertEqual((items[SEED50]['fw'], items[SEED50]['release_status']), ('5.0', 'beta'))
-        self.assertNotIn(SEED50, [i['id'] for i in sf.catalogue('R1', '50')['items']])
+            self.assertIn(ident, items, hw)
+            self.assertEqual((items[ident]['fw'], items[ident]['release_status']), ('5.0', 'beta'))
+        self.assertNotIn(ident, [i['id'] for i in sf.catalogue('R1', '50')['items']])
+
+    def test_v1428_s30_seed_is_retired_only_while_beta(self):
+        meta, image = sf.inspect(FIX50.read_text(encoding='ascii'), 'R1', '', '')
+        meta['release_status'] = 'beta'
+        row = (RETIRED50, 'R1', meta['hw'], meta['fw'], 'r1_multihw_fw50.hex', 'x' * 64, meta['source_sha256'], json.dumps(meta), image, 3, 'sistema')
+        with db.transaction() as c:
+            sf.ensure(c)
+            c.execute('INSERT OR REPLACE INTO stm32_firmwares VALUES(?,?,?,?,?,?,?,?,?,?,?)', row)
+        ids = [i['id'] for i in sf.catalogue('R1', '30')['items']]
+        self.assertNotIn(RETIRED50, ids)   # en beta: se borra y no se vuelve a sembrar
+        self.assertFalse((sf.ROOT / 'firmware/stm32_r1/r1_multihw_fw50.hex').exists())
+        meta['release_status'] = 'aprobado'
+        with db.transaction() as c:
+            c.execute('INSERT OR REPLACE INTO stm32_firmwares VALUES(?,?,?,?,?,?,?,?,?,?,?)', row[:7] + (json.dumps(meta),) + row[8:])
+        self.assertIn(RETIRED50, [i['id'] for i in sf.catalogue('R1', '30')['items']])   # aprobado: nunca se quita solo
+        with db.transaction() as c:
+            c.execute('DELETE FROM stm32_firmwares WHERE id=?', (RETIRED50,))
 
     def test_fw50_hex_has_no_identity_and_profile3(self):
-        mem, _ = hx.leer_hex(R1HEX / 'r1_multihw_fw50.hex')
+        mem, _ = hx.leer_hex(FIX50)
         p = hx.leer_perfil(mem)
         self.assertEqual((p['profile'], p['fw'], p['hw_list']), (3, '5.0', ['2.0', '3.0', '4.0']))
         self.assertFalse(any(a >= hx.RECORD_BEGIN for a in mem))
@@ -92,7 +120,7 @@ class StmOtaTests(unittest.TestCase):
 
     def prepare(self, **kw):
         i = info(self.pcb, self.key, self.mac, **kw)
-        return i, ota.prepare_stm(self.pcb['id'], SEED50, i, OPER)
+        return i, ota.prepare_stm(self.pcb['id'], fw50(), i, OPER)
 
     def test_capability_reports_stm_ota_with_key(self):
         cap = ota.capability(self.pcb['id'])
@@ -126,7 +154,7 @@ class StmOtaTests(unittest.TestCase):
         self.assertEqual((hlen, crc, len(image)), (64, zlib.crc32(app), 64 + alen + 76))
         self.assertEqual(image[20:36].rstrip(b'\0'), b'5.0')
         self.assertEqual(image[36:60].rstrip(b'\0'), b'2.0,3.0,4.0')
-        base, _ = hx.leer_hex(R1HEX / 'r1_multihw_fw50.hex')
+        base, _ = hx.leer_hex(FIX50)
         self.assertEqual(app, hx.aplicacion3(base))
         ident = image[-76:]
         self.assertEqual(struct.unpack_from('<I', ident, 72)[0], zlib.crc32(ident[:72]))
@@ -162,7 +190,7 @@ class StmOtaTests(unittest.TestCase):
             self.prepare(fw_esp='4.4')
         with self.assertRaises(ValueError):   # clave distinta
             i = info(self.pcb, secrets.token_bytes(32), self.mac)
-            ota.prepare_stm(self.pcb['id'], SEED50, i, OPER)
+            ota.prepare_stm(self.pcb['id'], fw50(), i, OPER)
         with self.assertRaises(ValueError):   # nombre de otra placa
             self.prepare(nombre='TQT-R1-V30-9999')
         with self.assertRaises(ValueError):   # el ESP32 dice otro HW
@@ -173,11 +201,11 @@ class StmOtaTests(unittest.TestCase):
             ota.prepare_stm(self.pcb['id'], legacy, i, OPER)
         i, job = self.prepare()
         with self.assertRaises(ValueError):   # el nonce no se reutiliza
-            ota.prepare_stm(self.pcb['id'], SEED50, i, OPER)
+            ota.prepare_stm(self.pcb['id'], fw50(), i, OPER)
 
     def test_r2_refused(self):
         with self.assertRaises(ValueError):
-            ota.prepare_stm(self.pair['r2']['id'], SEED50, info(self.pcb, self.key, self.mac), OPER)
+            ota.prepare_stm(self.pair['r2']['id'], fw50(), info(self.pcb, self.key, self.mac), OPER)
 
     def test_cancel_logs_failure(self):
         i, job = self.prepare()
@@ -192,7 +220,7 @@ class StmOtaTests(unittest.TestCase):
     def test_routes_need_session(self):
         from app.main import app
         client = iso.cliente_sin_sesion(app)
-        r = client.post(f'/api/esp32/ota/stm/prepare/{self.pcb["id"]}', json=dict(firmware_id=SEED50, info={}))
+        r = client.post(f'/api/esp32/ota/stm/prepare/{self.pcb["id"]}', json=dict(firmware_id=fw50(), info={}))
         self.assertIn(r.status_code, (401, 403))
 
 

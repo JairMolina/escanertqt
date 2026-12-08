@@ -1,5 +1,9 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.128 — 2026-12-08
+
+Programación R1 · se retira la semilla **5.0 S30** (`seed-R1-multihw-fw50`): la 5.0 vigente es la S38 aprobada desde la web. Al arrancar se borra si sigue en beta (queda el evento `STM32_FIRMWARE_RETIRADO`); un firmware aprobado nunca se quita solo. El HEX S30 pasa a `tests/fixtures` como dato de prueba. El agente sube a 1.4.128 junto con la web (sin cambios de funcionamiento).
+
 ## v1.4.127 — 2026-12-08
 
 R1 FW 5.0 · **trama S38** con diagnóstico remoto y CRC, en la web, el servidor y el agente (1.4.127):

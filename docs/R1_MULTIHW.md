@@ -37,11 +37,11 @@ Fecha: 2026-12-04. Decisión del titular:
 
 Flujo para una R1 nueva o devuelta (HW 2.0, 3.0 o 4.0), todo desde **Programación › R1**:
 
-1. **STM32 base 4.9 por J-Link** desde la estación (`seed-R1-multihw-fw49`, beta): cargador V1.1 + aplicación + registro + identidad con el HW real.
+1. **STM32 base 4.9 por J-Link** desde la estación (`seed-R1-multihw-fw49`, aprobada el 2026-12-08): cargador V1.1 + aplicación + registro + identidad con el HW real.
 2. **ESP32 5.0 por serial** (Web Serial / esptool-js) con la plantilla `base-R1-v50` (`firmware/esp32_r1/TQT_R1_ESP_V5_0.merged.bin`).
    - La web la personaliza: nombre `TQT-R1-V{hw}-NNNN`, HW de la placa y **clave OTA propia**, que se guarda en `esp32_unit_keys`.
    - La plantilla del catálogo lleva el nombre `TQT-R1-V40-0000` y la clave en ceros; así nunca sirve para una OTA.
-3. **STM32 5.0 por Bluetooth** (Web Bluetooth): «Actualizar STM32 por Bluetooth», firmware `seed-R1-multihw-fw50` (beta).
+3. **STM32 5.0 por Bluetooth** (Web Bluetooth): «Actualizar STM32 por Bluetooth», firmware 5.0 S38 (`r1_multihw_fw50_S38.hex`, subida desde la web y aprobada el 2026-12-08). La semilla `seed-R1-multihw-fw50` (S30) se retiró en la v1.4.128.
    - La web arma la imagen `.tqtstm` (TQTSTM2): aplicación del catálogo + identidad de la placa.
    - El manifiesto de 106 bytes se firma con HMAC `TQT-STM-v1`; los datos van cifrados con AES-CTR.
    - El ESP32 recibe la imagen, la graba en el STM32 por su cargador y verifica.
@@ -99,7 +99,14 @@ La línea sigue siendo 5.0: todavía no se programa ninguna placa en serie.
 
 - Confirmar que el rastreador acepta el `AT$POST` de unos 345 caracteres.
 - Prueba física de la OTA desde la web en la 0070 (HW 2.0).
-- Aprobar las betas 4.9 y 5.0.
+- Primera grabación por J-Link directo con la 5.0 en una placa física.
+
+## Aprobación y retiro (2026-12-08, v1.4.128)
+
+- **4.9** y **5.0 S38** aprobadas desde Programación con la evidencia de las pruebas físicas en la 0070 y la 0085. La 5.0 S38 es la predeterminada para HW 2.0, 3.0 y 4.0.
+- Valor de fábrica `PARO_C:0`: sin paro por sobrecorriente; el motor empuja hasta el sensor o hasta el tiempo límite (4 s + `TIEMPO:n`). La protección se activa por tarjeta con `PARO_C:1`. `MS`, `MSPICO` y `MSREF` solo informan.
+- Grabar la 5.0 por J-Link deja la misma flash que grabar la 4.9 y actualizar a 5.0 por OTA: cargador V1.1, aplicación 5.0, el mismo registro de arranque de 32 bytes y la identidad con FW 5.0.
+- La semilla 5.0 S30 (`seed-R1-multihw-fw50`) se borra al arrancar si sigue en beta (evento `STM32_FIRMWARE_RETIRADO`) y ya no se siembra. Su HEX quedó solo como dato de prueba en `tests/fixtures/r1_multihw_fw50_s30.hex`.
 
 ## Evidencia (emulador, sin tarjeta)
 
