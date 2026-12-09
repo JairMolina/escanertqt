@@ -44,6 +44,18 @@
             const state=r2States.get(p.id) || {state:'unprogrammed'};
             return h('span',{class:'prog-r2-state',dataset:{s:state.state},title:state.error || `Instalado: ${state.installed_fw || 'sin verificar'} · vigente: ${state.latest_fw || '—'}`},stateNames[state.state]);
         }
+        // v1.4.134: ESP32 de la R1 (versión según la bitácora: serial u OTA verificada; vigente según su HW)
+        function vMayor(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;}
+        function r1EspState(p) {
+            const q=S.pendientes.find(x=>x.id===p?.id) || p || {};
+            const fw=q.esp32_fw||'', vig=q.esp32_vigente||'';
+            const state=!fw ? 'unprogrammed' : vig && vMayor(vig,fw) ? (q.tarjeta_finalizada ? 'final' : 'outdated') : 'updated';
+            return {state, installed_fw:fw, latest_fw:vig};
+        }
+        function r1EspBadge(p) {
+            const st=r1EspState(p);
+            return h('span',{class:'prog-r2-state',dataset:{s:st.state},title:`ESP32 instalado: ${st.installed_fw || 'sin registro'} · vigente: ${st.latest_fw || '—'}`},st.state==='unprogrammed' ? 'Sin registro' : stateNames[st.state]);
+        }
         async function refreshR2States() {
             const r=await api('/api/esp32/r2/status');
             if(r.ok && S.vivo) { r2States=new Map(r.data.items.map(x=>[x.pcb_id,x])); pintarLista(); pintarR2Estado(); }
@@ -91,7 +103,7 @@
             if (!S.vivo || tipo !== S.tipoEsp) return;
             if (!r.ok) { lista.replaceChildren(T.banner('bad', 'alert', r.network ? 'Sin conexión con el servidor.' : `No se pudo cargar: ${r.error}`)); return; }
             S.pendientes = ((r.data && r.data.items) || []).filter((p) => p.tipo === tipo);   // v1.3.79: pestaña R2 o R1 (ESP32 BLE serial); la R1 elegida ya no se pierde al refrescar
-            if(tipo==='R2') await refreshR2States();
+            if(tipo==='R2') await refreshR2States(); else pintarR2Estado();
             if (S.tarjeta && S.completed !== S.tarjeta.id && !S.pendientes.some((p) => p.id === S.tarjeta.id)) { S.tarjeta = null; pintarDetalle(); }
             pintarLista();
         }
@@ -109,7 +121,7 @@
                 const b = h('button', {
                     class: 'prog-item', type: 'button', disabled: S.busy, 'aria-pressed': String(S.tarjeta && S.tarjeta.id === p.id),
                     onclick: () => seleccionar(p),
-                }, T.tipoChip(p.tipo), h('span', { class: 'nm' }, p.nombre), ...(p.tipo==='R2' ? [r2Badge(p)] : []),
+                }, T.tipoChip(p.tipo), h('span', { class: 'nm' }, p.nombre), ...(p.tipo==='R2' ? [r2Badge(p)] : p.tipo==='R1' ? [r1EspBadge(p)] : []),
                     h('span', { class: 'dim' }, (p.id_tarjeta_num ? '#' + String(p.id_tarjeta_num).padStart(4, '0') : 'Suelta') + ' · ' + T.loteEtiqueta(p)));
                 lista.appendChild(b);
             });
@@ -349,7 +361,7 @@
             firmwareLoading = true; enableFirmware();
             const selected = firmwareSelect.value;
             const tipo = S.tipoEsp;
-            const hw = tipo === 'R2' ? S.tarjeta?.version || '' : '';
+            const hw = S.tarjeta?.version || '';   // v1.4.134: la R1 también filtra por HW (lista «hw_compat» de cada ESP32)
             const [r, capability] = await Promise.all([
                 api('/api/esp32/firmwares?tipo=' + tipo + '&hw=' + encodeURIComponent(hw)),
                 ['R1', 'R2'].includes(S.tarjeta?.tipo) ? api('/api/esp32/ota/capability/' + S.tarjeta.id) : Promise.resolve(null)
@@ -364,11 +376,11 @@
                 enableFirmware(); return;
             }
             firmwareSelect.replaceChildren(...r.data.items.map(f => h('option', { value: f.id, dataset: { ota: String(f.ota_protocol || 0),bootstrap:f.bootstrap?'1':'0' } },
-                `FW ${f.fw}` + (tipo === 'R1' && f.ota_protocol ? ' · HW de la placa (2.0/3.0/4.0)' : f.hw ? ` · HW ${f.hw}` : '') + (f.bootstrap ? ' · Base genérica XXXX · USB' : f.ota_protocol ? ' · OTA' : '') + (f.id === r.data.default_id ? ' · más reciente' : ''))));
+                `FW ${f.fw}` + (tipo === 'R1' ? ` · HW ${f.hw_compat || f.hw}` : f.hw ? ` · HW ${f.hw}` : '') + (f.bootstrap ? ' · Base genérica XXXX · USB' : f.ota_protocol ? ' · OTA' : '') + (f.id === r.data.default_id ? ' · más reciente' : ''))));
             // v1.4.58: tras instalar la base genérica se propone el firmware OTA (nunca la base) para habilitar «Actualizar por Bluetooth».
             const otaDef = r.data.items.find(f => f.ota_protocol && !f.bootstrap && f.id === r.data.default_id)?.id || r.data.items.find(f => f.ota_protocol && !f.bootstrap)?.id;
             firmwareSelect.value = !reset && r.data.items.some(f => f.id === selected) ? selected : (reset === 'ota' && otaDef) || r.data.default_id || '';
-            firmwareHint.textContent = tipo === 'R1' ? (r.data.items.length ? 'ESP32 5.x · OTA: al instalar por serial se escriben el nombre, el HW y la clave de esta R1 y se comprueban leyéndolos. ESP32_BLE_SERIAL (anterior): solo se guarda la MAC.' : 'Falta el firmware ESP32 de la R1 en el servidor (firmware/esp32_r1).')
+            firmwareHint.textContent = tipo === 'R1' ? (r.data.items.length ? 'ESP32 5.x · OTA: al instalar por serial se escriben el nombre, el HW y la clave de esta R1 y se comprueban leyéndolos. ESP32_BLE_SERIAL (anterior): solo se guarda la MAC.' : 'No hay firmware ESP32 de la R1 para el HW ' + (S.tarjeta?.version || '?') + ' de esta placa (firmware/esp32_r1, «hw_compat» del JSON).')
                 : r.data.items.length ? 'El nombre se toma de la R2 elegida; HW y FW se leen del archivo. Puedes elegir una versión anterior.' : 'No hay firmware compatible con el hardware de esta R2.';
             if (!r1Gate.ok) firmwareHint.textContent = r1Gate.motivo;
             enableFirmware();
@@ -690,8 +702,16 @@
         const r2Estado=window.TQTProgEstado.crear();
         function pintarR2Estado() {
             if(!r2Estado) return;
-            r2Estado.hidden=S.tipoEsp!=='R2' || !S.tarjeta;
-            if(!r2Estado.hidden) {
+            r2Estado.hidden=!S.tarjeta;
+            if(!r2Estado.hidden && S.tipoEsp==='R1') {   // v1.4.134: mismo cuadro de estado para el ESP32 de la R1
+                const st=r1EspState(S.tarjeta), k=st.state;
+                window.TQTProgEstado.pintar(r2Estado,{
+                    estado:{final:'ok',updated:'ok',outdated:'warn',unprogrammed:'bad'}[k] || 'bad',
+                    etiqueta:k==='unprogrammed' ? 'ESP32 sin registro en la web' : 'ESP32 · '+stateNames[k], fase:S.busy ? 'Programando o verificando…' : '',
+                    conexion:S.puertoSel ? 'Puerto serial elegido · Bluetooth' : 'Sin puerto serial elegido · Bluetooth',
+                    fw:st.installed_fw, hw:S.tarjeta.version||'', instalado:st.installed_fw, vigente:st.latest_fw,
+                    metodo:'Según la bitácora (instalación por serial u OTA verificada)', error:''});
+            } else if(!r2Estado.hidden) {
                 // v1.4.0: misma plantilla (TQTProgEstado) que usan TQT R1 y R3
                 const state=r2States.get(S.tarjeta.id), evidence=state?.evidence;
                 const method={serial:'USB serial',ble_ota:'Bluetooth OTA',verify:'Verificación Bluetooth'}[evidence?.method] || '';

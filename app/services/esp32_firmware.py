@@ -354,6 +354,7 @@ def ensure(c):
         c.execute('INSERT INTO esp32_firmwares(id,hw,fw,filename,sha256,metadata,image,created,operator) VALUES(?,?,?,?,?,?,?,?,?)',
                   ('base-R2-v411',meta['hw'],meta['fw'],filename,meta['sha256'],json.dumps(meta),image,2,'sistema'))
     seed_r1(c)
+    r1_compat(c)
     path=ROOT/'firmware/esp32_r1/TQT_R1_ESP_V5_0.merged.bin'
     if path.is_file() and not c.execute("SELECT 1 FROM esp32_firmwares WHERE id='base-R1-v50'").fetchone():
         try:
@@ -375,6 +376,37 @@ def ensure(c):
         meta,image,filename=normalize(path.read_bytes(),path.name)
         c.execute('INSERT INTO esp32_firmwares(id,hw,fw,filename,sha256,metadata,image,created,operator) VALUES(?,?,?,?,?,?,?,?,?)',
                   ('base-R2-v40-ota',meta['hw'],meta['fw'],filename,meta['sha256'],json.dumps(meta),image,3,'sistema'))
+
+
+# v1.4.134: HW que admite cada ESP32 de la R1 (como los FW multi-HW del STM32). Sale del JSON junto al binario
+# del repo («hw_compat»: «3.0» o «2.0,3.0,4.0»); se aplica también a las entradas ya guardadas. Sin JSON: el HW del perfil.
+_R1_COMPAT_FILES={'base-R1-ble':'ESP32_BLE_SERIAL.json','base-R1-v50':'TQT_R1_ESP_V5_0.json'}
+
+
+def r1_compat(c):
+    for identifier,name in _R1_COMPAT_FILES.items():
+        try:
+            compat=str(json.loads((ROOT/'firmware/esp32_r1'/name).read_text(encoding='utf-8')).get('hw_compat') or '').strip()
+        except (OSError,ValueError,AttributeError):
+            continue
+        if not re.fullmatch(r'\d\.\d(?:,\d\.\d)*',compat): continue
+        row=c.execute("SELECT metadata FROM esp32_firmwares WHERE id=? AND tipo='R1'",(identifier,)).fetchone()
+        if not row: continue
+        meta=json.loads(row['metadata'])
+        if meta.get('hw_compat')!=compat:
+            meta['hw_compat']=compat
+            c.execute('UPDATE esp32_firmwares SET metadata=? WHERE id=?',(json.dumps(meta),identifier))
+
+
+def r1_hw_list(row):
+    """HW que admite un ESP32 de la R1: ['3.0'] o ['2.0','3.0','4.0']; [] = sin HW declarado (sirve para cualquiera)."""
+    meta=json.loads(row['metadata'])
+    return [h.strip() for h in str(meta.get('hw_compat') or row['hw'] or '').split(',') if h.strip()]
+
+
+def r1_admite(row,hw):
+    lista=[h.replace('.','') for h in r1_hw_list(row)]
+    return not lista or str(hw or '').replace('.','') in lista
 
 
 def seed_r1(c):
@@ -402,6 +434,8 @@ def rows(c,hw='',tipo='R2'):
     found=list(c.execute('SELECT * FROM esp32_firmwares WHERE tipo=?',(tipo,)))
     if hw and tipo=='R2':
         found=[r for r in found if r['hw'].replace('.','')==hw.replace('.','')]
+    elif hw and tipo=='R1':   # v1.4.134: solo los ESP32 de la R1 que admiten el HW de la placa
+        found=[r for r in found if r1_admite(r,hw)]
     def order(row):
         parts=[int(x) for x in row['fw'].split('.')]
         while len(parts)>1 and parts[-1]==0:
@@ -413,22 +447,25 @@ def rows(c,hw='',tipo='R2'):
 _R1_ESP32_RE=re.compile(r'^([^;]+);.*?ESP32 R1 FW ([0-9]+(?:\.[0-9]+)*)')
 
 
-def r1_esp32(c,nombres=None):
+def r1_esp32(c,placas):
     """v1.4.133: ESP32 de cada R1 según la bitácora (instalación por serial u OTA verificada).
 
     pcb.firmware de una R1 es el del STM32; el del ESP32 solo queda en los eventos ESP32_PROGRAMADA y
-    ESP32_OTA_VERIFICADA («<nombre>; ...; ESP32 R1 FW x.y; ...»). Devuelve ({nombre: fw}, vigente), donde
-    vigente es la versión más alta del catálogo ESP32 de la R1 (None si no hay catálogo)."""
+    ESP32_OTA_VERIFICADA («<nombre>; ...; ESP32 R1 FW x.y; ...»). placas: [(nombre, version HW)].
+    Devuelve ({nombre: fw}, {nombre: vigente}); vigente = versión más alta del catálogo ESP32 de la R1 que
+    admite el HW de esa placa (v1.4.134; None si ninguna)."""
     found=rows(c,'','R1')
-    vigente=found[0]['fw'] if found else None
-    want=None if nombres is None else {n for n in nombres if n}
+    vigente={}
+    for nombre,version in placas:
+        vigente[nombre]=next((r['fw'] for r in found if r1_admite(r,version)),None)
+    want={n for n,_ in placas if n}
     fw={}
     for r in c.execute("SELECT detalle FROM escaneos WHERE evento IN ('ESP32_PROGRAMADA','ESP32_OTA_VERIFICADA') "
                        "AND detalle LIKE '%ESP32 R1 FW %' ORDER BY id"):
         m=_R1_ESP32_RE.match(r['detalle'] or '')
         if not m: continue
         nombre=m.group(1).strip().replace('_','-')
-        if want is None or nombre in want: fw[nombre]=m.group(2)
+        if nombre in want: fw[nombre]=m.group(2)
     return fw,vigente
 
 

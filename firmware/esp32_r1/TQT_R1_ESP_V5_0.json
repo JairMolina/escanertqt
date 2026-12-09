@@ -1,0 +1,5 @@
+{
+  "version": "5.0",
+  "hw_compat": "2.0,3.0,4.0",
+  "nota": "v1.4.134: HW de la R1 que admite este ESP32 (la web solo lo ofrece y lo toma como vigente para esos HW). El nombre, el HW y la clave se escriben por placa al instalar. Si un HW necesita otro binario, se agrega con su propio JSON y se quita aqui ese HW."
+}

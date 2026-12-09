@@ -1,5 +1,13 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.134 — 2026-12-08
+
+ESP32 de la R1 por HW: cada binario declara qué HW de la R1 admite y la web elige con el HW de la placa (el del QR, p. ej. V40), no por lote.
+- El HW admitido sale del JSON junto al binario en `firmware/esp32_r1` («hw_compat»), igual que los FW multi-HW del STM32: `TQT_R1_ESP_V5_0.json` = «2.0,3.0,4.0» y `ESP32_BLE_SERIAL.json` = «3.0». Se aplica también a las entradas ya guardadas. Un binario sin HW declarado sirve para cualquiera (como antes).
+- Programación ESP32 R1 solo ofrece los binarios que admiten el HW de la placa (también al instalar por serial y en la OTA), y el estado «Falta ESP32» de Programación R1 compara contra el vigente de ese HW (`tests/test_r1_esp32_estado.py`).
+- Si un HW nuevo necesita otro binario: se agrega con su propio JSON y se quita ese HW del JSON del anterior.
+- Programación · ESP32 de la R1: la lista y el detalle muestran el estado del ESP32 como en la R2 («Actualizada», «Desactualizada», «Sin registro» o «Finalizada»), con la versión instalada y la vigente para el HW de la placa.
+
 ## v1.4.133 — 2026-12-08
 
 Programación R1: la tarjeta solo sale «Actualizada» cuando el STM32 **y** el ESP32 (Bluetooth/OTA) están en la versión vigente; sin el ESP32 5.x no se puede actualizar por OTA.
