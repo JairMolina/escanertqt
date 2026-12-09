@@ -1,5 +1,21 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.135 — 2026-12-09
+
+R1: **base genérica para grabar en serie**, como la de la R2. Se graba la misma imagen en todas las R1 HW 3.0; después la web les asigna sus datos por Bluetooth y las sube a la versión vigente.
+- `firmware/r1_base_generica/`:
+  - ESP32 5.0 genérico (`TQT-R1-V30-XXXX`, sin clave) y STM32 cargador + 4.9 con identidad de relleno (`TQT_R1_V30_0000`), con su manifiesto SHA-256;
+  - `programar_esp32.ps1`: detecta el modo descarga y graba sola;
+  - `programar_stm32.cmd`/`.py`: detecta la R1 por J-Link, graba, compara la lectura y reinicia;
+  - `LEEME.md` con el procedimiento.
+  - Las imágenes se generan con `tools/r1_base_generica.py` a partir de los archivos del catálogo (`esp32_firmware.r1_generic`).
+- Web, Programación › TQT R1 › ESP32: «Dar de alta ESP32 genérico por Bluetooth».
+  - Reconoce la base genérica por su `app_sha256` y comprueba la MAC si la R1 ya tenía una.
+  - Asigna el nombre y una clave propia. Al confirmar el arranque, registra la MAC y el evento `ESP32_PROGRAMADA` (ESP32 R1 FW 5.0).
+  - No exige la grabación J-Link previa.
+  - Después, «STM32 por Bluetooth» graba la 5.0 con la identidad real.
+- `esp32_ota.capability` de la R1 sin clave indica `needs_enrollment`. La base genérica de la R1 no se puede subir al catálogo (`tests/test_r1_base_generica.py`).
+
 ## v1.4.134 — 2026-12-08
 
 ESP32 de la R1 por HW: cada binario declara qué HW de la R1 admite y la web elige con el HW de la placa (el del QR, p. ej. V40), no por lote.

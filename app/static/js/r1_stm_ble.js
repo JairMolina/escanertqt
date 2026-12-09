@@ -41,7 +41,7 @@ window.TQTR1StmBle = function (ctx) {
             : saved ? 'Comprueba o descarta la actualización del STM32 pendiente de ' + (saved.nombre || 'otra R1') + '.'
             : espSaved ? 'Primero comprueba o descarta la actualización del ESP32 pendiente de ' + (espSaved.nombre || 'otra placa') + ' (sección ESP32).'
             : !capability ? 'Consultando la R1…'
-            : !capability.stm_ota ? 'Primero instala por cable el ESP32 5.0 de esta R1 (sección ESP32): le asigna su clave. El STM32 debe tener la base 4.9 grabada por J-Link.'
+            : !capability.stm_ota ? 'Primero el ESP32 de esta R1 necesita su clave (sección ESP32): instálalo por cable o, si tiene la base genérica, dalo de alta por Bluetooth. El STM32 debe tener la base 4.9 (por J-Link desde la web o la base genérica).'
             : !items.length ? 'No hay firmware STM32 de la línea con cargador (4.9/5.x) para el HW de esta R1.'
             : 'El ESP32 recibe la imagen cifrada, la comprueba y graba el STM32 por su cargador (unos 30 s). El motor debe estar en reposo y la tarjeta alimentada. Mantén esta pestaña visible.';
         ctx.alCambiar?.();

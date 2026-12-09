@@ -1,0 +1,33 @@
+{
+  "version": "1.4.135",
+  "hw": "3.0",
+  "esp32": {
+    "archivo": "TQT_R1_ESP32_BASE_GENERICA_HW30.bin",
+    "sha256": "c431ec322b7387d84c9dba30ae3b5084b908020abd24aa3a2f6bda3e5ebd484d",
+    "bytes": 1273072,
+    "fw": "5.0",
+    "nombre": "TQT-R1-V30-XXXX",
+    "app_sha256": "b22a25ef9dc64f1cd69552053799971654b2f112d07b233cd994ff76dfdf91b5",
+    "plantilla_sha256": "b43ad491501866a54fe7cee9c5bec30c2460883308aec0ccefb9e1aaf643913a"
+  },
+  "stm32": {
+    "archivo": "TQT_R1_STM32_BASE_4.9_GENERICA_HW30.hex",
+    "sha256": "a431a33d3f4685280caa811390212a063cf3c33730bee5d5f6353a896bb3a30c",
+    "fw": "4.9",
+    "hw_list": [
+      "2.0",
+      "3.0",
+      "4.0"
+    ],
+    "identidad": {
+      "nombre": "TQT_R1_V30_0000",
+      "hw": "3.0",
+      "fw": "4.9",
+      "id_r": "0000",
+      "mac_r": "02:00:00:00:00:00"
+    },
+    "bytes": 35744,
+    "app": "r1_multihw_fw49.hex",
+    "cargador": "tqt_bootloader_v1.1.bin"
+  }
+}

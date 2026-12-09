@@ -228,20 +228,47 @@ def inspect_r1(raw, found, apps, layout):
     pos = found[0]
     _, schema, hw, fw, name, module, flags, key = PROFILE_V2.unpack_from(raw, pos)
     hw, fw, name, module = map(field, (hw, fw, name, module))
-    if schema != 2 or flags != 1 or module != 'ESP32-WROOM-32E-N4':
-        raise ValueError('El firmware R1 debe ser la plantilla OTA (esquema 2) del ESP32-WROOM-32E-N4; la base genérica no se usa en la web.')
+    generic = schema == 3 and flags == 3   # v1.4.135: base genérica (alta por BLE), sin nombre ni clave
+    if not (generic or (schema == 2 and flags == 1)) or module != 'ESP32-WROOM-32E-N4':
+        raise ValueError('El firmware R1 debe ser la plantilla OTA (esquema 2) o la base genérica (esquema 3) del ESP32-WROOM-32E-N4.')
     if not re.fullmatch(r'\d+(?:\.\d+)+', hw) or len(hw) > 7 or not re.fullmatch(r'\d+(?:\.\d+)+', fw) or len(fw) > 15:
         raise ValueError('Versiones HW/FW inválidas en el perfil R1.')
     if tuple(int(v) for v in fw.split('.')) < (5,0):
         raise ValueError('La OTA de la R1 empieza en el firmware ESP32 5.0.')
-    if not re.fullmatch(re.escape('TQT-R1-V'+hw.replace('.', '')+'-')+r'\d{4}', name) or len(name) > 23:
+    if not re.fullmatch(re.escape('TQT-R1-V'+hw.replace('.', '')+'-')+(r'XXXX' if generic else r'\d{4}'), name) or len(name) > 23:
         raise ValueError('Nombre del perfil R1 incompatible con su HW.')
+    if generic and any(key):
+        raise ValueError('La base genérica de la R1 no debe contener clave de unidad.')
     if [(p['offset'],p['size'],p['subtype']) for p in apps] != R1_APPS:
         raise ValueError('La OTA de la R1 requiere las dos particiones de 1536 KiB de su partitions.csv.')
     meta = dict(kind='R1', hw=hw, fw=fw, nombre=name, module=module, schema=schema, bytes=len(raw),
                 sha256=hashlib.sha256(raw).hexdigest(), ota_protocol=1, exact_name=True,
                 key_id=hashlib.sha256(key).hexdigest()[:16] if any(key) else '')
+    if generic: meta['bootstrap'] = True
     return meta, pos, layout
+
+
+def r1_generic(raw, hw):
+    """v1.4.135: base genérica del ESP32 de la R1 para un HW («3.0»), hecha de la plantilla 5.x sin recompilar.
+
+    Perfil esquema 3 / capacidades 3, nombre TQT-R1-V{hw}-XXXX y clave en ceros: se graba igual en todas las tarjetas
+    (fuera de la web) y la web le asigna su nombre y su clave por Bluetooth (alta, `r2_enrollment`)."""
+    meta, pos, layout = inspect(raw, 'R1')
+    if meta.get('bootstrap'): raise ValueError('La imagen ya es una base genérica.')
+    if not re.fullmatch(r'\d\.\d', hw): raise ValueError('HW inválido para la base genérica de la R1.')
+    image = bytearray(raw)
+    struct.pack_into('<I', image, pos+16, 3)
+    image[pos+HW_OFFSET:pos+HW_OFFSET+8] = hw.encode('ascii').ljust(8, b'\0')
+    image[pos+NAME_OFFSET:pos+NAME_OFFSET+24] = ('TQT-R1-V'+hw.replace('.', '')+'-XXXX').encode('ascii').ljust(24, b'\0')
+    struct.pack_into('<I', image, pos+92, 3)
+    image[pos+KEY_OFFSET:pos+KEY_OFFSET+32] = bytes(32)
+    return _resign(image, layout, 'R1', meta)
+
+
+def r1_generic_app_sha256(raw):
+    """SHA-256 de la aplicación (lo que el ESP32 informa como app_sha256 en INFO)."""
+    _, _, layout = inspect(raw, 'R1')
+    return raw[layout['end']-32:layout['end']].hex()
 
 
 def r1_hw(version):
@@ -305,6 +332,7 @@ def normalize(raw, filename, tipo='R2', version=None):
         raise ValueError('Sube un merged.bin o un Intel HEX de ESP32 completo.')
     if tipo=='R1':
         meta, _, layout=inspect(raw,'R1')
+        if meta.get('bootstrap'): raise ValueError('La base genérica de la R1 se graba fuera de la web; aquí se sube la plantilla OTA.')
         if meta['ota_protocol']:   # v1.4.123: plantilla OTA 5.x: se guarda con nombre 0000 y sin clave
             raw=raw[:layout['end']]
             if version and version.strip()!=meta['fw']: raise ValueError('La versión indicada no coincide con la del perfil ('+meta['fw']+').')

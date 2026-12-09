@@ -144,7 +144,7 @@
     }
     async function enroll(chars,pcb,firmwareId,api,info,signal,stage) {
         if(!chars.fast || info.enrollment!==1) throw new Error('La base genérica no admite el alta rápida esperada.');
-        stage('Asignando identidad y credencial de la R2 seleccionada');
+        stage('Asignando identidad y credencial de la '+(pcb.tipo==='R1'?'R1':'R2')+' seleccionada');
         const prepared=await api('/api/esp32/enroll/prepare/'+pcb.id,{method:'POST',body:{firmware_id:firmwareId,device:info}});
         if(!prepared.ok)throw new Error(prepared.error);
         const bytes=decode(prepared.data.ticket),chunk=Math.min(500,info.chunk || 16);
@@ -163,6 +163,7 @@
         const assigned=await bootInfo(chars,signal);
         const checked=await api('/api/esp32/enroll/result/'+prepared.data.id,{method:'POST',body:assigned});
         if(!checked.ok)throw new Error(checked.error);
+        if(checked.data?.registered) assigned.registered=checked.data;   // v1.4.135: R1
         return assigned;
     }
     async function readDevice(device, signal) {
@@ -190,8 +191,10 @@
         if (pcb.tipo === 'R1') {
             // La R1 anuncia el nombre que le da su STM32 (p. ej. TQT_R1_V3_0_0071); la identidad se comprueba después con INFO.
             const serie = String(pcb.serie || name.slice(-4));
+            // v1.4.135: una R1 con la base genérica anuncia ...0000 (STM32 4.9 genérico) o ...XXXX (ESP32 genérico); la web la
+            // identifica después por su MAC y, al darla de alta, le asigna esta tarjeta.
             return navigator.bluetooth.requestDevice({ filters: [{ name }, { name: legacy }, { namePrefix: 'TQT_R1_' }, { namePrefix: 'TQT-R1-' }],
-                optionalServices: [SERVICE] }).then(d => { if (!String(d.name || '').endsWith(serie)) throw new Error('Elegiste «' + d.name + '»: no termina en ' + serie + '.'); return d; });
+                optionalServices: [SERVICE] }).then(d => { const n = String(d.name || ''); if (!n.endsWith(serie) && !/(0000|XXXX)$/.test(n)) throw new Error('Elegiste «' + d.name + '»: no termina en ' + serie + ' ni es una R1 genérica.'); return d; });
         }
         const generic = 'TQT_R2_V' + pcb.version + '_XXXX';
         return navigator.bluetooth.requestDevice({ filters: [{ name }, { name: legacy }, { name: generic }], optionalServices: [SERVICE] });
@@ -304,6 +307,10 @@
             stage('Conectando y verificando la identidad de la ' + unit);
             let info;
             ({chars,info} = await readDevice(device, signal));
+            if(unit==='R1' && info.enrollment===1 && !recovery) {   // v1.4.135: R1 genérica: el alta la deja registrada con su 5.x
+                const done=await enroll(chars,pcb,firmwareId,api,info,signal,stage);
+                return done.registered;
+            }
             if(unit==='R2' && info.enrollment===1 && !recovery) info=await enroll(chars,pcb,firmwareId,api,info,signal,stage);
             if (![name,legacy].includes(info.nombre) || info.ota_protocol !== 1) throw new Error('La placa no corresponde a la ' + unit + ' elegida o no tiene OTA compatible.');
             if (recovery) {

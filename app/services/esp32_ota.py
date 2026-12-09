@@ -85,8 +85,9 @@ def capability(pcb_id):
         pcb=inv.get_pcb(pcb_id,conn=c)
         if pcb and pcb['tipo']=='R1':   # v1.4.123: la R1 recibe su clave al instalar el ESP32 5.x por serial desde la web
             key=c.execute('SELECT 1 FROM esp32_unit_keys WHERE pcb=?',(pcb_id,)).fetchone()
+            # v1.4.135: sin clave también puede tener la base genérica (grabada en serie): se da de alta por Bluetooth
             return dict(eligible=bool(key),current_fw=pcb.get('firmware') or '',requires_serial=not key,requires_probe=bool(key),
-                        reason='probe' if key else 'r1_serial',needs_enrollment=False,hw=pcb['version'],generic_base_id=None,
+                        reason='probe' if key else 'r1_serial',needs_enrollment=not key,hw=pcb['version'],generic_base_id=None,
                         stm_ota=bool(key))
         if not pcb or pcb['tipo']!='R2': raise ValueError('Elige una R1 o una R2.')
         key=c.execute('SELECT 1 FROM esp32_unit_keys WHERE pcb=?',(pcb_id,)).fetchone()

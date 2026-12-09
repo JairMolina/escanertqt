@@ -332,17 +332,18 @@
             const ownPending = saved?.pcb_id === S.tarjeta?.id;
             const selectedOta = firmwareSelect.selectedOptions[0]?.dataset.ota === '1' && firmwareSelect.selectedOptions[0]?.dataset.bootstrap!=='1';
             const stmSaved = window.TQTR2OTA?.stmPending?.();   // una OTA del STM32 pendiente usa el mismo ESP32
-            btnOta.disabled = blocked || !S.capability?.eligible || !selectedOta || Boolean(saved) || Boolean(stmSaved) || !navigator.bluetooth;
+            const r1Alta = esR1 && S.capability?.needs_enrollment;   // v1.4.135: R1 con base genérica: alta por Bluetooth
+            btnOta.disabled = blocked || !(S.capability?.eligible || r1Alta) || !selectedOta || Boolean(saved) || Boolean(stmSaved) || !navigator.bluetooth;
             btnOtaVerify.hidden = !ownPending; btnOtaDiscard.hidden = !saved;
             btnOtaVerify.disabled = btnOtaDiscard.disabled = blocked;
             btnOtaCancel.hidden = !otaController; btnOtaCancel.disabled = S.otaCommitting;
             otaPanel.hidden = !['R1', 'R2'].includes(S.tipoEsp) || !S.tarjeta;
-            btnOta.textContent = esR1 ? 'Actualizar ESP32 por Bluetooth' : 'Actualizar por Bluetooth';
+            btnOta.textContent = r1Alta ? 'Dar de alta ESP32 genérico por Bluetooth' : esR1 ? 'Actualizar ESP32 por Bluetooth' : 'Actualizar por Bluetooth';
             otaTitulo.textContent = esR1 ? 'ESP32 por Bluetooth' : 'Actualización por Bluetooth';
             usbTitulo.textContent = esR1 ? 'ESP32 por cable (USB)' : 'Instalación USB / recuperación';
             monPanel.hidden = usbPanel.hidden = !S.tarjeta;   // v1.4.20: como R1/R3, solo con tarjeta elegida
             const U = esR1 ? 'R1' : 'R2';
-            otaHint.textContent = esR1 && !S.capability?.eligible ? 'El ESP32 de esta R1 aún no tiene su clave OTA: instala por serial el ESP32 5.0 desde esta web.' :
+            otaHint.textContent = r1Alta ? 'Sin clave OTA todavía. Si esta R1 tiene la base genérica (grabada en serie), pulsa el botón y elige la R1 ...0000 o ...XXXX: la web le asigna esta tarjeta, su clave y la registra. Si no, instala por serial el ESP32 5.0 desde esta web.' :
                 ownPending ? 'Hay una actualización pendiente de comprobar. Conecta la ' + U + ' encendida para verificarla.' :
                 saved ? 'Verifica o descarta la OTA pendiente de ' + (saved.nombre || 'otra placa') + ' antes de iniciar otra.' :
                 S.capability?.needs_enrollment ? 'Con base4.0 genérica: selecciona el dispositivo XXXX por Bluetooth. La web le asignará esta tarjeta e instalará el firmware elegido.' :
