@@ -6,10 +6,13 @@
 """
 import _aislamiento as iso
 import base64, hashlib, secrets, subprocess, sys, unittest
+from unittest.mock import patch
+from fastapi.testclient import TestClient
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from app.database import db, inventario as inv
+from app.main import app
 from app.services import r2_enrollment as enroll, esp32_firmware as fw, esp32_ota as ota, tqt_hex as hx
 from test_esp32_ota import attestation
 
@@ -30,6 +33,44 @@ class R1BaseGenericaTests(unittest.TestCase):
 
     def prepare(self, info=None):
         return enroll.prepare(self.r1['id'], 'cualquiera', info or self.info, self.operator)
+
+    def post_prepare(self, info=None):
+        with patch('app.services.usuarios.validar_sesion', return_value={
+                'email': self.operator, 'rol': 'general', 'modulos': ['escaner-tqt']}):
+            return TestClient(app, base_url='https://testserver').post(
+                f'/api/esp32/enroll/prepare/{self.r1["id"]}',
+                json={'firmware_id': 'cualquiera', 'device': self.info if info is None else info})
+
+    def test_api_alta_r1_50_y_confirmacion_de_arranque(self):
+        response = self.post_prepare()
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        *_, secret = self.decrypt(result)
+        with db.get_db() as c:
+            versions, _ = fw.r1_esp32(c, [(self.r1['nombre'], '30')])
+        self.assertNotIn(self.r1['nombre'], versions)  # preparar no acredita la grabación
+        boot = attestation(dict(nombre=self.r1['nombre'], hw='3.0', fw='5.0', app_sha256=self.info['app_sha256']),
+                           secret, self.r1['mac'], partition=0x10000)
+        with patch('app.services.usuarios.validar_sesion', return_value={
+                'email': self.operator, 'rol': 'general', 'modulos': ['escaner-tqt']}):
+            done = TestClient(app, base_url='https://testserver').post(
+                f'/api/esp32/enroll/result/{result["id"]}', json=boot)
+        self.assertEqual(done.status_code, 200, done.text)
+        self.assertTrue(done.json()['registered'])
+        self.assertEqual(done.json()['fw'], '5.0')
+
+    def test_api_rechaza_version_no_aprobada_y_hash_desconocido(self):
+        for field, value in [('fw', '4.0'), ('fw', '5.1'), ('app_sha256', '0'*64)]:
+            with self.subTest(field=field, value=value):
+                response = self.post_prepare(dict(self.info, **{field: value}))
+                self.assertEqual(response.status_code, 400, response.text)
+                self.assertIn('Base genérica de la R1 no reconocida', response.json()['detail'])
+
+    def test_api_rechaza_version_malformada(self):
+        for version in ['', '5', 'cinco', '5.0\n', '5.0-extra', '5.'+'0'*14]:
+            with self.subTest(version=version):
+                response = self.post_prepare(dict(self.info, fw=version))
+                self.assertEqual(response.status_code, 422, response.text)
 
     def decrypt(self, result):
         ticket = base64.b64decode(result['ticket'])

@@ -1,5 +1,12 @@
 # Historial de versiones — Escáner TQT
 
+## v1.4.136 — 2026-12-11
+
+- Alta Bluetooth de la base genérica R1: la API admite la versión 5.0. Antes rechazaba la solicitud con `String should match pattern '^4\.0$'` antes de preparar el ticket.
+- La entrada valida el formato de versión; el servicio conserva la comprobación exacta de versión, hash aprobado, HW, MAC y arranque. La base de R2 sigue requiriendo 4.0.
+- Pruebas HTTP de preparación y confirmación del alta R1, versiones y hashes no aprobados, formato inválido y compatibilidad con el alta R2 4.0.
+- Instrucciones de la base R1: el nombre anunciado por BLE puede conservar el anterior por la configuración del STM32; el perfil genérico verificado por la web es independiente. Sin cambios en imágenes ni scripts de grabación.
+
 ## v1.4.135 — 2026-12-09
 
 R1: **base genérica para grabar en serie**, como la de la R2. Se graba la misma imagen en todas las R1 HW 3.0; después la web les asigna sus datos por Bluetooth y las sube a la versión vigente.

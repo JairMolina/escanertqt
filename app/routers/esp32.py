@@ -110,7 +110,8 @@ class StmOtaPrepare(BaseModel):
 class EnrollmentDevice(BaseModel):
     nombre: str = Field(min_length=1,max_length=23)
     hw: str = Field(pattern=r'^\d+(?:\.\d+)+$',max_length=7)
-    fw: str = Field(pattern=r'^4\.0$')
+    # R1 usa 5.x y R2 usa 4.0; el servicio comprueba versión y hash de la base aprobada.
+    fw: str = Field(pattern=r'^\d+(?:\.\d+)+$',max_length=15)
     mac: str = Field(pattern=r'^(?:[a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}$')
     nonce: str = Field(pattern=r'^[a-f0-9]{32}$')
     app_sha256: str = Field(pattern=r'^[a-f0-9]{64}$')

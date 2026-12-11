@@ -37,7 +37,9 @@ El orden de ESP32 y STM32 da igual. Pueden ir al mismo tiempo, en dos puestos.
 
 En **Programación › TQT R1**, elige la tarjeta (QR o número):
 
-1. Pestaña **ESP32**: «Dar de alta ESP32 genérico por Bluetooth». Elige la R1 que termina en `0000` o `XXXX`.
+1. Pestaña **ESP32**: «Dar de alta ESP32 genérico por Bluetooth». Elige la R1 física que vas a registrar.
+   - El nombre anunciado por Bluetooth puede conservar el anterior: el ESP32 acepta el nombre enviado por el STM32 y su configuración EEPROM no se borra. No es obligatorio que termine en `0000` o `XXXX`.
+   - El perfil genérico que comprueba la web es `TQT-R1-V30-XXXX`, independiente del nombre anunciado por Bluetooth. No borres la EEPROM para cambiar el nombre visible.
    - La web comprueba la base genérica y la MAC. Si la R1 ya tenía MAC registrada, debe coincidir.
    - Le asigna su nombre y su clave y la registra como ESP32 5.0.
 2. Pestaña **STM32**: «Por Bluetooth», 5.0. Graba la versión vigente **con su identidad real**: nombre, ID y MAC de su R2.
@@ -49,5 +51,5 @@ Mientras no se hace el paso 2, el STM32 trae la identidad de relleno. Por eso la
 ## Cuidados
 
 - Ten **una sola R1 encendida** cerca al darla de alta. Si la R1 no tiene MAC registrada, la web se la asigna a la tarjeta elegida.
-- Para el alta hace falta la web **1.4.135 o posterior**.
+- Para el alta hace falta la web **1.4.136 o posterior** (corrige la validación de entrada que en 1.4.135 solo aceptaba FW 4.0).
 - Prueba primero con 1 o 2 tarjetas antes de la serie completa.

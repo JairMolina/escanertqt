@@ -1,5 +1,8 @@
 import _aislamiento as iso
 import base64,hashlib,json,secrets,struct,unittest
+from unittest.mock import patch
+from fastapi.testclient import TestClient
+from app.main import app
 from cryptography.hazmat.primitives import hashes,serialization
 from cryptography.hazmat.primitives.asymmetric import ec,utils
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -40,6 +43,19 @@ class EnrollmentTests(unittest.TestCase):
                        nonce=secrets.token_hex(16),device_pub=pub.hex(),enroll_key_id=enroll.key_id(),app_sha256=self.raw[layout['end']-32:layout['end']].hex())
 
     def prepare(self,info=None):return enroll.prepare(self.p['id'],'base-R2-v42',info or self.info,self.operator)
+
+    def test_api_conserva_alta_r2_40_y_rechaza_50(self):
+        with patch('app.services.usuarios.validar_sesion', return_value={
+                'email': self.operator, 'rol': 'general', 'modulos': ['escaner-tqt']}):
+            client = TestClient(app, base_url='https://testserver')
+            url = f'/api/esp32/enroll/prepare/{self.p["id"]}'
+            body = {'firmware_id': 'base-R2-v42', 'device': dict(self.info, fw='5.0')}
+            rejected = client.post(url, json=body)
+            self.assertEqual(rejected.status_code, 400, rejected.text)
+            body['device'] = self.info
+            accepted = client.post(url, json=body)
+            self.assertEqual(accepted.status_code, 200, accepted.text)
+            self.assertTrue(accepted.json()['ticket'])
 
     def decrypt(self,result):
         ticket=base64.b64decode(result['ticket']);self.assertEqual(len(ticket),286)
