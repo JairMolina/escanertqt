@@ -3,7 +3,7 @@
  * barra inferior con «Más» (Dashboard, Lotes, Movimientos, Excel).
  * Expone window.CQ para las vistas (caiquen_recibir.js, caiquen_programar.js, caiquen_consultar.js, caiquen_inventario.js):
  *   CQ.registrar(nombre, {montar(el), entrar(), salir()}) · CQ.cam.unir(slot, {onCode, onManual, pista}) · CQ.cam.apagar()
- *   CQ.resumen(forzar) · CQ.cambio() (avisa 'caiquen:cambio') · CQ.porCodigo(codigo) · CQ.soloLectura() · utilidades de formato.
+ *   CQ.version()/setVersion(v) (versión de series sueltas, V11 por defecto) · CQ.resumen(forzar) · CQ.cambio() (avisa 'caiquen:cambio') · CQ.porCodigo(codigo) · CQ.soloLectura() · utilidades de formato.
  * Un solo visor de cámara (visor.js) se mueve a la pestaña activa y se apaga al salir de ella.
  * API: contrato /api/caiquen v1.4.28 (consultor solo GET). */
 (function () {
@@ -40,16 +40,31 @@
             return d.toLocaleString('es-MX', conHora === false ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
         } catch (e) { return String(s); }
     }
-    /** Texto leído/tecleado → código para el servidor. Solo dígitos = serie de una V1. */
-    function normal(texto) {
+    // Versión de las series sueltas (solo dígitos tecleados): V11 por defecto, guardada en este dispositivo.
+    const CLAVE_VERSION = 'tqt.caiquen.version', VERSION_DEF = '11', VERSION_RE = /^[0-9]{1,2}(?:\.[0-9])?$/;
+    function version() {
+        let v = null; try { v = localStorage.getItem(CLAVE_VERSION); } catch (e) { /* nada */ }
+        return v && VERSION_RE.test(v) ? v : VERSION_DEF;
+    }
+    function setVersion(v) {
+        const x = String(v || '').trim().replace(/^V/i, '');
+        if (!VERSION_RE.test(x)) return false;
+        try { localStorage.setItem(CLAVE_VERSION, x); } catch (e) { /* nada */ }
+        document.dispatchEvent(new CustomEvent('caiquen:version', { detail: x }));
+        return true;
+    }
+    /** Texto leído/tecleado → código para el servidor. Solo dígitos = serie suelta de la versión elegida (por defecto V11). */
+    function normal(texto, ver) {
         let c = String(texto || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 300);
-        if (/^[0-9]{1,4}$/.test(c)) c = 'ECUMATICS_V1_' + c.padStart(4, '0');   // v1.4.129: nunca CQ visible (el servidor lo lee igual)
+        if (/^[0-9]{1,4}$/.test(c)) c = 'ECUMATICS_V' + (ver || version()) + '_' + c.padStart(4, '0');   // nunca CQ visible (el servidor lo lee igual)
         return c;
     }
-    /** v1.4.129: el nombre interno CQ-V11-0004 nunca se muestra: se ve ECUMATICS_V11_0004 (espejo de caiquen.ecumatics; versión tal cual). */
+    /** El nombre interno (CQ-V11-0004) y los formatos legados (CQ-0004, CQ_9, CAIQUEN-0009, CAIQUÉN-V1-9) nunca se muestran:
+     *  se ve ECUMATICS_V11_0004 / ECUMATICS_V1_0009 (espejo de common.js CAIQUEN_RE y de caiquen.ecumatics). */
+    const LEGADO_RE = /^(?:PCB[\s_-]*)?(?:CQ|CAIQU[EÉ]N)(?:[\s_-]*V([0-9]{1,2}(?:[._][0-9])?))?[\s_-]+([0-9]{1,9})$/i;
     function ecumatics(nombre) {
-        const m = /^CQ-V(\d+(?:\.\d+)?)-(\d{1,9})$/.exec(String(nombre || '').trim());
-        return m ? `ECUMATICS_V${m[1]}_${m[2]}` : String(nombre || '');
+        const t = String(nombre || '').trim(), m = LEGADO_RE.exec(t);
+        return m ? `ECUMATICS_V${(m[1] || '1').replace('_', '.')}_${m[2].padStart(4, '0')}` : t;
     }
     /** Nombre visible de una placa o evento: `etiqueta` del servidor o el ECUMATICS derivado. */
     const ecu = (x) => (x && (x.etiqueta || ecumatics(x.nombre))) || '';
@@ -223,7 +238,7 @@
 
     window.CQ = {
         registrar, ir, abrir, cam, escaneo, actual: () => actual, resumen, cambio, porCodigo, soloLectura, yo: yoP,
-        ESTADOS, estadoBadge, hw, fecha, normal, sonar, error, ajeno, ecumatics, ecu,
+        ESTADOS, estadoBadge, hw, fecha, normal, version, setVersion, sonar, error, ajeno, ecumatics, ecu,
     };
 
     // Las vistas se registran en sus scripts (cargados después); al terminar el documento se elige la pestaña.

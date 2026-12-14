@@ -53,7 +53,7 @@
             ui.cuenta = h('p', { class: 'x-cuenta', role: 'status', 'aria-live': 'polite' });
             ui.bajar = h('a', { class: 'btn btn-primary x-bajar', href: '/api/caiquen/exportar', download: '' }, icon('download'), 'Descargar Excel');
             $('xCuerpo').replaceChildren(h('div', { class: 'x-caja' },
-                h('p', { class: 'x-intro' }, 'El archivo trae dos hojas: Placas (nombre, hardware, serie, firmware, estado, lote, nota, operador y fechas) y Movimientos (los últimos 2000).'),
+                h('p', { class: 'x-intro' }, 'El archivo trae dos hojas: Placas (Tarjeta ECUMATICS, hardware, serie, firmware, estado, lote, nota, operador y fechas) y Movimientos (los últimos 2000).'),
                 h('div', { class: 'i-filtros x-filtros', role: 'group', 'aria-label': 'Qué placas exportar' },
                     h('div', { class: 'field i-f-q' }, h('label', { for: 'xQ' }, 'Buscar'), ui.q),
                     ui.est.campo, ui.ver.campo, ui.fw.campo, ui.lote.campo),

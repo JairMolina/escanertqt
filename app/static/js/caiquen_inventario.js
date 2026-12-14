@@ -14,7 +14,7 @@
     const plural = (n, s, p) => `${n} ${n === 1 ? s : (p || s + 's')}`;
     const hayFiltros = () => Object.values(st.f).some((v) => v !== '');
     // El servidor manda `etiqueta`: el QR impreso (ECUMATICS_V11_0001) si aún corresponde a la placa, o el
-    // nombre interno CQ-V… (altas manuales y registros antiguos). La ficha se abre siempre por `nombre`.
+    // nombre interno de la placa (altas manuales y registros antiguos). La ficha se abre siempre por `nombre`.
     const nombreVisible = (p) => P.ecu(p);
 
     // ------------------------------------------------------------------ filtros

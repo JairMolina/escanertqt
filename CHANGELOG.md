@@ -1,5 +1,15 @@
 # Historial de versiones — Escáner TQT
 
+## Caiquén · Recibir por lotes — 2026-12-14 (web; la versión de la app sigue en 1.4.135)
+
+Sin cambio de `APP_VERSION` ni de `AGENT_VERSION`: no obliga a las estaciones Windows a actualizarse.
+- **Recibir por lotes**: «Tarjetas ECUMATICS / Caiquén 212» × «Una por una / Pegar lote». Vista previa por línea (válida, repetida, conflicto, inválida) y confirmación en una sola operación. Máximo 500 tarjetas o 200 parejas por lote.
+- **Versión de series sueltas**: selector visible (por defecto V11). Antes una serie sola como «0004» se registraba como V1 sin avisar; ahora la versión se elige en pantalla y el servidor la acepta con `version`.
+- **Caiquén 212 sin serie**: serie interna `X00001`, `X00002`…, monotónica (no se reutiliza aunque se deshaga la pareja), con `serie_origen = interna` y su etiqueta DYMO. Si la DYMO no está lista, las etiquetas quedan en «pendientes».
+- **ECUMATICS en todo el módulo**: consultar, programar, emparejar, Excel y Movimientos muestran `ECUMATICS_Vxx_nnnn`; `CQ-…` queda solo como nombre interno de base de datos y en formatos de QR aceptados.
+- Nuevos endpoints: `POST /api/caiquen/pcb/lote`, `POST /api/caiquen/parejas/lote`, `POST /api/caiquen/parejas/imprimir`. Campos opcionales nuevos: `version` (escanear, por-codigo) y `sin_serie` (parejas).
+- Migración idempotente: columna `caiquen_parejas.serie_origen` (sin reescribir la tabla) e índice `ix_caiquen_eventos_accion`.
+
 ## v1.4.135 — 2026-12-09
 
 R1: **base genérica para grabar en serie**, como la de la R2. Se graba la misma imagen en todas las R1 HW 3.0; después la web les asigna sus datos por Bluetooth y las sube a la versión vigente.
