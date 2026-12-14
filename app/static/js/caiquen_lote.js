@@ -233,7 +233,9 @@
             if (foco) ta.focus();
         }
         pintaCuenta(); pintaRes();
-        return { el, reiniciar, enfocar: () => ta.focus() };
+        /** v1.4.136: el modo Rango llena el texto y revisa en el mismo paso (misma vista previa y misma confirmación). */
+        function cargar(texto) { ta.value = texto; const c = pintaCuenta(); if (c.n && !c.mal) revisar(); }
+        return { el, reiniciar, enfocar: () => ta.focus(), cargar };
     }
 
     P.versionCampo = versionCampo;

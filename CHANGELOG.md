@@ -3,6 +3,8 @@
 ## Caiquén · Recibir por lotes — 2026-12-14 (web; la versión de la app sigue en 1.4.135)
 
 Sin cambio de `APP_VERSION` ni de `AGENT_VERSION`: no obliga a las estaciones Windows a actualizarse.
+- **Rango de lote (Caiquén 212)**: en Recibir → Caiquén 212 → «Rango de lote» se teclea cuántos llegaron y la serie de la primera tarjeta; cada fila lleva la serie del 212 o queda vacía («sin serie») y recibe la siguiente X libre al registrar. Pasa por la misma vista previa y confirmación del lote.
+- **Inventario**: columna «Caiquén 212» con la serie y el FW de cada tarjeta emparejada (o «Sin 212»).
 - **Recibir por lotes**: «Tarjetas ECUMATICS / Caiquén 212» × «Una por una / Pegar lote». Vista previa por línea (válida, repetida, conflicto, inválida) y confirmación en una sola operación. Máximo 500 tarjetas o 200 parejas por lote.
 - **Versión de series sueltas**: selector visible (por defecto V11). Antes una serie sola como «0004» se registraba como V1 sin avisar; ahora la versión se elige en pantalla y el servidor la acepta con `version`.
 - **Caiquén 212 sin serie**: serie interna `X00001`, `X00002`…, monotónica (no se reutiliza aunque se deshaga la pareja), con `serie_origen = interna` y su etiqueta DYMO. Si la DYMO no está lista, las etiquetas quedan en «pendientes».

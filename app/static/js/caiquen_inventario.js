@@ -102,6 +102,8 @@
                 h('th', { scope: 'row', class: 'i-c-nom' }, h('button', { class: 'i-nom mono', type: 'button', title: 'Ver ficha e historial', onclick: () => P.abrir('consultar', p.nombre) }, nombreVisible(p))),
                 h('td', { class: 'mono', 'data-l': 'Hardware' }, P.hw(p.version)),
                 h('td', { class: 'mono', 'data-l': 'Firmware' }, p.firmware || h('span', { class: 'i-nada' }, 'Sin firmware')),
+                h('td', { class: 'mono', 'data-l': 'Caiquén 212', title: p.serie_212 ? 'Caiquén 212 emparejado' : '' },
+                    p.serie_212 ? h('span', null, p.serie_212, p.fw_212 ? h('small', { class: 'i-fw' }, ' FW ' + p.fw_212) : null) : h('span', { class: 'i-nada' }, 'Sin 212')),
                 h('td', { class: 'i-c-est', 'data-l': 'Estado' }, P.estadoBadge(p.estado)),
                 h('td', { 'data-l': 'Lote' }, p.lote || h('span', { class: 'i-nada' }, '—')),
                 h('td', { 'data-l': 'Recibida' }, P.fecha(p.recibida_en, false)),
@@ -111,7 +113,7 @@
             h('caption', { class: 'sr-only' }, 'Placas Caiquén' + (hayFiltros() ? ' filtradas' : '')),
             h('thead', null, h('tr', null,
                 ro ? null : h('th', { class: 'i-c-chk', scope: 'col' }, chkTodas),
-                h('th', { scope: 'col' }, 'Placa'), h('th', { scope: 'col' }, 'Hardware'), h('th', { scope: 'col' }, 'Firmware'),
+                h('th', { scope: 'col' }, 'Placa'), h('th', { scope: 'col' }, 'Hardware'), h('th', { scope: 'col' }, 'Firmware'), h('th', { scope: 'col' }, 'Caiquén 212'),
                 h('th', { scope: 'col' }, 'Estado'), h('th', { scope: 'col' }, 'Lote'), h('th', { scope: 'col' }, 'Recibida'),
                 ro ? null : h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Acciones')))),
             h('tbody', null, filas))));

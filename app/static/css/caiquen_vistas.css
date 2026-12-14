@@ -253,3 +253,23 @@ main:focus, .vista h1:focus { outline: none; }
   .lt-acc { position: sticky; bottom: calc(var(--tab-h, 64px) + env(safe-area-inset-bottom, 0px)); z-index: 5; margin: 0 -14px -14px; padding: 10px 14px; background: var(--surface); border-top: 1px solid var(--line); }
   .lt-acc .btn-primary { flex: 1 1 auto; }
 }
+
+/* v1.4.136: Recibir → Rango de lote (Caiquén 212) */
+.rr { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.rr h2 { margin: 0; font-size: 18px; }
+.rr .ayuda { margin: 0; }
+.rr-campos { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+.rr-campos .field { display: flex; flex-direction: column; gap: 6px; min-width: 9rem; }
+.rr-campos .field > label { font-weight: 600; color: var(--muted); }
+.rr-tabla { max-height: 55vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.rr-tabla:empty { display: none; }
+.rr-t { width: 100%; border-collapse: collapse; }
+.rr-t th, .rr-t td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.rr-t thead th { position: sticky; top: 0; background: var(--surface); font-size: 13px; color: var(--muted); }
+.rr-t td .input { width: 100%; min-width: 0; }
+.rr-t .rr-card { width: 6rem; }
+.rr-t .rr-ser:disabled { opacity: .5; }
+.rr-sin { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rr-acc { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.rr [aria-invalid="true"] { border-color: var(--bad, #EF4444); }
+.i-fw { color: var(--muted); }

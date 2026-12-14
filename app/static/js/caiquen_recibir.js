@@ -11,7 +11,7 @@
     const CLAVE = 'tqt.caiquen.historial', CLAVE_LOTE = 'tqt.caiquen.lote', CLAVE_TIPO = 'tqt.caiquen.recibir.tipo', CLAVE_MODO = 'tqt.caiquen.recibir.modo', MAX = 12;
     const ORIGEN = { camara: 'Cámara', manual: 'Escrito a mano', remoto: 'Celular vinculado' };
     const RES = { AGREGADA: ['ok', 'registrada'], REPETIDA: ['warn', 'ya estaba registrada'], INVALIDA: ['bad', ''] };
-    let sec = null, tipo = 'tarjetas', modo = 'uno', tarj = null, ocupado212 = false, lotePanel = null, lotePanelTipo = '';
+    let sec = null, tipo = 'tarjetas', modo = 'uno', tarj = null, ocupado212 = false, lotePanel = null, lotePanelTipo = '', rangoLote = null;
 
     function leeHist() {
         try { const a = JSON.parse(sessionStorage.getItem(CLAVE) || '[]'); return Array.isArray(a) ? a.slice(0, MAX) : []; } catch (e) { return []; }
@@ -81,7 +81,7 @@
 
     /** Registra una lectura: si ya estaba, sube al inicio y cuenta otra vez (aviso de repetido). */
     function registrar(texto, origen) {
-        if (modo === 'lote') return { ok: false, texto: 'Estás en «Pegar lote»: cambia a «Una por una» para escanear.' };
+        if (modo !== 'uno') return { ok: false, texto: 'Estás en «' + (modo === 'lote' ? 'Pegar lote' : 'Rango de lote') + '»: cambia a «Una por una» para escanear.' };
         if (tipo === '212') return leer212(texto, origen);
         const codigo = origen === 'manual' ? P.normal(texto) : String(texto || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 300);
         if (!codigo) return false;
@@ -145,16 +145,87 @@
     }
     const RES212 = { EMPAREJADA: ['ok'], SIN_CAMBIO: ['warn'], REPETIDA: ['warn'] };
 
+    // ------------------------------------------------------------------ rango de Caiquén 212 (v1.4.136)
+    // N filas: tarjeta (serie de 4 dígitos, consecutiva desde la primera) + serie del 212 o «sin serie».
+    // Una fila sin serie se manda como «-»: el servidor le asigna la siguiente X libre. Revisar pasa por el lote (vista previa).
+    const rangoEl = (id) => $(id);
+    const filasRango = () => [...document.querySelectorAll('#rrTabla tbody tr')];
+    function rangoMsg(txt, k) { const e = rangoEl('rrAy'); e.textContent = txt || ''; e.dataset.k = k || ''; }
+    function rangoCuenta() {
+        const f = filasRango();
+        const con = f.filter((tr) => { const s = tr.querySelector('.rr-ser'); return s.value.length === 5 && !tr.querySelector('.rr-sin-chk').checked; }).length;
+        rangoEl('rrRes').textContent = f.length ? `${f.length} filas · ${con} con serie · ${f.length - con} sin serie` : '';
+        rangoEl('rrRevisar').disabled = ocupado212 || !f.length;
+    }
+    function rangoSiguiente(el) {
+        const lista = [...document.querySelectorAll('#rrTabla .rr-ser:not(:disabled)')];
+        const i = lista.indexOf(el);
+        (lista[i + 1] || el).focus();
+    }
+    function filaRango(num, pos) {
+        const card = h('input', { class: 'input mono rr-card', type: 'text', inputmode: 'numeric', maxlength: '4', autocomplete: 'off', value: String(num).padStart(4, '0'), 'aria-label': `Fila ${pos}: serie de la tarjeta ECUMATICS` });
+        const ser = h('input', { class: 'input mono rr-ser', type: 'text', inputmode: 'numeric', maxlength: '5', autocomplete: 'off', placeholder: 'sin serie', 'aria-label': `Fila ${pos}: serie del Caiquén 212 (vacía si no trae)` });
+        const sin = h('input', { type: 'checkbox', class: 'rr-sin-chk', 'aria-label': `Fila ${pos}: Caiquén sin serie` });
+        ser.addEventListener('input', () => { ser.value = ser.value.replace(/\D/g, '').slice(0, 5); ser.removeAttribute('aria-invalid'); if (ser.value) sin.checked = false; rangoCuenta(); });
+        ser.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); rangoSiguiente(ser); } });
+        card.addEventListener('input', () => { card.value = card.value.replace(/\D/g, '').slice(0, 4); card.removeAttribute('aria-invalid'); });
+        sin.addEventListener('change', () => { if (sin.checked) ser.value = ''; ser.disabled = sin.checked; rangoCuenta(); if (!sin.checked) ser.focus(); });
+        return h('tr', null,
+            h('td', { class: 'mono' }, String(pos)),
+            h('td', null, card),
+            h('td', null, ser),
+            h('td', null, h('label', { class: 'rr-sin' }, sin, ' sin serie')));
+    }
+    function generaRango() {
+        const n = parseInt(rangoEl('rrN').value, 10), d = rangoEl('rrDesde').value.trim();
+        if (!(n >= 1 && n <= 200)) { rangoMsg('Cuántos llegaron: de 1 a 200.', 'bad'); rangoEl('rrN').focus(); return; }
+        if (!/^\d{1,4}$/.test(d)) { rangoMsg('La primera tarjeta es su serie de 1 a 4 dígitos, por ejemplo 0004.', 'bad'); rangoEl('rrDesde').focus(); return; }
+        const ini = parseInt(d, 10);
+        if (ini + n - 1 > 9999) { rangoMsg('Ese rango pasa de la serie 9999. Baja la cantidad o la primera tarjeta.', 'bad'); return; }
+        const filas = Array.from({ length: n }, (_, i) => filaRango(ini + i, i + 1));
+        rangoEl('rrTabla').replaceChildren(h('table', { class: 'rr-t' },
+            h('thead', null, h('tr', null, h('th', { scope: 'col' }, '#'), h('th', { scope: 'col' }, 'Tarjeta ECUMATICS'), h('th', { scope: 'col' }, 'Serie del Caiquén 212'), h('th', { scope: 'col' }, 'Sin serie'))),
+            h('tbody', null, filas)));
+        rangoMsg(`Versión V${P.version()}. Teclea la serie de cada Caiquén (Enter pasa a la siguiente fila). Las filas sin serie reciben la siguiente X al registrar.`);
+        rangoCuenta();
+        filas[0] && filas[0].querySelector('.rr-ser').focus();
+    }
+    function revisarRango() {
+        if (ocupado212 || P.soloLectura()) return;
+        const f = filasRango();
+        if (!f.length) { rangoMsg('Genera primero las filas.', 'bad'); return; }
+        const lineas = [];
+        for (let i = 0; i < f.length; i++) {
+            const tr = f[i], card = tr.querySelector('.rr-card'), ser = tr.querySelector('.rr-ser'), sin = tr.querySelector('.rr-sin-chk');
+            const c = card.value.trim(), s = sin.checked ? '' : ser.value.trim();
+            if (!/^\d{1,4}$/.test(c)) { card.setAttribute('aria-invalid', 'true'); rangoMsg(`Fila ${i + 1}: la tarjeta son 1 a 4 dígitos.`, 'bad'); card.focus(); return; }
+            if (s && !SERIE_RE.test(s)) { ser.setAttribute('aria-invalid', 'true'); rangoMsg(`Fila ${i + 1}: la serie del Caiquén 212 son 5 dígitos, o déjala vacía si no trae serie.`, 'bad'); ser.focus(); return; }
+            lineas.push(`${c.padStart(4, '0')} ${s || '-'}`);
+        }
+        if (!rangoLote) {
+            rangoLote = P.lote.crear({ tipo: 'parejas', sinConfig: true, getLote: () => $('loteSl').value.trim() });
+            rangoEl('rrLote').replaceChildren(rangoLote.el);
+        }
+        rangoMsg(`${lineas.length} filas listas. Revisa la vista previa abajo; nada se guarda hasta «Registrar».`, 'ok');
+        rangoLote.cargar(lineas.join('\n'));
+        rangoEl('rrLote').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+
     // ------------------------------------------------------------------ segmentos
     function aplicaSegmentos() {
+        if (tipo !== '212' && modo === 'rango') modo = 'uno';   // el rango es solo de Caiquén 212
         sec.dataset.tipo = tipo; sec.dataset.modo = modo;
+        const bRango = sec.querySelector('[data-modo="rango"]');
+        if (bRango) bRango.hidden = tipo !== '212';
         sec.querySelectorAll('[data-tipo].rc-op').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tipo === tipo)));
         sec.querySelectorAll('[data-modo].rc-op').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === modo)));
-        const lote = modo === 'lote';
+        const lote = modo === 'lote', rango = modo === 'rango';
         $('rLotePanel').hidden = !lote;
-        sec.querySelector('.cam-slot').hidden = lote; sec.querySelector('.lado').hidden = lote;
+        $('rRango').hidden = !rango;
+        sec.querySelector('.cam-slot').hidden = lote || rango; sec.querySelector('.lado').hidden = lote || rango;
         $('r212').hidden = tipo !== '212';
         $('manLbl').textContent = tipo === '212' ? 'Escribir tarjeta ECUMATICS' : 'Escribir código';
+        if (rango) P.cam.apagar();
         if (lote) {
             P.cam.apagar();
             if (!lotePanel || lotePanelTipo !== tipo) {
@@ -162,7 +233,7 @@
                 lotePanelTipo = tipo;
                 $('rLotePanel').replaceChildren(lotePanel.el);
             }
-        } else if (!sec.hidden) { uneCamara(); }
+        } else if (!rango && !sec.hidden) { uneCamara(); }
     }
     function pon(k, v) { if (k === 'tipo') tipo = v; else modo = v; try { localStorage.setItem(k === 'tipo' ? CLAVE_TIPO : CLAVE_MODO, v); } catch (e) { /* nada */ } aplicaSegmentos(); }
     function uneCamara() {
@@ -176,7 +247,7 @@
     P.registrar('recibir', {
         montar(el) {
             sec = el;
-            try { const t = localStorage.getItem(CLAVE_TIPO), m = localStorage.getItem(CLAVE_MODO); if (t === '212') tipo = t; if (m === 'lote') modo = m; } catch (e) { /* nada */ }
+            try { const t = localStorage.getItem(CLAVE_TIPO), m = localStorage.getItem(CLAVE_MODO); if (t === '212') tipo = t; if (m === 'lote' || m === 'rango') modo = m; } catch (e) { /* nada */ }
             sec.querySelectorAll('.rc-op').forEach((b) => b.addEventListener('click', () => { if (b.dataset.tipo) pon('tipo', b.dataset.tipo); else pon('modo', b.dataset.modo); }));
             $('rVersionCampo').replaceChildren(...P.versionCampo().campo.childNodes);
             const s212 = $('r212Serie');
@@ -184,6 +255,11 @@
             s212.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enviar212(false); } });
             $('r212Fw').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enviar212(false); } });
             $('r212Ok').addEventListener('click', () => enviar212(false));
+            $('rrGen').addEventListener('click', generaRango);
+            $('rrN').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); generaRango(); } });
+            $('rrDesde').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); generaRango(); } });
+            $('rrDesde').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+            $('rrRevisar').addEventListener('click', revisarRango);
             $('r212Sin').addEventListener('click', () => enviar212(true));
             pinta212Sel();
             const inLote = $('loteSl');
@@ -206,7 +282,7 @@
             aplicaSegmentos();
         },
         entrar() {
-            if (modo !== 'lote') uneCamara();
+            if (modo === 'uno') uneCamara();
             pintaHoy();
         },
         /** v1.4.30: lectura del celular vinculado (botón de escaneo). */

@@ -360,8 +360,13 @@ def listar(lote: Optional[str] = None, limit: int = 500, q: Optional[str] = None
         # El ID refleja cuándo se capturó el QR, no su número de placa. Ordenar
         # por la serie numérica mantiene 1, 2, …, 20 tanto en la lista completa
         # como en cualquier combinación de filtros.
+        # v1.4.136: cada placa trae su Caiquén 212 (serie y firmware) si ya está emparejada.
+        from app.services import caiquen_parejas   # import tardío: caiquen_parejas importa este módulo
+        caiquen_parejas.asegurar()   # columna fw de la tabla de parejas
+        base = ("SELECT * FROM (SELECT b.*, (SELECT p.serie FROM caiquen_parejas p WHERE p.pcb_id = b.id) AS serie_212, "
+                "(SELECT p.fw FROM caiquen_parejas p WHERE p.pcb_id = b.id) AS fw_212 FROM caiquen_pcb b)")
         items = [_con_etiqueta(dict(r)) for r in c.execute(
-            f"SELECT * FROM caiquen_pcb{filtro} ORDER BY CAST(version AS REAL), CAST(serie AS INTEGER), id LIMIT ?",
+            f"{base}{filtro} ORDER BY CAST(version AS REAL), CAST(serie AS INTEGER), id LIMIT ?",
             (*args, limit))]
         total = c.execute(f"SELECT COUNT(*) FROM caiquen_pcb{filtro}", args).fetchone()[0]
     return {"items": items, "total": total}

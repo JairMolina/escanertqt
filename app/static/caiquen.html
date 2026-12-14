@@ -18,7 +18,7 @@
     </script>
     <link rel="stylesheet" href="/static/css/app.css?v=1411">
     <link rel="stylesheet" href="/static/css/caiquen.css?v=1">
-    <link rel="stylesheet" href="/static/css/caiquen_vistas.css?v=2">
+    <link rel="stylesheet" href="/static/css/caiquen_vistas.css?v=3">
     <link rel="stylesheet" href="/static/css/caiquen_consola.css?v=1">
     <link rel="stylesheet" href="/static/css/caiquen_emparejar.css?v=1">
     <link rel="stylesheet" href="/static/css/costeo.css?v=2">
@@ -80,6 +80,7 @@
                         <span class="rc-seg-t" id="rModoT">Cómo las registras</span>
                         <div class="rc-seg">
                             <button type="button" class="rc-op" data-modo="uno" aria-pressed="true">Una por una</button>
+                            <button type="button" class="rc-op" data-modo="rango" aria-pressed="false" hidden>Rango de lote</button>
                             <button type="button" class="rc-op" data-modo="lote" aria-pressed="false">Pegar lote</button>
                         </div>
                     </div>
@@ -94,6 +95,28 @@
                 </div>
             </div>
             <div class="rc-lote" id="rLotePanel" data-escribe hidden></div>
+            <div class="rc-lote rr" id="rRango" data-escribe hidden aria-labelledby="rrT">
+                <h2 id="rrT">Rango de Caiquén 212</h2>
+                <p class="ayuda">Indica cuántos llegaron y la serie de la primera tarjeta. Luego teclea la serie de cada Caiquén 212. Si una fila va vacía, ese Caiquén no trae serie y se le asigna la siguiente serie interna (X) en orden.</p>
+                <div class="rr-campos">
+                    <div class="field">
+                        <label for="rrN">Cuántos llegaron</label>
+                        <input class="input mono" id="rrN" type="number" min="1" max="200" inputmode="numeric" placeholder="15">
+                    </div>
+                    <div class="field">
+                        <label for="rrDesde">Primera tarjeta (serie)</label>
+                        <input class="input mono" id="rrDesde" type="text" inputmode="numeric" maxlength="4" placeholder="0004" autocomplete="off">
+                    </div>
+                    <div class="rr-bot"><button class="btn" type="button" id="rrGen">Generar filas</button></div>
+                </div>
+                <p class="ayuda" id="rrAy" aria-live="polite"></p>
+                <div class="rr-tabla" id="rrTabla"></div>
+                <div class="rr-acc">
+                    <span class="rr-res mono" id="rrRes" aria-live="polite"></span>
+                    <button class="btn btn-primary" type="button" id="rrRevisar" disabled>Revisar lote</button>
+                </div>
+                <div id="rrLote"></div>
+            </div>
 
             <div class="cam-slot" data-escribe>
                 <!-- visor de cámara compartido: caiquen.js lo mueve a la pestaña activa -->
@@ -312,11 +335,11 @@
 <script src="/static/js/ws_client.js?v=1316"></script>
 <script src="/static/js/qrcode-generator.js?v=1316"></script>
 <script src="/static/js/caiquen.js?v=2"></script>
-<script src="/static/js/caiquen_lote.js?v=2"></script>
-<script src="/static/js/caiquen_recibir.js?v=2"></script>
+<script src="/static/js/caiquen_lote.js?v=3"></script>
+<script src="/static/js/caiquen_recibir.js?v=3"></script>
 <script src="/static/js/caiquen_programar.js?v=2"></script>
 <script src="/static/js/caiquen_consultar.js?v=2"></script>
-<script src="/static/js/caiquen_inventario.js?v=2"></script>
+<script src="/static/js/caiquen_inventario.js?v=3"></script>
 <script src="/static/js/caiquen_emparejar.js?v=2"></script>
 <script src="/static/js/caiquen_dashboard.js?v=1"></script>
 <script src="/static/js/caiquen_lotes.js?v=1"></script>

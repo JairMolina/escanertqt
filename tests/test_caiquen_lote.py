@@ -140,6 +140,25 @@ class TestCaiquenLote(unittest.TestCase):
         self.assertEqual(r["impresion"]["enviadas"], 0, r)
         self.assertEqual(len(r["impresion"]["pendientes"]), 1, r)
 
+    def test_27_rango_sin_serie_y_con_serie_aparece_en_inventario(self):
+        """v1.4.136: el modo Rango manda «tarjeta serie|-»; el inventario muestra la serie y el FW del 212."""
+        texto = "9610 -\n9611 54321\n9612 -"
+        prev = self._parejas(texto).json()
+        self.assertEqual(prev["resumen"]["validas"], 3, prev)   # las sin serie cuentan como válidas
+        self.assertEqual(prev["resumen"]["sin_serie"], 2, prev)
+        r = self._parejas(texto, confirmar=True, fw="2.1.0").json()
+        self.assertEqual(r["resumen"]["emparejadas"], 3, r)
+        series = [it["serie"] for it in r["items"]]
+        self.assertRegex(series[0], r"^X\d{5}$")
+        self.assertEqual(series[1], "54321")
+        self.assertRegex(series[2], r"^X\d{5}$")
+        self.assertGreater(int(series[2][1:]), int(series[0][1:]))
+        inv = self.c.get("/api/caiquen/pcb", params={"q": "CQ-V11-961", "limit": 50}).json()["items"]
+        por_nombre = {x["nombre"]: x for x in inv}
+        self.assertEqual(por_nombre["CQ-V11-9611"]["serie_212"], "54321", inv)
+        self.assertEqual(por_nombre["CQ-V11-9611"]["fw_212"], "2.1.0", inv)
+        self.assertRegex(por_nombre["CQ-V11-9610"]["serie_212"], r"^X\d{5}$", inv)
+
     def test_30_consultor_no_puede_escribir(self):
         self.assertEqual(self._tarjetas("ECUMATICS_V11_9699", cli=self.consultor).status_code, 403)
         self.assertEqual(self.consultor.post("/api/caiquen/parejas/lote", json={"texto": "x 12345"}).status_code, 403)
