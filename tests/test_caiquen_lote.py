@@ -43,6 +43,7 @@ class TestCaiquenLote(unittest.TestCase):
         with db.transaction() as c:
             c.execute("DELETE FROM caiquen_parejas WHERE pcb_id IN (SELECT id FROM caiquen_pcb WHERE nombre LIKE 'CQ-V11-96%')")
             c.execute("DELETE FROM caiquen_eventos WHERE nombre LIKE 'CQ-V11-96%'")
+            c.execute("DELETE FROM caiquen_212_sueltos WHERE lote = 'prueba-sueltos'")
             c.execute("DELETE FROM caiquen_pcb WHERE nombre LIKE 'CQ-V11-96%'")
 
     def _tarjetas(self, texto, confirmar=False, cli=None):
@@ -112,9 +113,10 @@ class TestCaiquenLote(unittest.TestCase):
         self.assertEqual(r["resumen"]["emparejadas"], 3, r)
         self.assertEqual(r["items"][0]["serie_origen"], "fabricante")
         s1, s2 = r["items"][1]["serie"], r["items"][2]["serie"]
-        self.assertRegex(s1, r"^X\d{5}$")
-        self.assertRegex(s2, r"^X\d{5}$")
-        self.assertGreater(int(s2[1:]), int(s1[1:]))
+        self.assertRegex(s1, r"^\d{5}$")   # v1.4.136: serie interna numérica 00001…09999
+        self.assertRegex(s2, r"^\d{5}$")
+        self.assertLess(int(s1), 10000)
+        self.assertGreater(int(s2), int(s1))
         self.assertEqual(r["items"][1]["serie_origen"], "interna")
 
     def test_22_conflictos(self):
@@ -149,15 +151,46 @@ class TestCaiquenLote(unittest.TestCase):
         r = self._parejas(texto, confirmar=True, fw="2.1.0").json()
         self.assertEqual(r["resumen"]["emparejadas"], 3, r)
         series = [it["serie"] for it in r["items"]]
-        self.assertRegex(series[0], r"^X\d{5}$")
+        self.assertRegex(series[0], r"^\d{5}$")
         self.assertEqual(series[1], "54321")
-        self.assertRegex(series[2], r"^X\d{5}$")
-        self.assertGreater(int(series[2][1:]), int(series[0][1:]))
+        self.assertRegex(series[2], r"^\d{5}$")
+        self.assertGreater(int(series[2]), int(series[0]))
         inv = self.c.get("/api/caiquen/pcb", params={"q": "CQ-V11-961", "limit": 50}).json()["items"]
         por_nombre = {x["nombre"]: x for x in inv}
         self.assertEqual(por_nombre["CQ-V11-9611"]["serie_212"], "54321", inv)
         self.assertEqual(por_nombre["CQ-V11-9611"]["fw_212"], "2.1.0", inv)
-        self.assertRegex(por_nombre["CQ-V11-9610"]["serie_212"], r"^X\d{5}$", inv)
+        self.assertRegex(por_nombre["CQ-V11-9610"]["serie_212"], r"^\d{5}$", inv)
+
+    def test_40_sueltos_sin_tarjeta_y_emparejar_despues(self):
+        """v1.4.136: rango sin tarjeta: serie que trae o vacía (siguiente libre); luego se empareja con su tarjeta."""
+        base = {"fw": "2.1.0", "lote": "prueba-sueltos", "confirmar": False}
+        prev = self.c.post("/api/caiquen/212/lote", json={**base, "series": ["", "77701", "", "77701"]}).json()
+        self.assertEqual(prev["items"][0]["resultado"], "SIN_SERIE", prev)
+        self.assertEqual(prev["items"][1]["resultado"], "VALIDA", prev)
+        self.assertEqual(prev["items"][3]["resultado"], "DUPLICADA_EN_LOTE", prev)
+        auto1 = prev["items"][0]["serie"]
+        self.assertRegex(auto1, r"^\d{5}$")
+        self.assertNotEqual(prev["items"][2]["serie"], auto1)
+        self.assertGreater(int(prev["items"][2]["serie"]), int(auto1))
+        r = self.c.post("/api/caiquen/212/lote", json={**base, "series": ["", "77701", "", "77701"], "confirmar": True}).json()
+        self.assertEqual(r["resumen"]["validas"], 3, r)   # dos sin serie + 77701; la repetida no entra
+        sueltos = {x["serie"]: x for x in self.c.get("/api/caiquen/parejas").json()["sueltos_212"]}
+        self.assertIn("77701", sueltos)
+        self.assertEqual(sueltos["77701"]["fw"], "2.1.0")
+        # una serie que ya existe como suelto es conflicto
+        c2 = self.c.post("/api/caiquen/212/lote", json={**base, "series": ["77701"]}).json()
+        self.assertEqual(c2["items"][0]["resultado"], "CONFLICTO", c2)
+        # emparejar con tarjeta saca el Caiquén de la lista sin tarjeta
+        emp = self._parejas("ECUMATICS_V11_9605 77701", confirmar=True).json()
+        self.assertEqual(emp["resumen"]["emparejadas"], 1, emp)
+        self.assertNotIn("77701", {x["serie"] for x in self.c.get("/api/caiquen/parejas").json()["sueltos_212"]})
+        # quitar uno por error
+        otro = [x for x in self.c.get("/api/caiquen/parejas").json()["sueltos_212"] if x["lote"] == "prueba-sueltos"][0]
+        self.assertEqual(self.c.delete(f"/api/caiquen/212/sueltos/{otro['id']}").status_code, 200)
+        self.assertEqual(self.c.delete("/api/caiquen/212/sueltos/999999").status_code, 404)
+
+    def test_41_consultor_no_registra_sueltos(self):
+        self.assertEqual(self.consultor.post("/api/caiquen/212/lote", json={"series": ["", ""]}).status_code, 403)
 
     def test_30_consultor_no_puede_escribir(self):
         self.assertEqual(self._tarjetas("ECUMATICS_V11_9699", cli=self.consultor).status_code, 403)

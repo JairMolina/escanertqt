@@ -11,7 +11,7 @@
     const CLAVE = 'tqt.caiquen.historial', CLAVE_LOTE = 'tqt.caiquen.lote', CLAVE_TIPO = 'tqt.caiquen.recibir.tipo', CLAVE_MODO = 'tqt.caiquen.recibir.modo', MAX = 12;
     const ORIGEN = { camara: 'Cámara', manual: 'Escrito a mano', remoto: 'Celular vinculado' };
     const RES = { AGREGADA: ['ok', 'registrada'], REPETIDA: ['warn', 'ya estaba registrada'], INVALIDA: ['bad', ''] };
-    let sec = null, tipo = 'tarjetas', modo = 'uno', tarj = null, ocupado212 = false, lotePanel = null, lotePanelTipo = '', rangoLote = null;
+    let sec = null, tipo = 'tarjetas', modo = 'uno', tarj = null, ocupado212 = false, lotePanel = null, lotePanelTipo = '';
 
     function leeHist() {
         try { const a = JSON.parse(sessionStorage.getItem(CLAVE) || '[]'); return Array.isArray(a) ? a.slice(0, MAX) : []; } catch (e) { return []; }
@@ -146,69 +146,93 @@
     const RES212 = { EMPAREJADA: ['ok'], SIN_CAMBIO: ['warn'], REPETIDA: ['warn'] };
 
     // ------------------------------------------------------------------ rango de Caiquén 212 (v1.4.136)
-    // N filas: tarjeta (serie de 4 dígitos, consecutiva desde la primera) + serie del 212 o «sin serie».
-    // Una fila sin serie se manda como «-»: el servidor le asigna la siguiente X libre. Revisar pasa por el lote (vista previa).
-    const rangoEl = (id) => $(id);
+    // N Caiquén sin tarjeta: serie de 5 dígitos si la trae; vacía = «sin serie» → el servidor le asigna la siguiente serie libre.
+    // Revisar y Registrar usan el mismo endpoint (POST /api/caiquen/212/lote): vista previa y confirmación en una transacción.
+    let rangoVista = null;
+    const RANGO_EST = { VALIDA: ['Lista', 'ok'], SIN_SERIE: ['Sin serie (recibe la siguiente)', 'info'], REGISTRADA: ['Registrada', 'ok'],
+        CONFLICTO: ['Conflicto', 'bad'], DUPLICADA_EN_LOTE: ['Repetida en el lote', 'warn'], INVALIDA: ['No válida', 'bad'] };
     const filasRango = () => [...document.querySelectorAll('#rrTabla tbody tr')];
-    function rangoMsg(txt, k) { const e = rangoEl('rrAy'); e.textContent = txt || ''; e.dataset.k = k || ''; }
+    function rangoMsg(txt, k) { const e = $('rrAy'); e.textContent = txt || ''; e.dataset.k = k || ''; }
     function rangoCuenta() {
         const f = filasRango();
-        const con = f.filter((tr) => { const s = tr.querySelector('.rr-ser'); return s.value.length === 5 && !tr.querySelector('.rr-sin-chk').checked; }).length;
-        rangoEl('rrRes').textContent = f.length ? `${f.length} filas · ${con} con serie · ${f.length - con} sin serie` : '';
-        rangoEl('rrRevisar').disabled = ocupado212 || !f.length;
+        const con = f.filter((tr) => tr.querySelector('.rr-ser').value.length === 5 && !tr.querySelector('.rr-sin-chk').checked).length;
+        $('rrRes').textContent = f.length ? `${f.length} Caiquén · ${con} con serie · ${f.length - con} sin serie` : '';
+        $('rrRevisar').disabled = ocupado212 || !f.length;
     }
     function rangoSiguiente(el) {
         const lista = [...document.querySelectorAll('#rrTabla .rr-ser:not(:disabled)')];
         const i = lista.indexOf(el);
         (lista[i + 1] || el).focus();
     }
-    function filaRango(num, pos) {
-        const card = h('input', { class: 'input mono rr-card', type: 'text', inputmode: 'numeric', maxlength: '4', autocomplete: 'off', value: String(num).padStart(4, '0'), 'aria-label': `Fila ${pos}: serie de la tarjeta ECUMATICS` });
-        const ser = h('input', { class: 'input mono rr-ser', type: 'text', inputmode: 'numeric', maxlength: '5', autocomplete: 'off', placeholder: 'sin serie', 'aria-label': `Fila ${pos}: serie del Caiquén 212 (vacía si no trae)` });
-        const sin = h('input', { type: 'checkbox', class: 'rr-sin-chk', 'aria-label': `Fila ${pos}: Caiquén sin serie` });
-        ser.addEventListener('input', () => { ser.value = ser.value.replace(/\D/g, '').slice(0, 5); ser.removeAttribute('aria-invalid'); if (ser.value) sin.checked = false; rangoCuenta(); });
+    function filaRango(pos) {
+        const ser = h('input', { class: 'input mono rr-ser', type: 'text', inputmode: 'numeric', maxlength: '5', autocomplete: 'off', placeholder: 'sin serie', 'aria-label': `Caiquén ${pos}: serie de 5 dígitos (vacía si no trae)` });
+        const sin = h('input', { type: 'checkbox', class: 'rr-sin-chk', 'aria-label': `Caiquén ${pos}: sin serie` });
+        ser.addEventListener('input', () => { ser.value = ser.value.replace(/\D/g, '').slice(0, 5); ser.removeAttribute('aria-invalid'); if (ser.value) sin.checked = false; rangoVista = null; $('rrVista').replaceChildren(); rangoCuenta(); });
         ser.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); rangoSiguiente(ser); } });
-        card.addEventListener('input', () => { card.value = card.value.replace(/\D/g, '').slice(0, 4); card.removeAttribute('aria-invalid'); });
-        sin.addEventListener('change', () => { if (sin.checked) ser.value = ''; ser.disabled = sin.checked; rangoCuenta(); if (!sin.checked) ser.focus(); });
+        sin.addEventListener('change', () => { if (sin.checked) ser.value = ''; ser.disabled = sin.checked; rangoVista = null; $('rrVista').replaceChildren(); rangoCuenta(); if (!sin.checked) ser.focus(); });
         return h('tr', null,
             h('td', { class: 'mono' }, String(pos)),
-            h('td', null, card),
             h('td', null, ser),
             h('td', null, h('label', { class: 'rr-sin' }, sin, ' sin serie')));
     }
     function generaRango() {
-        const n = parseInt(rangoEl('rrN').value, 10), d = rangoEl('rrDesde').value.trim();
-        if (!(n >= 1 && n <= 200)) { rangoMsg('Cuántos llegaron: de 1 a 200.', 'bad'); rangoEl('rrN').focus(); return; }
-        if (!/^\d{1,4}$/.test(d)) { rangoMsg('La primera tarjeta es su serie de 1 a 4 dígitos, por ejemplo 0004.', 'bad'); rangoEl('rrDesde').focus(); return; }
-        const ini = parseInt(d, 10);
-        if (ini + n - 1 > 9999) { rangoMsg('Ese rango pasa de la serie 9999. Baja la cantidad o la primera tarjeta.', 'bad'); return; }
-        const filas = Array.from({ length: n }, (_, i) => filaRango(ini + i, i + 1));
-        rangoEl('rrTabla').replaceChildren(h('table', { class: 'rr-t' },
-            h('thead', null, h('tr', null, h('th', { scope: 'col' }, '#'), h('th', { scope: 'col' }, 'Tarjeta ECUMATICS'), h('th', { scope: 'col' }, 'Serie del Caiquén 212'), h('th', { scope: 'col' }, 'Sin serie'))),
+        const n = parseInt($('rrN').value, 10);
+        if (!(n >= 1 && n <= 200)) { rangoMsg('Cuántos llegaron: de 1 a 200.', 'bad'); $('rrN').focus(); return; }
+        rangoVista = null; $('rrVista').replaceChildren();
+        const filas = Array.from({ length: n }, (_, i) => filaRango(i + 1));
+        $('rrTabla').replaceChildren(h('table', { class: 'rr-t' },
+            h('thead', null, h('tr', null, h('th', { scope: 'col' }, '#'), h('th', { scope: 'col' }, 'Serie del Caiquén 212'), h('th', { scope: 'col' }, 'Sin serie'))),
             h('tbody', null, filas)));
-        rangoMsg(`Versión V${P.version()}. Teclea la serie de cada Caiquén (Enter pasa a la siguiente fila). Las filas sin serie reciben la siguiente X al registrar.`);
+        rangoMsg('Teclea la serie de los que la traen (Enter pasa a la siguiente). Los demás quedan sin serie y reciben la siguiente libre al revisar.');
         rangoCuenta();
-        filas[0] && filas[0].querySelector('.rr-ser').focus();
+        filas[0].querySelector('.rr-ser').focus();
     }
-    function revisarRango() {
+    async function revisarRango(confirmar) {
         if (ocupado212 || P.soloLectura()) return;
         const f = filasRango();
         if (!f.length) { rangoMsg('Genera primero las filas.', 'bad'); return; }
-        const lineas = [];
         for (let i = 0; i < f.length; i++) {
-            const tr = f[i], card = tr.querySelector('.rr-card'), ser = tr.querySelector('.rr-ser'), sin = tr.querySelector('.rr-sin-chk');
-            const c = card.value.trim(), s = sin.checked ? '' : ser.value.trim();
-            if (!/^\d{1,4}$/.test(c)) { card.setAttribute('aria-invalid', 'true'); rangoMsg(`Fila ${i + 1}: la tarjeta son 1 a 4 dígitos.`, 'bad'); card.focus(); return; }
-            if (s && !SERIE_RE.test(s)) { ser.setAttribute('aria-invalid', 'true'); rangoMsg(`Fila ${i + 1}: la serie del Caiquén 212 son 5 dígitos, o déjala vacía si no trae serie.`, 'bad'); ser.focus(); return; }
-            lineas.push(`${c.padStart(4, '0')} ${s || '-'}`);
+            const ser = f[i].querySelector('.rr-ser'), s = ser.value.trim();
+            if (s && !SERIE_RE.test(s)) { ser.setAttribute('aria-invalid', 'true'); rangoMsg(`Caiquén ${i + 1}: la serie son 5 dígitos, o déjala vacía si no la trae.`, 'bad'); ser.focus(); return; }
         }
-        if (!rangoLote) {
-            rangoLote = P.lote.crear({ tipo: 'parejas', sinConfig: true, getLote: () => $('loteSl').value.trim() });
-            rangoEl('rrLote').replaceChildren(rangoLote.el);
+        const series = f.map((tr) => (tr.querySelector('.rr-sin-chk').checked ? '' : tr.querySelector('.rr-ser').value.trim()));
+        ocupado212 = true; rangoCuenta();
+        $('rrVista').replaceChildren(h('div', { class: 'tp-carga' }, h('span', { class: 'tp-giro', 'aria-hidden': 'true' }), confirmar ? 'Registrando…' : 'Revisando…'));
+        const r = await api('/api/caiquen/212/lote', { method: 'POST', body: { series, fw: $('rrFw').value.trim() || null, lote: $('loteSl').value.trim(), confirmar } });
+        ocupado212 = false; rangoCuenta();
+        if (!r.ok) { $('rrVista').replaceChildren(); rangoMsg(finTxt(r.error || 'No se pudo procesar el rango') + ' Revisa la conexión y vuelve a intentarlo.', 'bad'); return; }
+        rangoVista = r.data;
+        if (confirmar) {
+            const n = rangoVista.resumen.validas;
+            P.sonar.ok(); P.cambio();
+            $('rrTabla').replaceChildren();   // ya registradas: no quedan filas que pudieran reenviarse
+            rangoMsg(`${n} Caiquén 212 registrados sin tarjeta. Empáralos en Emparejar cuando tengas sus tarjetas.`, 'ok');
         }
-        rangoMsg(`${lineas.length} filas listas. Revisa la vista previa abajo; nada se guarda hasta «Registrar».`, 'ok');
-        rangoLote.cargar(lineas.join('\n'));
-        rangoEl('rrLote').scrollIntoView({ block: 'start', behavior: 'smooth' });
+        pintaRangoVista();
+        rangoCuenta();
+    }
+    function pintaRangoVista() {
+        const d = rangoVista; if (!d) { $('rrVista').replaceChildren(); return; }
+        const m = d.resumen || {}, c = d.confirmado, chips = [];
+        const add = (n, txt, k) => { if (n) chips.push(h('span', { class: 'lt-chip', 'data-k': k }, h('b', { class: 'mono' }, String(n)), ' ' + txt)); };
+        add(m.validas, c ? 'registrados' : 'listos', 'ok'); add(m.sin_serie, 'sin serie (reciben serie libre)', 'info');
+        add(m.conflictos, 'en conflicto', 'bad'); add(m.repetidas, 'repetidos en el lote', 'warn'); add(m.invalidas, 'no válidos', 'bad');
+        const tabla = h('div', { class: 'lt-tabla' }, h('table', null,
+            h('thead', null, h('tr', null, ['#', 'Serie', 'Estado', 'Mensaje'].map((x) => h('th', { scope: 'col' }, x)))),
+            h('tbody', null, (d.items || []).map((x) => {
+                const [txt, k] = RANGO_EST[x.resultado] || [x.resultado, 'bad'];
+                return h('tr', { 'data-k': k },
+                    h('td', { class: 'lt-n mono', 'data-label': '#' }, String(x.linea)),
+                    h('td', { class: 'mono', 'data-label': 'Serie' }, x.serie || '—'),
+                    h('td', { 'data-label': 'Estado' }, h('span', { class: 'lt-est', 'data-k': k }, txt)),
+                    h('td', { class: 'lt-msg', 'data-label': 'Mensaje' }, x.mensaje || ''));
+            }))));
+        const acc = c
+            ? h('div', { class: 'lt-acc' }, h('button', { class: 'btn btn-primary', type: 'button', onclick: () => { rangoVista = null; $('rrVista').replaceChildren(); $('rrN').value = ''; $('rrFw').value = ''; rangoMsg(''); } }, icon('plus'), 'Nuevo rango'))
+            : h('div', { class: 'lt-acc' }, h('button', { class: 'btn btn-primary', type: 'button', disabled: ocupado212 || !m.validas, onclick: () => revisarRango(true) }, icon('check'), `Registrar ${m.validas || 0} sin tarjeta`));
+        $('rrVista').replaceChildren(h('h3', { class: 'lt-t' }, c ? 'Resultado' : 'Vista previa'),
+            h('p', { class: 'ayuda' }, c ? 'Lo registrado queda pendiente de emparejar.' : 'Todavía no se guardó nada. El servidor vuelve a comprobar todo al registrar.'),
+            h('div', { class: 'lt-chips' }, chips), tabla, acc);
     }
 
     // ------------------------------------------------------------------ segmentos
@@ -257,9 +281,7 @@
             $('r212Ok').addEventListener('click', () => enviar212(false));
             $('rrGen').addEventListener('click', generaRango);
             $('rrN').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); generaRango(); } });
-            $('rrDesde').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); generaRango(); } });
-            $('rrDesde').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
-            $('rrRevisar').addEventListener('click', revisarRango);
+            $('rrRevisar').addEventListener('click', () => revisarRango(false));
             $('r212Sin').addEventListener('click', () => enviar212(true));
             pinta212Sel();
             const inLote = $('loteSl');

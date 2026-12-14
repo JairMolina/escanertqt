@@ -150,10 +150,18 @@ async def resumen():
 
 
 # ---- v1.4.124: parejas Caiquén 212 (serie de 5 dígitos) + tarjeta ECUMATICS
+class LoteSueltosCq(BaseModel):
+    """v1.4.136: Caiquén 212 sin tarjeta. Cada elemento es la serie de 5 dígitos, o vacío si no trae serie."""
+    series: List[Optional[str]] = Field(..., description="Una entrada por Caiquén: 5 dígitos, o vacío / «-» si no trae serie")
+    fw: Optional[str] = Field(None, max_length=60)
+    lote: str = Field("", max_length=60)
+    confirmar: bool = False
+
+
 class ParejaCq(BaseModel):
     pcb: Union[int, str] = Field(..., description="QR leído, nombre ECUMATICS_… o id (entero)")
     serie: str = Field("", max_length=40)
-    sin_serie: bool = Field(False, description="Recibir: el Caiquén 212 no trae serie → serie interna X#####")
+    sin_serie: bool = Field(False, description="Recibir: el Caiquén 212 no trae serie → siguiente serie interna 00001…")
     fw: Optional[str] = Field(None, max_length=60, description="v1.4.129: firmware del Caiquén 212 (opcional)")
     imprimir: bool = False
 
@@ -179,6 +187,16 @@ async def etiquetas_estado():
 @router.get("/parejas", summary="Parejas Caiquén 212 + ECUMATICS (más reciente primero) y tarjetas sin pareja")
 async def parejas():
     return await _ejecutar(parejas_svc.listar)
+
+
+@router.post("/212/lote", summary="v1.4.136: Caiquén 212 sin tarjeta por rango (confirmar=false revisa, true registra)")
+async def lote_212(body: LoteSueltosCq, request: Request):
+    return await _ejecutar(parejas_svc.lote_sueltos, body.series, body.fw, body.lote, body.confirmar, _email(request))
+
+
+@router.delete("/212/sueltos/{suelto_id}", summary="v1.4.136: quitar un Caiquén 212 sin tarjeta registrado por error")
+async def quitar_212(suelto_id: int, request: Request):
+    return await _ejecutar(parejas_svc.quitar_suelto, suelto_id, _email(request))
 
 
 @router.post("/parejas", status_code=status.HTTP_201_CREATED, summary="Emparejar una tarjeta ECUMATICS con un Caiquén 212 (serie de 5 dígitos)")

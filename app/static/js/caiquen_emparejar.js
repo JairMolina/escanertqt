@@ -128,8 +128,29 @@
         });
     }
 
+    /** v1.4.136: Caiquén 212 recibidos sin tarjeta (rango de Recibir); se quitan aquí al emparejarlos. */
+    async function quitarSuelto(x) {
+        const r = await api('/api/caiquen/212/sueltos/' + x.id, { method: 'DELETE' });
+        if (!r.ok) { T.toast((r.error || 'No se pudo quitar el Caiquén') + '. Inténtalo otra vez.', { kind: 'bad' }); return; }
+        T.toast(`Caiquén ${x.serie} quitado de la lista sin tarjeta`, { kind: 'ok' });
+        P.cambio(); cargar();
+    }
+    function pintaSueltos() {
+        const ro = P.soloLectura(), su = (datos && datos.sueltos_212) || [];
+        $('cqEpSueN').textContent = su.length ? `(${su.length})` : '';
+        $('cqEpSueltos').replaceChildren(su.length
+            ? h('ul', { class: 'cqep-lista' }, su.map((x) => h('li', { class: 'cqep-par' },
+                h('span', { class: 'cqep-serie mono', title: 'Número de serie del Caiquén 212' }, x.serie),
+                h('span', { class: 'cqep-fw mono' }, 'FW ' + (x.fw || 'sin dato')),
+                h('span', { class: 'cqep-meta' }, `${x.lote || 'sin lote'} · ${P.fecha(x.creado_en)}`),
+                ro ? null : h('span', { class: 'cqep-btns' },
+                    h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => quitarSuelto(x), 'aria-label': `Quitar el Caiquén ${x.serie} de la lista sin tarjeta` }, icon('unlink'), 'Quitar')))))
+            : h('p', { class: 'cqep-nada' }, 'Ninguno: todos los Caiquén recibidos tienen tarjeta.'));
+    }
+
     function pintar() {
         if (!datos) return;
+        pintaSueltos();
         const ro = P.soloLectura();
         const q = busca.trim().toLowerCase();
         const lista = datos.parejas.filter((p) => !q || `${p.serie} ${p.fw || ''} ${p.pcb.nombre} ${p.pcb.etiqueta || ''} ${p.creado_por || ''}`.toLowerCase().includes(q));
