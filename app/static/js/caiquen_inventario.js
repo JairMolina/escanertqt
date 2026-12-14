@@ -9,7 +9,8 @@
     const { h, icon, api } = T;
     const $ = (id) => document.getElementById(id);
     const LIMITE = 1000, SIN = '__sin';
-    const st = { f: { q: '', estado: '', version: '', firmware: '', lote: '' }, items: [], total: 0, sel: new Set(), seq: 0, estado: 'carga', error: '' };
+    const st = { f: { q: '', estado: '', version: '', firmware: '', lote: '' }, items: [], total: 0, sel: new Set(), seq: 0, estado: 'carga', error: '',
+        vista: 'ecu', sub212: '', items212: [], res212: {} };   // vista: 'ecu' (tarjetas ECUMATICS) | '212' (Caiquén 212)
     let sec = null, ui = {};
     const plural = (n, s, p) => `${n} ${n === 1 ? s : (p || s + 's')}`;
     const hayFiltros = () => Object.values(st.f).some((v) => v !== '');
@@ -47,6 +48,7 @@
     // ------------------------------------------------------------------ datos
     async function cargar() {
         const n = ++st.seq;
+        if (st.vista === '212') return cargar212(n);
         st.estado = 'carga'; pinta();
         const q = new URLSearchParams({ limit: String(LIMITE) });
         Object.entries(st.f).forEach(([k, v]) => { if (v !== '') q.set(k, v); });
@@ -62,6 +64,7 @@
 
     // ------------------------------------------------------------------ pintado
     function pinta() {
+        if (st.vista === '212') return pinta212();
         ui.limpiar.hidden = !hayFiltros();
         const ro = P.soloLectura();
         if (st.estado === 'carga') {
@@ -118,6 +121,91 @@
                 ro ? null : h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Acciones')))),
             h('tbody', null, filas))));
         pintaMasa();
+    }
+
+    // ------------------------------------------------------------------ Caiquén 212 (v1.4.137)
+    // Emparejados (con su tarjeta) y sin tarjeta (recibidos por rango). Solo lectura salvo «Emparejar».
+    async function cargar212(n) {
+        st.estado = 'carga'; pinta();
+        const r = await api('/api/caiquen/212/inventario', { timeout: 15000 });
+        if (n !== st.seq) return;
+        if (!r.ok) { st.estado = 'error'; st.error = r.error || 'No se pudo cargar los Caiquén 212'; pinta(); return; }
+        st.items212 = (r.data && r.data.items) || [];
+        st.res212 = (r.data && r.data.resumen) || {};
+        st.estado = 'ok'; pinta();
+    }
+    function pinta212() {
+        ui.masa.hidden = true;
+        ui.limpiar.hidden = !(st.f.q || st.sub212);
+        if (st.estado === 'carga') {
+            ui.cuenta.textContent = 'Cargando…';
+            ui.zona.setAttribute('aria-busy', 'true');
+            ui.zona.replaceChildren(h('div', { class: 'i-skel', 'aria-hidden': 'true' }, [1, 2, 3, 4, 5].map(() => h('span'))), h('p', { class: 'sr-only' }, 'Cargando Caiquén 212'));
+            return;
+        }
+        ui.zona.removeAttribute('aria-busy');
+        if (st.estado === 'error') {
+            ui.cuenta.textContent = '';
+            ui.zona.replaceChildren(P.error(st.error + '. Revisa la conexión con el servidor.', cargar));
+            return;
+        }
+        const q = (st.f.q || '').trim().toLowerCase();
+        const lista = st.items212.filter((x) => (st.sub212 === 'sin' ? x.tipo === 'suelto' : st.sub212 === 'con' ? x.tipo === 'pareja' : true)
+            && (!q || `${x.serie} ${x.fw || ''} ${x.etiqueta || ''} ${x.lote || ''}`.toLowerCase().includes(q)));
+        const emp = st.res212.emparejados || 0, sin = st.res212.sin_tarjeta || 0, tot = st.res212.total || 0;
+        ui.cuenta.textContent = `${lista.length} de ${tot} Caiquén 212 · ${emp} con tarjeta · ${sin} sin tarjeta`;
+        if (!lista.length) {
+            const filtrado = !!(q || st.sub212);
+            ui.zona.replaceChildren(filtrado
+                ? h('div', { class: 'c-vacio' }, icon('search'), h('b', null, 'Ningún Caiquén 212 coincide'), h('span', null, 'Prueba con otra búsqueda o quita los filtros.'),
+                    h('button', { class: 'btn', type: 'button', onclick: () => { st.f.q = ''; ui.q.value = ''; st.sub212 = ''; pintaVista(); pinta(); } }, icon('x'), 'Quitar filtros'))
+                : h('div', { class: 'c-vacio' }, icon('box'), h('b', null, 'Aún no hay Caiquén 212 registrados'), h('span', null, 'Aparecen aquí al recibirlos por QR (con tarjeta) o por rango (sin tarjeta).'),
+                    P.soloLectura() ? null : h('button', { class: 'btn btn-primary', type: 'button', onclick: () => P.abrir('recibir') }, icon('recibir'), 'Ir a Recibir')));
+            return;
+        }
+        const ro = P.soloLectura();
+        ui.zona.replaceChildren(h('div', { class: 'i-tabla' }, h('table', { class: 'grid' },
+            h('caption', { class: 'sr-only' }, 'Caiquén 212' + (q || st.sub212 ? ' filtrados' : '')),
+            h('thead', null, h('tr', null,
+                h('th', { scope: 'col' }, 'Serie'), h('th', { scope: 'col' }, 'Firmware'), h('th', { scope: 'col' }, 'Tarjeta ECUMATICS'),
+                h('th', { scope: 'col' }, 'Estado'), h('th', { scope: 'col' }, 'Origen'), h('th', { scope: 'col' }, 'Lote'), h('th', { scope: 'col' }, 'Recibido'),
+                h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Acciones')))),
+            h('tbody', null, lista.map((x) => {
+                const conTarjeta = x.tipo === 'pareja';
+                return h('tr', { dataset: { sel: '0' } },
+                    h('th', { scope: 'row', class: 'i-c-nom' }, h('span', { class: 'mono' }, x.serie)),
+                    h('td', { class: 'mono', 'data-l': 'Firmware' }, x.fw || h('span', { class: 'i-nada' }, 'Sin firmware')),
+                    h('td', { 'data-l': 'Tarjeta ECUMATICS' }, conTarjeta
+                        ? h('button', { class: 'i-nom mono', type: 'button', title: 'Ver ficha e historial', onclick: () => P.abrir('consultar', x.nombre) }, x.etiqueta)
+                        : h('span', { class: 'i-nada' }, 'Sin tarjeta')),
+                    h('td', { 'data-l': 'Estado' }, conTarjeta ? P.estadoBadge(x.estado) : h('span', { class: 'lt-est', 'data-k': 'warn' }, 'Pendiente de emparejar')),
+                    h('td', { 'data-l': 'Origen' }, x.serie_origen === 'interna' ? 'Interna' : 'Fabricante'),
+                    h('td', { 'data-l': 'Lote' }, x.lote || h('span', { class: 'i-nada' }, '—')),
+                    h('td', { 'data-l': 'Recibido' }, P.fecha(x.recibido, false)),
+                    h('td', { class: 'i-c-acc' }, !conTarjeta && !ro
+                        ? h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => P.abrir('emparejar') }, icon('link'), h('span', null, 'Emparejar'))
+                        : null));
+            })))));
+    }
+
+    /** Muestra u oculta los controles de cada vista y marca el conmutador. */
+    function pintaVista() {
+        const es212 = st.vista === '212';
+        ui.bEcu.setAttribute('aria-pressed', String(!es212));
+        ui.b212.setAttribute('aria-pressed', String(es212));
+        [ui.fEstado, ui.fVer, ui.fFw, ui.fLote].forEach((x) => { x.campo.hidden = es212; });
+        ui.campo212.hidden = !es212;
+        ui.sub212.value = st.sub212;
+        $('bAlta').hidden = es212;
+        ui.q.placeholder = es212 ? 'Serie, firmware, tarjeta o lote' : 'ECUMATICS, nombre, serie, firmware o nota';
+        ui.limpiar.hidden = es212 ? !(st.f.q || st.sub212) : !hayFiltros();
+    }
+    function cambiaVista(v, sub) {
+        if (v === st.vista && (sub === undefined || sub === st.sub212)) return;
+        st.vista = v; if (sub !== undefined) st.sub212 = sub;
+        st.sel.clear(); pintaVista();
+        if (v === 'ecu') pintaOpciones();
+        cargar();
     }
 
     function pintaMasa() {
@@ -285,6 +373,11 @@
         sec = el;
         ui.cuenta = $('iCuenta');
         $('bAlta').addEventListener('click', alta);
+        ui.bEcu = h('button', { class: 'btn btn-sm', type: 'button', onclick: () => cambiaVista('ecu') }, icon('box'), 'Tarjetas ECUMATICS');
+        ui.b212 = h('button', { class: 'btn btn-sm', type: 'button', onclick: () => cambiaVista('212') }, icon('link'), 'Caiquén 212');
+        ui.sub212 = h('select', { class: 'input', id: 'i212Sub', onchange: () => { st.sub212 = ui.sub212.value; pinta(); } },
+            h('option', { value: '' }, 'Todos'), h('option', { value: 'con' }, 'Con tarjeta'), h('option', { value: 'sin' }, 'Sin tarjeta'));
+        ui.campo212 = h('div', { class: 'field' }, h('label', { for: 'i212Sub' }, 'Mostrar'), ui.sub212);
         ui.q = h('input', { class: 'input', id: 'iQ', type: 'search', autocomplete: 'off', spellcheck: 'false', maxlength: '80', placeholder: 'ECUMATICS, nombre, serie, firmware o nota' });
         const buscar = T.debounce(() => { st.f.q = ui.q.value.trim(); cargar(); }, 300);
         ui.q.addEventListener('input', buscar);
@@ -292,7 +385,7 @@
         ui.fVer = selectFiltro('iVer', 'Hardware', 'version');
         ui.fFw = selectFiltro('iFw', 'Firmware', 'firmware');
         ui.fLote = selectFiltro('iLote', 'Lote', 'lote');
-        ui.limpiar = h('button', { class: 'btn btn-ghost', type: 'button', onclick: limpiar, hidden: true }, icon('x'), 'Quitar filtros');
+        ui.limpiar = h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { if (st.vista === '212') { st.f.q = ''; ui.q.value = ''; st.sub212 = ''; pintaVista(); pinta(); } else limpiar(); }, hidden: true }, icon('x'), 'Quitar filtros');
         ui.zona = h('div', { class: 'i-zona', 'aria-live': 'polite' });
         ui.masaN = h('b', { 'aria-live': 'polite' });
         ui.masa = h('div', { class: 'i-masa', role: 'region', 'aria-label': 'Acciones con la selección', hidden: true },
@@ -305,11 +398,13 @@
                 h('button', { class: 'btn btn-sm btn-danger', type: 'button', onclick: masaEliminar }, icon('trash'), 'Eliminar'),
                 h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => { st.sel.clear(); pinta(); } }, icon('x'), 'Quitar selección')));
         $('iCuerpo').replaceChildren(
+            h('div', { class: 'i-vista', role: 'group', 'aria-label': 'Qué ver en el inventario' }, ui.bEcu, ui.b212),
             h('div', { class: 'i-filtros', role: 'search', 'aria-label': 'Filtrar placas' },
                 h('div', { class: 'field i-f-q' }, h('label', { for: 'iQ' }, 'Buscar'), ui.q),
-                ui.fEstado.campo, ui.fVer.campo, ui.fFw.campo, ui.fLote.campo,
+                ui.fEstado.campo, ui.fVer.campo, ui.fFw.campo, ui.fLote.campo, ui.campo212,
                 h('div', { class: 'i-f-limpiar' }, ui.limpiar)),
             ui.zona, ui.masa);
+        pintaVista();
         document.addEventListener('caiquen:cambio', () => { pintaOpciones(); if (sec.hidden) st.viejo = true; });
         P.yo.then(() => { if (!sec.hidden) pinta(); });
         pintaOpciones();
@@ -324,9 +419,11 @@
         /** Abrir el inventario ya filtrado: {estado, version, firmware, lote, q}. */
         recibirDato(f) {
             if (!f || typeof f !== 'object') return;
-            st.f = Object.assign({ q: '', estado: '', version: '', firmware: '', lote: '' }, f);
+            const { vista, sub, ...resto } = f;   // vista/sub eligen la pestaña; el resto son filtros de placas
+            st.f = Object.assign({ q: '', estado: '', version: '', firmware: '', lote: '' }, resto);
+            st.vista = vista === '212' ? '212' : 'ecu'; st.sub212 = sub === 'sin' || sub === 'con' ? sub : '';
             ui.q.value = st.f.q; st.sel.clear(); st.viejo = false;
-            pintaOpciones(); cargar();
+            pintaVista(); pintaOpciones(); cargar();
         },
         entrar() { if (st.viejo) { st.viejo = false; cargar(); } },
     });

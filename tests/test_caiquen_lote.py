@@ -189,6 +189,19 @@ class TestCaiquenLote(unittest.TestCase):
         self.assertEqual(self.c.delete(f"/api/caiquen/212/sueltos/{otro['id']}").status_code, 200)
         self.assertEqual(self.c.delete("/api/caiquen/212/sueltos/999999").status_code, 404)
 
+    def test_42_inventario_212_incluye_sueltos_y_resumen(self):
+        antes = self.c.get("/api/caiquen/resumen").json()["c212"]
+        r = self.c.post("/api/caiquen/212/lote", json={"series": ["77750", "77751"], "lote": "inv-212", "confirmar": True})
+        self.assertEqual(r.status_code, 200, r.text)
+        inv = self.c.get("/api/caiquen/212/inventario")
+        self.assertEqual(inv.status_code, 200, inv.text)
+        sueltos = {x["serie"] for x in inv.json()["items"] if x["tipo"] == "suelto"}
+        self.assertTrue({"77750", "77751"} <= sueltos)
+        despues = self.c.get("/api/caiquen/resumen").json()["c212"]
+        self.assertEqual(despues["sin_tarjeta"], antes["sin_tarjeta"] + 2)
+        self.assertEqual(despues["total"], antes["total"] + 2)
+        self.assertEqual(self.consultor.get("/api/caiquen/212/inventario").status_code, 200)
+
     def test_41_consultor_no_registra_sueltos(self):
         self.assertEqual(self.consultor.post("/api/caiquen/212/lote", json={"series": ["", ""]}).status_code, 403)
 

@@ -5,6 +5,8 @@
 Sin cambio de `APP_VERSION` ni de `AGENT_VERSION`: no obliga a las estaciones Windows a actualizarse.
 - **Caiquén 212 sin tarjeta (rango)**: en Recibir → Caiquén 212 → «Rango de lote» se indica cuántos llegaron y la serie de los que la traen; los que no traen reciben la siguiente serie libre (00001…09999, en orden). Quedan en «Caiquén 212 sin tarjeta» (Emparejar) hasta emparejarse con su tarjeta. Nueva tabla `caiquen_212_sueltos` (se crea sola al primer uso). Las series internas pasan de X##### a 5 dígitos; las X ya emitidas siguen siendo válidas.
 - **Inventario**: columna «Caiquén 212» con la serie y el FW de cada tarjeta emparejada (o «Sin 212»).
+- **Inventario · Caiquén 212**: conmutador «Tarjetas ECUMATICS / Caiquén 212». La vista de Caiquén 212 lista los emparejados (con su tarjeta) y los que están sin tarjeta (con «Emparejar»), con filtro «Con tarjeta / Sin tarjeta». Nuevo endpoint `GET /api/caiquen/212/inventario`.
+- **Dashboard**: dos tarjetas nuevas, «Caiquén 212» (total) y «212 sin tarjeta»; `GET /api/caiquen/resumen` devuelve `c212`.
 - **Recibir por lotes**: «Tarjetas ECUMATICS / Caiquén 212» × «Una por una / Pegar lote». Vista previa por línea (válida, repetida, conflicto, inválida) y confirmación en una sola operación. Máximo 500 tarjetas o 200 parejas por lote.
 - **Versión de series sueltas**: selector visible (por defecto V11). Antes una serie sola como «0004» se registraba como V1 sin avisar; ahora la versión se elige en pantalla y el servidor la acepta con `version`.
 - **Caiquén 212 sin serie**: serie interna `X00001`, `X00002`…, monotónica (no se reutiliza aunque se deshaga la pareja), con `serie_origen = interna` y su etiqueta DYMO. Si la DYMO no está lista, las etiquetas quedan en «pendientes».

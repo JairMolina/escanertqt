@@ -524,8 +524,12 @@ def masa(ids: List[int], accion: str, valor: Optional[str] = None, operador: Opt
 
 def resumen() -> Dict[str, Any]:
     _asegurar()
+    from app.services import caiquen_parejas   # import tardío: caiquen_parejas importa este módulo
+    caiquen_parejas.asegurar()
     with db.get_db() as c:
         total = c.execute("SELECT COUNT(*) FROM caiquen_pcb").fetchone()[0]
+        c212_emp = c.execute("SELECT COUNT(*) FROM caiquen_parejas").fetchone()[0]
+        c212_sin = c.execute("SELECT COUNT(*) FROM caiquen_212_sueltos").fetchone()[0]
         por_estado = {e: 0 for e in ESTADOS}
         for r in c.execute("SELECT estado, COUNT(*) FROM caiquen_pcb GROUP BY estado"):
             por_estado[r[0]] = r[1]
@@ -539,7 +543,8 @@ def resumen() -> Dict[str, Any]:
         actividad = _actividad(c, 14)
         ultimos = [_evento_visible(dict(r)) for r in c.execute(f"SELECT {_COLS_EVENTO} FROM caiquen_eventos ORDER BY id DESC LIMIT 8")]
     return {"total": total, "por_estado": por_estado, "versiones": versiones, "firmwares": firmwares,
-            "lotes": lotes, "hoy": hoy, "actividad": actividad, "ultimos": ultimos}
+            "lotes": lotes, "hoy": hoy, "actividad": actividad, "ultimos": ultimos,
+            "c212": {"total": c212_emp + c212_sin, "emparejados": c212_emp, "sin_tarjeta": c212_sin}}
 
 
 # ============================================================================

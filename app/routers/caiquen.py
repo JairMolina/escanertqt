@@ -189,6 +189,11 @@ async def parejas():
     return await _ejecutar(parejas_svc.listar)
 
 
+@router.get("/212/inventario", summary="v1.4.137: todos los Caiquén 212 (emparejados y sin tarjeta) para el Inventario")
+async def inventario_212():
+    return await _ejecutar(parejas_svc.inventario_212)
+
+
 @router.post("/212/lote", summary="v1.4.136: Caiquén 212 sin tarjeta por rango (confirmar=false revisa, true registra)")
 async def lote_212(body: LoteSueltosCq, request: Request):
     return await _ejecutar(parejas_svc.lote_sueltos, body.series, body.fw, body.lote, body.confirmar, _email(request))

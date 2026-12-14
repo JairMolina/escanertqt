@@ -273,3 +273,6 @@ main:focus, .vista h1:focus { outline: none; }
 .rr-acc { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .rr [aria-invalid="true"] { border-color: var(--bad, #EF4444); }
 .i-fw { color: var(--muted); }
+
+/* v1.4.137: conmutador Tarjetas ECUMATICS / Caiquén 212 en el Inventario */
+.i-vista { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }

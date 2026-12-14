@@ -405,3 +405,25 @@ def quitar_suelto(suelto_id: int, operador: Optional[str] = None) -> Dict[str, A
         c.execute("DELETE FROM caiquen_212_sueltos WHERE id = ?", (suelto_id,))
         cq._evento(c, None, "", "212_quitado", f"Caiquén 212 SN {r[0]} quitado del registro sin tarjeta", operador)
     return {"ok": True}
+
+
+def inventario_212() -> Dict[str, Any]:
+    """v1.4.137: todos los Caiquén 212 para la vista Inventario: emparejados (con su tarjeta) y sin tarjeta."""
+    asegurar()
+    with db.get_db() as c:
+        items = [{"tipo": "pareja", "id": r["id"], "serie": r["serie"], "fw": r["fw"], "serie_origen": r["serie_origen"],
+                  "nombre": r["nombre"], "etiqueta": cq.ecumatics(r["nombre"]), "lote": r["lote"], "estado": r["estado"],
+                  "recibido": r["recibido"]}
+                 for r in c.execute(
+                     "SELECT p.id, p.serie, p.fw, p.serie_origen, b.nombre, b.lote, b.estado, "
+                     "datetime(p.creado_en, 'localtime') AS recibido "
+                     "FROM caiquen_parejas p JOIN caiquen_pcb b ON b.id = p.pcb_id")]
+        items += [{"tipo": "suelto", "id": r["id"], "serie": r["serie"], "fw": r["fw"], "serie_origen": r["serie_origen"],
+                   "nombre": None, "etiqueta": None, "lote": r["lote"], "estado": None, "recibido": r["recibido"]}
+                  for r in c.execute(
+                      "SELECT id, serie, fw, serie_origen, lote, datetime(creado_en, 'localtime') AS recibido "
+                      "FROM caiquen_212_sueltos")]
+    items.sort(key=lambda x: (x["serie"] or ""))
+    return {"items": items, "resumen": {"total": len(items),
+                                        "emparejados": sum(1 for x in items if x["tipo"] == "pareja"),
+                                        "sin_tarjeta": sum(1 for x in items if x["tipo"] == "suelto")}}
