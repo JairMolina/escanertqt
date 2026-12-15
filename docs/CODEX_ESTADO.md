@@ -1,5 +1,7 @@
 # Estado de Codex: TQT-Web
 
+2026-12-15 · **1.4.138 (rama `caiquen-menu-flujo-1.4.138`, sin desplegar; sobre main `e119406`)**: Caiquén, solo HTML/CSS: menú «Flujo» como pasos numerados en un renglón, contador rectangular, tarjetas de Inicio sin hueco. Evidencia: Chrome con BD aislada a 1900/1280/1024/375 px (oscuro y claro en 1280): sin renglones partidos, scroll horizontal ni errores JS; pruebas de Caiquén, versión, estáticos y manual: 83 OK. Suite completa no ejecutada.
+
 ## 2026-12-14 — Integración y despliegue de la corrección R1
 
 **DESPLEGADO Y VERIFICADO: 1.4.137, `3ccd766`, main + etiqueta `v1.4.137`.** Salud pública/interna OK, login público 1.4.137 y modelo cargado acepta FW 5.0. Backup consistente verificado, 162 tests aislados OK; inventario idéntico y cero registros anteriores perdidos de campañas/ciclos/ejecuciones. No había campaña en curso: no se pausó ni reanudó ninguna. Cloudflared intacto. Corrección integrada conservando Caiquén `0df721a` completo. Evidencia y límites: `docs/DESPLIEGUE_1.4.137_20261214.md`. Pendiente: repetir alta BLE física por el titular tras Ctrl+F5. Los párrafos siguientes registran la preparación y el bloqueo anterior, ya superados.

@@ -8,11 +8,17 @@
                    border-radius: 999px; background: var(--accent-fill); color: var(--accent-ink); font-size: 12px; font-weight: 700; line-height: 1; }
 .pestanas .solo-esc { display: none; }
 @media (min-width: 1024px) {
-  .pestanas .paso { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border: 1px solid var(--line-2); border-radius: 50%; font-size: 12px; font-weight: 700; color: var(--muted); }
-  .pestanas a[aria-current="page"] .paso { border-color: var(--accent); color: var(--accent-text); }
+  /* v1.4.138: un solo marcador por fila (el número sustituye al icono), unidos por una línea; texto siempre en un renglón */
+  .tp { grid-template-columns: 248px minmax(0, 1fr); }
+  .pestanas .con-paso .svg-i, .pestanas .con-paso .svg-slot { display: none; }
+  .pestanas .paso { position: relative; z-index: 1; flex: none; display: grid; place-items: center; box-sizing: border-box; width: 26px; height: 26px; margin: 0 6px; border: 1px solid var(--line-2); border-radius: 50%;
+                    background: var(--bg-2); font-family: var(--font-mono); font-size: 13px; font-weight: 700; line-height: 1; color: var(--muted); }
+  .pestanas .con-paso + .con-paso::before { content: ""; position: absolute; left: 24px; top: -12px; width: 1px; height: 22px; background: var(--line-2); }
+  .pestanas a:hover .paso { color: var(--text); border-color: var(--muted); }
+  .pestanas a[aria-current="page"] .paso { background: var(--accent-fill); border-color: var(--borde-btn); color: var(--accent-ink); }
   .pestanas .solo-esc { display: inline; }
-  .pestanas a span { overflow: visible; text-overflow: clip; white-space: normal; }
-  .pestanas .nav-n { position: static; margin-left: auto; }
+  .pestanas .nav-n { position: static; flex: none; margin-left: auto; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 6px;
+                     background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--text); font-size: 13px; }
 }
 
 /* ---------- Recibir: hermanas, opciones avanzadas ---------- */
@@ -52,7 +58,12 @@
 .fl-intro { margin: 0; color: var(--muted); line-height: 1.5; max-width: 72ch; }
 .fl-pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); counter-reset: none; }
 @media (min-width: 700px) { .fl-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1200px) { .fl-pasos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 700px) and (max-width: 1199.98px) { .fl-paso:last-child { grid-column: 1 / -1; } }
+@media (min-width: 1200px) {   /* 3 + 2 sin hueco al final */
+  .fl-pasos { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .fl-paso { grid-column: span 2; }
+  .fl-paso:nth-child(n + 4) { grid-column: span 3; }
+}
 .fl-paso { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--line-2); border-radius: 10px; }
 .fl-paso[data-pend="1"] { border-top-color: var(--accent); }
 .fl-cab { display: flex; align-items: center; gap: 10px; }
@@ -68,11 +79,11 @@
 .fl-ok .svg-i { width: 18px; height: 18px; }
 .fl-acc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
 .fl-acc .btn { min-height: 48px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
-.fl-glosario { max-width: 900px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 0 16px; }
+.fl-glosario { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 0 16px; }
 .fl-glosario summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; font-weight: 600; }
 .fl-glosario dl { margin: 0 0 12px; display: grid; gap: 10px; }
 .fl-glosario dt { font-weight: 700; color: var(--accent-text); }
-.fl-glosario dd { margin: 2px 0 0; color: var(--muted); line-height: 1.45; }
+.fl-glosario dd { margin: 2px 0 0; max-width: 90ch; color: var(--muted); line-height: 1.45; }
 
 /* ---------- Emparejar guiado ---------- */
 .cqep-listo { max-width: 760px; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--line-2); border-left: 4px solid var(--ok); border-radius: var(--tp-rad); background: var(--surface); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }

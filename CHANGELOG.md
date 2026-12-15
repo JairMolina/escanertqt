@@ -1,5 +1,11 @@
 # Historial de versiones — Escáner TQT
 
+## 1.4.138 — 2026-12-15 · Caiquén: menú «Flujo» sin amontonarse
+
+- Menú lateral (escritorio): cada paso lleva un solo marcador, su número, unido por una línea con el siguiente; antes mostraba icono + número + texto + contador en 216 px y los nombres se partían en dos renglones. Riel de 248 px y texto en un renglón.
+- El contador de pendientes es una etiqueta rectangular tenue, para no confundirse con el número del paso.
+- Inicio: las 5 tarjetas llenan la rejilla (3 + 2, o 2 + 2 + 1) y el glosario ocupa el mismo ancho. La barra inferior del celular no cambia.
+
 ## v1.4.137 — 2026-12-14
 
 - Alta Bluetooth de la base genérica R1: la API admite la versión 5.0. Antes rechazaba la solicitud con `String should match pattern '^4\.0$'` antes de preparar el ticket.
