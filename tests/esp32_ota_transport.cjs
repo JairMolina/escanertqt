@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { performance } = require('node:perf_hooks');
 const source = fs.readFileSync(path.join(__dirname, '../app/static/js/esp32_ota.js'), 'utf8');
-async function trial(chunk, cancel = false, loseResult = false, fast = false, generic = false, staleConnected = false, migrate = false, disconnectDiscovery = false, variant = '') {
+async function trial(chunk, cancel = false, loseResult = false, fast = false, generic = false, staleConnected = false, migrate = false, disconnectDiscovery = false, variant = '', kind = 'R2') {
     const image = Uint8Array.from({length: 8197}, (_, i) => (i * 17 + 3) & 255);
     const manifest = new Uint8Array(138);
     new DataView(manifest.buffer).setUint32(48, image.length, true);
@@ -14,9 +14,9 @@ async function trial(chunk, cancel = false, loseResult = false, fast = false, ge
     let rebooted = false, resultLost = false, assigned = false, bridgeVerified = false;
     const storage = new Map(); const signal = new AbortController();
     const json = value => new DataView(new TextEncoder().encode(JSON.stringify(value)).buffer);
-    const info = () => ({nombre:generic&&!assigned?'TQT_R2_V30_XXXX':migrate&&records.commits>=2?'TQT-R2-V30-0069':'TQT_R2_V30_0069', ota_protocol:1, boot_valid:true, chunk,
+    const info = () => ({nombre:kind==='R3' ? (generic&&!assigned?'TQT-R3-V40-XXXX':'TQT-R3-V40-0069') : generic&&!assigned?'TQT_R2_V30_XXXX':migrate&&records.commits>=2?'TQT-R2-V30-0069':'TQT_R2_V30_0069', ota_protocol:1, boot_valid:true, chunk,
                          enrollment:generic&&!assigned?1:0,
-                         partition:rebooted ? 0x150000 : 0x10000});
+                         partition:rebooted ? (kind==='R3'?0x1F0000:0x150000) : 0x10000});
     const chars = {
         '0002': {readValue:async()=>json(info())},
         '0005': {readValue:async()=>{records.reads++; records.queued=0; return json(state);}},
@@ -95,7 +95,7 @@ async function trial(chunk, cancel = false, loseResult = false, fast = false, ge
         if(migrate&&records.commits===1){bridgeVerified=true;return {ok:true,data:{verified:false,migration_required:true}};}
         return {ok:true,data:{verified:true,fw:'4.1',pcb:{id:66}}};
     };
-    const options={pcb:{id:66,nombre:'TQT-R2-V30-0069'},firmwareId:'base-R2-v41',api,signal:signal.signal,
+    const options={pcb:{id:66,tipo:kind,version:kind==='R3'?'40':'30',nombre:kind==='R3'?'TQT-R3-V40-0069':'TQT-R2-V30-0069'},firmwareId:'base-R2-v41',api,signal:signal.signal,
         stage:()=>{},committing:()=>{},progress:(done,total,timing)=>{
             assert.ok(done<=total && timing.elapsed>=0);
             if(cancel&&done>0) signal.abort();
@@ -154,6 +154,10 @@ async function trial(chunk, cancel = false, loseResult = false, fast = false, ge
         [500,false,false,true,false,false,false,false,'delayed'],
         [500,false,false,true,false,false,false,false,'error'],
         [500,false,false,true,false,false,false,false,'silent'],
-        [500,false,false,true,false,false,false,false,'drop']]) console.log(await trial(...args));
-    console.log('16 transport scenarios passed; no hardware accessed.');
+        [500,false,false,true,false,false,false,false,'drop'],
+        [500,false,false,true,true,false,false,false,'','R3'],
+        [500,true,false,true,true,false,false,false,'','R3'],
+        [500,false,true,true,true,false,false,false,'','R3'],
+        [500,false,false,true,true,true,false,false,'','R3']]) console.log(await trial(...args));
+    console.log('20 transport scenarios passed; no hardware accessed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -583,11 +583,13 @@ def editar_pcb(pcb_id: int, tipo: Optional[str] = None, version: Optional[str] =
         n_serie = normalizar_serie(serie) if serie else p["serie"]
         if (n_tipo, n_ver, n_serie) == (p["tipo"], p["version"], p["serie"]):
             return p
+        if p['tipo']==n_tipo=='R3' and n_ver!='40' and p['mac']:
+            raise ValueError('La R3 STM32 no admite MAC: bórrala antes de cambiar el HW.')
         if n_tipo != p["tipo"]:
             if p["tarjeta_id"] and not liberar:
                 raise ConflictoError(f"{p['nombre']} está en la tarjeta {p['id_tarjeta_num']} ({p['ranura']}); "
                                      "libérala antes de cambiar su tipo.")
-            if n_tipo not in TIPOS_CON_MAC and p["mac"]:
+            if n_tipo not in TIPOS_CON_MAC and not (n_tipo=='R3' and n_ver=='40') and p["mac"]:
                 raise ValueError("Una R3 no tiene MAC: borra primero la MAC de esta PCB.")
             if p["tarjeta_id"]:
                 _asignar_tx(c, p["tarjeta_id"], p["ranura"], None, False, False, operador)
@@ -716,7 +718,7 @@ def set_mac(pcb_id: int, mac: Optional[str], operador: Optional[str] = None, con
         if mac is None or not str(mac).strip():
             nueva = None
         else:
-            if p["tipo"] not in TIPOS_CON_MAC:
+            if p["tipo"] not in TIPOS_CON_MAC and not (p["tipo"]=='R3' and p['version']=='40'):
                 raise ValueError(f"{p['nombre']} es R3: las R3 no tienen MAC.")
             nueva = extract_mac(mac)
             if not nueva and re.fullmatch(r"[0-9A-Fa-f\s:.\-]+", str(mac)):

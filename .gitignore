@@ -59,3 +59,7 @@ firmware/esp32_r2/**/proyectos/
 firmware/esp32_r2/**/firmwares/
 **/compilar.lock
 *.launch
+station/base_programmer/bases/
+station/base_programmer/build/
+station/base_programmer/dist/
+station/base_programmer/*.spec

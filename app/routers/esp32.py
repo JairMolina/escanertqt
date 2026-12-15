@@ -1,8 +1,12 @@
 """Persistent R1/R2 ESP32 firmware catalogue, images customized from inventory and BLE OTA (R2, R1 ESP32 and R1 STM32)."""
 import base64
 import binascii
+import hashlib
+import json
+import os
+from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request, Query
-from fastapi.responses import Response
+from fastapi.responses import Response, FileResponse
 from pydantic import BaseModel, Field
 from fastapi.concurrency import run_in_threadpool
 from app.database import db
@@ -16,6 +20,32 @@ from app.services import esp32_firmware as svc, esp32_ota as ota, usuarios
 
 router=APIRouter(prefix='/api/esp32',tags=['Programación R2 ESP32'])
 agent_router=APIRouter(prefix='/api/stm32/agent/r2',tags=['Verificación automática R2'])
+
+
+def base_programmer_file():
+    return Path(os.environ.get('TQT_BASE_PROGRAMMER_FILE',str(svc.ROOT/'station/base_programmer/dist/TQT_Programador_Bases.exe')))
+
+
+def base_programmer_release():
+    path=base_programmer_file()
+    try:
+        manifest=json.loads(path.with_name('release.json').read_text(encoding='utf-8-sig'))
+        if path.stat().st_size!=manifest['bytes'] or hashlib.sha256(path.read_bytes()).hexdigest()!=manifest['sha256']:
+            raise ValueError('El ejecutable no coincide con su publicación verificada.')
+        return dict(available=True,version=manifest['version'],bytes=manifest['bytes'],sha256=manifest['sha256'],url='/api/esp32/base-programmer/download')
+    except (OSError,KeyError,ValueError,TypeError):
+        return dict(available=False,reason='El Programador de bases todavía no está publicado en este servidor.')
+
+
+@router.get('/base-programmer')
+def base_programmer_status():
+    return base_programmer_release()
+
+
+@router.get('/base-programmer/download')
+def base_programmer_download():
+    if not base_programmer_release()['available']:raise HTTPException(503,'Programador no disponible o sin checksum verificado.')
+    return FileResponse(base_programmer_file(),media_type='application/octet-stream',filename='TQT_Programador_Bases.exe')
 
 class R2Attempt(BaseModel):
     firmware_id: str = Field(min_length=1,max_length=32)
@@ -200,7 +230,7 @@ def decode(body):
 
 
 @router.get('/firmwares')
-def catalogue(hw: str = Query(default='',max_length=7),tipo: str = Query(default='R2',pattern=r'^R[12]$')):
+def catalogue(hw: str = Query(default='',max_length=7),tipo: str = Query(default='R2',pattern=r'^R[123]$')):
     return run(svc.catalogue,hw,tipo)
 
 

@@ -1,0 +1,20 @@
+{
+  "source_folder": "PCB_TQT_R3_TIMER_HW-V4.0_FW-V2.0",
+  "files_sha256": {
+    "BASE_GENERAL_R3_FW_2_0.bin": "a1717365300e7906f262b70e01ff32eb30c7e9e011ae94308b625ffce1f4b9c0",
+    "LEEME.md": "c84a9e0ed45fddc8178c2e8e8d605e61c4f5efb8b96f7dd662d68040a5756a97",
+    "TQT_R3_V2_0/enrollment_trust.h": "ce73eff991752eef89dd21ef5e382074afec01a1b99409510dec603918b22b6b",
+    "TQT_R3_V2_0/partitions.csv": "fe66cdf53d5216316f59ec446e68820b32de1de31d751799d48a8df2452f72fa",
+    "TQT_R3_V2_0/r3_timer.h": "07a08b1d92a21a3274ac28b802b1048c128c4db5eb3a62e8f02ebc314752cd12",
+    "TQT_R3_V2_0/tqt_enrollment.cpp": "d4d6574f06a698ad5ab7ed9b1e5c9143eddb6aa2945638705b271019af221442",
+    "TQT_R3_V2_0/tqt_enrollment.h": "0c45a1a6bda20b4a0a046b02623c1b23cace645d7b3baa065a0f27da1af684fe",
+    "TQT_R3_V2_0/tqt_notify.cpp": "df9ebe3c909e9c85f0e3ebc4a788d2e7f0383e1c162bd0a7bea21f06e4f88b5c",
+    "TQT_R3_V2_0/tqt_notify.h": "02350a9bd18ffc5ce211805d74f458e15bea4893cfa591d1441c55f4f0fb6f51",
+    "TQT_R3_V2_0/tqt_ota.cpp": "fdb3cc0a440c6d3ca9ba06b654a25a92e9bed890ff5b08421ea8690df32ca0c6",
+    "TQT_R3_V2_0/tqt_ota.h": "8708dcb44cddc5fc4a49dc190b44da93cfc14577cd31073be3a091af0307fb71",
+    "TQT_R3_V2_0/tqt_profile.cpp": "d1422519aaa356de23d5afd457cf2ac6330e243dcda2b4d3a7fb3337ce417ec1",
+    "TQT_R3_V2_0/tqt_profile.h": "7aed6b1df2da1fa6d8eb079662530fdc0779d8e8db2ad096f12437701a6ead3d",
+    "TQT_R3_V2_0/TQT_R3_V2_0.ino": "580208690d6752eb45113017742dd773088a3d8d467dc59ae7e0eb2979545efd"
+  },
+  "note": "Copia sin cambios; clave de confianza publica; perfil generico sin secreto de unidad. Prueba fisica pendiente."
+}

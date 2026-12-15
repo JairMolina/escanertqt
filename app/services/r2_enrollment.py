@@ -62,13 +62,24 @@ def r1_generic_app_hashes(c,hw):
     return out
 
 
-def prepare_r1(pcb_id,info,operator):
+def r3_generic_app_hashes(c,hw):
+    out={}
+    for row in fw.rows(c,hw,'R3'):
+        if not json.loads(row['metadata']).get('bootstrap'): continue
+        raw=bytes(row['image'])
+        if hashlib.sha256(raw).hexdigest()!=row['sha256']: raise ValueError('Base R3 corrupta.')
+        _,_,layout=fw.inspect(raw,'R3')
+        out[raw[layout['end']-32:layout['end']].hex()]=dict(fw=row['fw'],firmware_id=row['id'])
+    return out
+
+
+def prepare_r1(pcb_id,info,operator,kind="R1",firmware_id=None):
     """v1.4.135: alta por BLE de una R1 con la base genérica del ESP32 (TQT-R1-V{hw}-XXXX, grabada en serie fuera de la web).
 
     No exige la grabación J-Link previa: el STM32 puede traer la base genérica 4.9, cuya identidad real escribe la OTA 5.x."""
     hw=str(info.get('hw',''))
-    if info.get('enrollment')!=1 or info.get('nombre')!='TQT-R1-V'+hw.replace('.','')+'-XXXX':
-        raise ValueError('El ESP32 de la R1 no está en modo de alta genérica.')
+    if info.get('enrollment')!=1 or info.get('nombre')!='TQT-'+kind+'-V'+hw.replace('.','')+'-XXXX':
+        raise ValueError(f'El ESP32 de la {kind} no está en modo de alta genérica.')
     if info.get('boot_valid') is not True or info.get('enroll_key_id')!=key_id():
         raise ValueError('Base genérica sin arranque confirmado o de otro servidor.')
     nonce=ota.hex_bytes(info.get('nonce'),16);mac=ota.mac(info.get('mac'))
@@ -79,18 +90,21 @@ def prepare_r1(pcb_id,info,operator):
     with db.transaction() as c:
         ensure(c)
         pcb=inv.get_pcb(pcb_id,conn=c)
-        if not pcb or pcb['tipo']!='R1' or pcb['version']!=hw.replace('.',''):
-            raise ValueError('HW de la base genérica distinto del de la R1 elegida.')
-        if pcb['estado_ciclo'] in ('FALLA','BAJA'):raise ValueError('La R1 está marcada como FALLA o BAJA.')
+        if not pcb or pcb['tipo']!=kind or pcb['version']!=hw.replace('.',''):
+            raise ValueError(f'HW de la base genérica distinto del de la {kind} elegida.')
+        if pcb['estado_ciclo'] in ('FALLA','BAJA'):raise ValueError(f'La {kind} está marcada como FALLA o BAJA.')
         if c.execute("SELECT 1 FROM sqlite_master WHERE name='esp32_ota_jobs'").fetchone() and            c.execute("SELECT 1 FROM esp32_ota_jobs WHERE pcb=? AND state='prepared' AND created>?",(pcb_id,time.time()-3600)).fetchone():
-            raise ValueError('La R1 tiene una actualización Bluetooth en curso.')
+            raise ValueError(f'La {kind} tiene una actualización Bluetooth en curso.')
         if pcb.get('mac') and ota.mac(pcb['mac'])!=mac:
-            raise ValueError('La MAC del ESP32 no coincide con la registrada para esta R1: ¿es otra tarjeta?')
+            raise ValueError(f'La MAC del ESP32 no coincide con la registrada para esta {kind}: ¿es otra tarjeta?')
         if c.execute('SELECT 1 FROM pcb_inventario WHERE UPPER(mac)=? AND id!=?',(info['mac'].upper(),pcb_id)).fetchone():
             raise ValueError('La MAC ya corresponde a otra PCB.')
-        base=r1_generic_app_hashes(c,pcb['version']).get(info.get('app_sha256'))
+        base=(r1_generic_app_hashes(c,pcb['version']) if kind=='R1' else r3_generic_app_hashes(c,pcb['version'])).get(info.get('app_sha256'))
+        if kind=='R3':
+            target=next((r for r in fw.rows(c,pcb['version'],'R3') if r['id']==firmware_id and not json.loads(r['metadata']).get('bootstrap')),None)
+            if not target: raise ValueError('Elige firmware OTA de R3 compatible con el HW.')
         if not base or base['fw']!=info.get('fw'):
-            raise ValueError('Base genérica de la R1 no reconocida: grábala con el BIN de firmware/r1_base_generica.')
+            raise ValueError(f'Base genérica de la {kind} no reconocida: grábala con el Programador de bases.')
         for active in c.execute("SELECT id,payload FROM r2_enrollments WHERE pcb=? AND state='prepared' AND created>?",(pcb_id,time.time()-TTL)):
             previous=json.loads(active['payload'])
             if previous['mac']!=info['mac'].upper() or previous['nonce']==info['nonce']:
@@ -104,12 +118,12 @@ def prepare_r1(pcb_id,info,operator):
         secret=bytes(existing['secret']) if existing else secrets.token_bytes(32)
         if not existing:c.execute('INSERT INTO esp32_unit_keys VALUES(?,?,?)',(pcb_id,secret,time.time()))
         # Perfil asignado (esquema 2): el firmware lo guarda en NVS y desde ahí actúa como una R1 con su nombre y su clave.
-        profile=fw.PROFILE_V2.pack(fw.MAGIC_R1,2,ota.fixed(hw,8),ota.fixed(info['fw'],16),
+        profile=fw.PROFILE_V2.pack(fw.MAGIC_R1 if kind=='R1' else fw.MAGIC_R3,2,ota.fixed(hw,8),ota.fixed(info['fw'],16),
                                   ota.fixed(pcb['nombre'],24),ota.fixed('ESP32-WROOM-32E-N4',24),1,secret)
         ticket=_ticket(profile,peer,peer_key,nonce,mac)
         identifier=secrets.token_hex(12)
-        payload=dict(tipo='R1',mac=info['mac'].upper(),nonce=info['nonce'],nombre=pcb['nombre'],hw=hw,fw=info['fw'],
-                     app_sha256=info['app_sha256'],firmware_id=base['firmware_id'],key_id=hashlib.sha256(secret).hexdigest()[:16])
+        payload=dict(tipo=kind,mac=info['mac'].upper(),nonce=info['nonce'],nombre=pcb['nombre'],hw=hw,fw=info['fw'],
+                     app_sha256=info['app_sha256'],firmware_id=base['firmware_id'] if kind=='R1' else firmware_id,key_id=hashlib.sha256(secret).hexdigest()[:16])
         c.execute('INSERT INTO r2_enrollments VALUES(?,?,?,?,?,?)',(identifier,pcb_id,operator,time.time(),'prepared',json.dumps(payload)))
         return dict(id=identifier,ticket=base64.b64encode(ticket).decode(),nombre=payload['nombre'],mac=payload['mac'])
 
@@ -129,6 +143,8 @@ def _ticket(profile,peer,peer_key,nonce,mac):
 
 
 def prepare(pcb_id,firmware_id,info,operator):
+    if str(info.get('nombre','')).startswith('TQT-R3-'):
+        return prepare_r1(pcb_id,info,operator,'R3',firmware_id)
     if str(info.get('nombre','')).startswith('TQT-R1-'):   # v1.4.135: base genérica del ESP32 de la R1
         return prepare_r1(pcb_id,info,operator)
     if info.get('enrollment')!=1 or info.get('nombre')!='TQT_R2_V'+str(info.get('hw','')).replace('.','')+'_XXXX':
@@ -211,7 +227,7 @@ def finish(identifier,info,operator):
                           f'firmware_id={payload["firmware_id"]}; app_sha256={payload["app_sha256"]}',operator,conn=c)
             return dict(assigned=True,verified=True,registered=True,pcb=updated,fw=payload['fw'],nombre=payload['nombre'],
                         nombre_ble=info['nombre'],mac=payload['mac'],target='esp32')
-        if info['fw']!='4.0' or info['app_sha256']!=payload['app_sha256'] or info['nonce']==payload['nonce']:
+        if info['fw']!=(payload['fw'] if payload.get('tipo')=='R3' else '4.0') or info['app_sha256']!=payload['app_sha256'] or info['nonce']==payload['nonce']:
             raise ValueError('La base no confirmó la identidad nueva y la sesión de alta.')
         c.execute("UPDATE r2_enrollments SET state='assigned' WHERE id=?",(identifier,))
         # Still no MAC/FW/programmed flag in inventory: only the confirmed4.2 boot will write them.

@@ -16,3 +16,6 @@ docs/*.patch -whitespace
 firmware/**/*.ino -text
 firmware/**/*.h -text
 firmware/**/*.cpp -text
+
+# Preserve all imported R3 originals against ORIGEN.json.
+firmware/esp32_r3/** -text

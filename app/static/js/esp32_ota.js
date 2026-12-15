@@ -144,7 +144,7 @@
     }
     async function enroll(chars,pcb,firmwareId,api,info,signal,stage) {
         if(!chars.fast || info.enrollment!==1) throw new Error('La base genérica no admite el alta rápida esperada.');
-        stage('Asignando identidad y credencial de la '+(pcb.tipo==='R1'?'R1':'R2')+' seleccionada');
+        stage('Asignando identidad y credencial de la '+pcb.tipo+' seleccionada');
         const prepared=await api('/api/esp32/enroll/prepare/'+pcb.id,{method:'POST',body:{firmware_id:firmwareId,device:info}});
         if(!prepared.ok)throw new Error(prepared.error);
         const bytes=decode(prepared.data.ticket),chunk=Math.min(500,info.chunk || 16);
@@ -196,7 +196,7 @@
             return navigator.bluetooth.requestDevice({ filters: [{ name }, { name: legacy }, { namePrefix: 'TQT_R1_' }, { namePrefix: 'TQT-R1-' }],
                 optionalServices: [SERVICE] }).then(d => { const n = String(d.name || ''); if (!n.endsWith(serie) && !/(0000|XXXX)$/.test(n)) throw new Error('Elegiste «' + d.name + '»: no termina en ' + serie + ' ni es una R1 genérica.'); return d; });
         }
-        const generic = 'TQT_R2_V' + pcb.version + '_XXXX';
+        const generic = pcb.tipo==='R3' ? 'TQT-R3-V'+pcb.version+'-XXXX' : 'TQT_R2_V'+pcb.version+'_XXXX';
         return navigator.bluetooth.requestDevice({ filters: [{ name }, { name: legacy }, { name: generic }], optionalServices: [SERVICE] });
     }
     function stmPending() { try { return JSON.parse(sessionStorage.getItem(STM_STORAGE) || 'null'); } catch (_) { return null; } }
@@ -296,7 +296,7 @@
         }
         try {
             // Keep requestDevice in the click gesture, before network operations.
-            unit = pcb.tipo === 'R1' ? 'R1' : 'R2';
+            unit = pcb.tipo || 'R2';
             const name=pcb.nombre;
             const legacy=pcb.nombre.replace(/-/g, '_');
             const selection = chooseDevice(pcb);
@@ -311,7 +311,7 @@
                 const done=await enroll(chars,pcb,firmwareId,api,info,signal,stage);
                 return done.registered;
             }
-            if(unit==='R2' && info.enrollment===1 && !recovery) info=await enroll(chars,pcb,firmwareId,api,info,signal,stage);
+            if(['R2','R3'].includes(unit) && info.enrollment===1 && !recovery) info=await enroll(chars,pcb,firmwareId,api,info,signal,stage);
             if (![name,legacy].includes(info.nombre) || info.ota_protocol !== 1) throw new Error('La placa no corresponde a la ' + unit + ' elegida o no tiene OTA compatible.');
             if (recovery) {
                 const saved = pending();

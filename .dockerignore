@@ -15,3 +15,6 @@ data
 *.db.bak
 .env
 *.md
+station/base_programmer/build
+station/base_programmer/bases
+station/base_programmer/*.spec

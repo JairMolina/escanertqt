@@ -108,6 +108,7 @@ def preview(pcb_id, conn=None, firmware_id=None):
     def read(c):
         p = inv.get_pcb(pcb_id, conn=c)
         if p and p['tipo'] == 'R3':
+            if p['version']=='40':raise ValueError('La R3 HW 4.0 lleva ESP32; utiliza la base USB y la OTA Bluetooth.')
             if p['estado_ciclo'] in ('FALLA', 'BAJA'):
                 raise ValueError('La R3 está marcada como FALLA o BAJA.')
             return read_r3(c, p)

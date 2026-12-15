@@ -102,8 +102,8 @@ def leer_uid(exe, carpeta):
     return data.hex().upper()
 
 
-def grabar(exe, carpeta, hex_name, mem):
-    shutil.copyfile(AQUI/hex_name, carpeta/'firmware.hex')
+def grabar(exe, carpeta, hex_name, mem, source_root=None):
+    shutil.copyfile((Path(source_root) if source_root else AQUI)/hex_name, carpeta/'firmware.hex')
     segs = paginas(mem)
     code, traza = commander(exe, carpeta, ['r', 'h', 'loadfile firmware.hex', 'h'] +
                             [f'savebin rb{i}.bin, 0x{a:08X}, 0x{n:X}' for i, (a, n) in enumerate(segs)] + ['q'], timeout=180)

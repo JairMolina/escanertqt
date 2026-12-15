@@ -59,7 +59,8 @@ def mac(value):
 def verify_info(info,key,pcb,allow_missing_mac=False):
     r1=pcb['tipo']=='R1'
     unit=pcb['tipo']
-    if info.get('ota_protocol')!=1 or info.get('boot_valid') is not True or version(info.get('fw'))<((5,0) if r1 else (4,0)):
+    minimum={'R1':(5,0),'R2':(4,0),'R3':(2,0)}.get(unit)
+    if minimum is None or info.get('ota_protocol')!=1 or info.get('boot_valid') is not True or version(info.get('fw'))<minimum:
         raise ValueError(f'La {unit} debe confirmar su arranque y capacidad OTA; instala una base OTA por serial primero.')
     if info.get('nombre') not in (pcb['nombre'],pcb['nombre'].replace('-','_')) or not isinstance(info.get('hw'),str) or info['hw'].replace('.','')!=pcb['version']:
         raise ValueError(f'El nombre/HW de la {unit} Bluetooth no coincide con el inventario.')
@@ -69,7 +70,8 @@ def verify_info(info,key,pcb,allow_missing_mac=False):
     if info.get('key_id')!=hashlib.sha256(key).hexdigest()[:16]:
         raise ValueError(f'Credencial OTA distinta; reinstala el ESP32 de esta {unit} por serial desde la web.')
     partition=info.get('partition')
-    if type(partition) is not int or partition not in (fw.R1_OTA_PARTITIONS if r1 else (0x10000,0x150000)):
+    slots={'R1':fw.R1_OTA_PARTITIONS,'R2':(0x10000,0x150000),'R3':fw.R3_OTA_PARTITIONS}[unit]
+    if type(partition) is not int or partition not in slots:
         raise ValueError('Partición OTA de origen incompatible.')
     payload=(INFO_LABEL+hex_bytes(info.get('nonce'),16)+hex_bytes(info.get('app_sha256'),32)+
              fixed(info['nombre'],24)+fixed(info['hw'],8)+fixed(info['fw'],16)+mac(info['mac'])+
@@ -89,7 +91,13 @@ def capability(pcb_id):
             return dict(eligible=bool(key),current_fw=pcb.get('firmware') or '',requires_serial=not key,requires_probe=bool(key),
                         reason='probe' if key else 'r1_serial',needs_enrollment=not key,hw=pcb['version'],generic_base_id=None,
                         stm_ota=bool(key))
-        if not pcb or pcb['tipo']!='R2': raise ValueError('Elige una R1 o una R2.')
+        if pcb and pcb['tipo']=='R3':
+            if pcb['version']!='40': raise ValueError('Esta R3 usa STM32: se programa por J-Link.')
+            key=c.execute('SELECT 1 FROM esp32_unit_keys WHERE pcb=?',(pcb_id,)).fetchone()
+            base=next((r['id'] for r in fw.rows(c,'40','R3') if json.loads(r['metadata']).get('bootstrap')),None)
+            return dict(eligible=True,current_fw=pcb.get('firmware') or '',requires_serial=False,requires_probe=True,
+                        reason='probe' if key else 'enrollment',needs_enrollment=not bool(key),hw='40',generic_base_id=base)
+        if not pcb or pcb['tipo']!='R2': raise ValueError('Elige una R1, R2 o R3 ESP32.')
         key=c.execute('SELECT 1 FROM esp32_unit_keys WHERE pcb=?',(pcb_id,)).fetchone()
         generic=fw.generic_base(c,pcb['version'])   # v1.4.118: base genérica del HW de la placa (2.0, 3.0, ...)
     current=pcb.get('firmware') or ''
@@ -110,7 +118,7 @@ def prepare(pcb_id,firmware_id,info,operator):
         if c.execute("SELECT 1 FROM sqlite_master WHERE name='r2_programming_attempts'").fetchone():
             if c.execute("SELECT 1 FROM r2_programming_attempts WHERE pcb=? AND state IN ('flashing','queued','running') AND created>?",(pcb_id,time.time()-600)).fetchone():
                 raise ValueError('La R2 está programándose o verificándose en la estación.')
-        if not pcb or pcb['tipo'] not in ('R1','R2') or not keyrow:
+        if not pcb or pcb['tipo'] not in ('R1','R2','R3') or not keyrow:
             raise ValueError('Primero instala el ESP32 '+('5.0 de la R1' if pcb and pcb['tipo']=='R1' else 'R2 V4.1')+' por serial desde esta web.')
         r1=pcb['tipo']=='R1'
         key=bytes(keyrow['secret']);verify_info(info,key,pcb,allow_missing_mac=True)
@@ -123,7 +131,7 @@ def prepare(pcb_id,firmware_id,info,operator):
         meta,_,layout=fw.inspect(raw,pcb['tipo'])
         if meta['ota_protocol']!=1: raise ValueError('Ese firmware no admite OTA; usa serial para instalarlo.')
         exact=bool(meta.get('exact_name'))
-        migration=not r1 and exact and info['nombre']!=pcb['nombre'] and info.get('name_format')!=2
+        migration=pcb['tipo']=='R2' and exact and info['nombre']!=pcb['nombre'] and info.get('name_format')!=2
         target_name=(info['nombre'] if migration else pcb['nombre']) if exact else pcb['nombre'].replace('-','_')
         image,meta=fw.personalize(raw,target_name,key,pcb['tipo'],fw.r1_hw(pcb['version']) if r1 else None)
         application=image[layout['start']:layout['end']]
@@ -181,8 +189,9 @@ def finish(identifier,info,operator):
             db.log_evento('ESP32_OTA_VERIFICADA',None,None,f'{payload["nombre"]}; ESP32 R1 FW {payload["fw"]}; job={identifier}; sha={payload["app_sha256"]}',operator,conn=c)
             return result
         updated=inv.guardar_programacion(pcb['id'],payload['mac'],payload['fw'],operator,conn=c)
-        from app.services import r2_programming as r2
-        r2.record(c,updated,'ble_ota',info)
+        if pcb['tipo']=='R2':
+            from app.services import r2_programming as r2
+            r2.record(c,updated,'ble_ota',info)
         if c.execute("SELECT 1 FROM sqlite_master WHERE name='r2_enrollments'").fetchone():
             c.execute("UPDATE r2_enrollments SET state='verified' WHERE pcb=? AND state IN ('prepared','assigned')",(pcb['id'],))
         result=dict(verified=True,pcb=updated,fw=payload['fw'],nombre_ble=info['nombre'],app_sha256=payload['app_sha256'])

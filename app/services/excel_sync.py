@@ -481,10 +481,10 @@ class ExcelSyncEngine:
                     elif usadas_r3.get(nombre_r3):
                         errores.append(f"Producción fila {r} (tarjeta {id_num}): la R3 '{nombre_r3}' ya está en la tarjeta {usadas_r3[nombre_r3]}; se ignoró.")
                     else:
-                        p3 = c.execute("SELECT id, mac FROM pcb_inventario WHERE tipo='R3' AND nombre=?", (nombre_r3,)).fetchone()
+                        p3 = c.execute("SELECT id, mac, version FROM pcb_inventario WHERE tipo='R3' AND nombre=?", (nombre_r3,)).fetchone()
                         if not p3:
                             errores.append(f"Producción fila {r} (tarjeta {id_num}): la R3 '{nombre_r3}' no se pudo cargar; se ignoró.")
-                        elif p3["mac"]:
+                        elif p3["mac"] and p3['version']!='40':
                             errores.append(f"Producción fila {r} (tarjeta {id_num}): la R3 '{nombre_r3}' tiene MAC ({p3['mac']}); las R3 no llevan MAC.")
                             p3 = None
                         else:

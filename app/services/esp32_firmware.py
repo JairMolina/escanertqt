@@ -20,6 +20,9 @@ MAGIC = b'TQT_R2_CFG_V1' + bytes(3)
 # v1.4.123: ESP32 de la R1 5.x (puente BLE + OTA del ESP32 y del STM32). Mismo perfil de 128 bytes que la R2;
 # una sola imagen sirve a las R1 HW 2.0, 3.0 y 4.0: al instalar se escriben nombre, HW y clave de la unidad.
 MAGIC_R1 = b'TQT_R1_CFG_V1' + bytes(3)
+MAGIC_R3 = b'TQT_R3_CFG_V1' + bytes(3)
+R3_APPS = [(0x10000,0x1E0000,0x10),(0x1F0000,0x1E0000,0x11)]
+R3_OTA_PARTITIONS = (0x10000,0x1F0000)
 R1_APPS = [(0x10000,0x180000,0x10),(0x190000,0x180000,0x11)]
 R1_OTA_PARTITIONS = (0x10000,0x190000)
 HW_OFFSET = 20
@@ -172,17 +175,20 @@ def inspect(raw, kind='R2'):
         cursor = min(last, len(raw))
     if any(b != 255 for b in raw[cursor:]):
         raise ValueError('Hay datos adicionales o firma Secure Boot; no se personalizan.')
-    if kind=='R1':
+    if kind in ('R1','R3'):
+        magic_profile = MAGIC_R1 if kind=='R1' else MAGIC_R3
         found=[]
         for first, last in layout['segments']:
-            pos = raw.find(MAGIC_R1, first, last)
+            pos = raw.find(magic_profile, first, last)
             while pos >= 0:
                 if pos+PROFILE_V2.size <= last: found.append(pos)
-                pos = raw.find(MAGIC_R1, pos+1, last)
-        if not found:   # ESP32_BLE_SERIAL anterior: sin perfil ni identidad por unidad, solo se valida la estructura
+                pos = raw.find(magic_profile, pos+1, last)
+        if not found and kind=='R1' and any(raw.find(magic,a,b)>=0 for a,b in layout['segments'] for magic in (MAGIC,MAGIC_R3)):
+            raise ValueError('El perfil del firmware corresponde a otra tarjeta, no a la R1.')
+        if not found and kind=='R1':   # ESP32_BLE_SERIAL anterior
             return dict(kind='R1',hw='',fw='',nombre='',module='ESP32',schema=0,bytes=len(raw),
                         sha256=hashlib.sha256(raw).hexdigest(),ota_protocol=0,key_id=''), None, layout
-        return inspect_r1(raw, found, apps, layout)
+        return inspect_r1(raw, found, apps, layout, kind)
     positions = []
     for first, last in layout['segments']:
         pos = raw.find(MAGIC, first, last)
@@ -221,27 +227,29 @@ def inspect(raw, kind='R2'):
     return meta, pos, layout
 
 
-def inspect_r1(raw, found, apps, layout):
+def inspect_r1(raw, found, apps, layout, kind='R1'):
     """v1.4.123: ESP32 R1 5.x con perfil TQT_R1_CFG_V1 (esquema 2, OTA con clave por unidad)."""
     if len(found) != 1:
-        raise ValueError('El firmware R1 debe traer un único perfil TQT_R1_CFG_V1.')
+        raise ValueError(f'El firmware {kind} debe traer un único perfil TQT_{kind}_CFG_V1.')
     pos = found[0]
     _, schema, hw, fw, name, module, flags, key = PROFILE_V2.unpack_from(raw, pos)
     hw, fw, name, module = map(field, (hw, fw, name, module))
     generic = schema == 3 and flags == 3   # v1.4.135: base genérica (alta por BLE), sin nombre ni clave
     if not (generic or (schema == 2 and flags == 1)) or module != 'ESP32-WROOM-32E-N4':
-        raise ValueError('El firmware R1 debe ser la plantilla OTA (esquema 2) o la base genérica (esquema 3) del ESP32-WROOM-32E-N4.')
+        raise ValueError(f'El firmware {kind} debe ser plantilla OTA (esquema 2) o base genérica (esquema 3) del ESP32-WROOM-32E-N4.')
     if not re.fullmatch(r'\d+(?:\.\d+)+', hw) or len(hw) > 7 or not re.fullmatch(r'\d+(?:\.\d+)+', fw) or len(fw) > 15:
-        raise ValueError('Versiones HW/FW inválidas en el perfil R1.')
-    if tuple(int(v) for v in fw.split('.')) < (5,0):
-        raise ValueError('La OTA de la R1 empieza en el firmware ESP32 5.0.')
-    if not re.fullmatch(re.escape('TQT-R1-V'+hw.replace('.', '')+'-')+(r'XXXX' if generic else r'\d{4}'), name) or len(name) > 23:
-        raise ValueError('Nombre del perfil R1 incompatible con su HW.')
+        raise ValueError(f'Versiones HW/FW inválidas en el perfil {kind}.')
+    if kind=='R3' and hw!='4.0':
+        raise ValueError('El ESP32 de la R3 corresponde exclusivamente al HW 4.0.')
+    if tuple(int(v) for v in fw.split('.')) < ((5,0) if kind=='R1' else (2,0)):
+        raise ValueError(f'Versión de firmware incompatible con la OTA de la {kind}.')
+    if not re.fullmatch(re.escape('TQT-'+kind+'-V'+hw.replace('.', '')+'-')+(r'XXXX' if generic else r'\d{4}'), name) or len(name) > 23:
+        raise ValueError(f'Nombre del perfil {kind} incompatible con su HW.')
     if generic and any(key):
-        raise ValueError('La base genérica de la R1 no debe contener clave de unidad.')
-    if [(p['offset'],p['size'],p['subtype']) for p in apps] != R1_APPS:
-        raise ValueError('La OTA de la R1 requiere las dos particiones de 1536 KiB de su partitions.csv.')
-    meta = dict(kind='R1', hw=hw, fw=fw, nombre=name, module=module, schema=schema, bytes=len(raw),
+        raise ValueError(f'La base genérica de la {kind} no debe contener clave de unidad.')
+    if [(p['offset'],p['size'],p['subtype']) for p in apps] != (R1_APPS if kind=='R1' else R3_APPS):
+        raise ValueError(f'Particiones OTA incompatibles con la {kind}; usa su base y partitions.csv originales.')
+    meta = dict(kind=kind, hw=hw, fw=fw, nombre=name, module=module, schema=schema, bytes=len(raw),
                 sha256=hashlib.sha256(raw).hexdigest(), ota_protocol=1, exact_name=True,
                 key_id=hashlib.sha256(key).hexdigest()[:16] if any(key) else '')
     if generic: meta['bootstrap'] = True
@@ -280,10 +288,12 @@ def r1_hw(version):
 
 def personalize(raw, name, ota_key=None, kind='R2', hw=None):
     meta, pos, layout = inspect(raw, kind)
-    if kind=='R1':
+    if kind in ('R1','R3'):
         if not meta['ota_protocol']: raise ValueError('El ESP32 anterior de la R1 no se personaliza.')
         hw=hw or meta['hw']
-        if not re.fullmatch(re.escape('TQT-R1-V'+hw.replace('.', '')+'-')+r'\d{4}', name) or len(name)>23:
+        if meta.get('bootstrap'):
+            raise ValueError('La base genérica se instala sin identidad; usa la plantilla OTA.')
+        if not re.fullmatch(re.escape('TQT-'+kind+'-V'+hw.replace('.', '')+'-')+r'\d{4}', name) or len(name)>23:
             raise ValueError('La identidad del inventario no coincide con el HW de la R1.')
         image = bytearray(raw)
         image[pos+HW_OFFSET:pos+HW_OFFSET+8] = hw.encode('ascii').ljust(8,b'\0')
@@ -319,7 +329,7 @@ def _resign(image, layout, kind, meta):
 
 
 def normalize(raw, filename, tipo='R2', version=None):
-    if tipo not in ('R1','R2'):
+    if tipo not in ('R1','R2','R3'):
         raise ValueError('Tipo de placa inválido.')
     if not isinstance(raw,bytes) or len(raw)>MAX_UPLOAD:
         raise ValueError('Firmware vacío o mayor de 12 MB.')
@@ -330,6 +340,13 @@ def normalize(raw, filename, tipo='R2', version=None):
         raw = hex_image(raw)
     elif not filename.lower().endswith('.bin'):
         raise ValueError('Sube un merged.bin o un Intel HEX de ESP32 completo.')
+    if tipo=='R3':
+        meta, _, layout=inspect(raw,'R3')
+        raw=raw[:layout['end']]
+        if version and version!=meta['fw']: raise ValueError('Versión distinta de la imagen R3.')
+        if meta.get('bootstrap'): return inspect(raw,'R3')[0],raw,filename
+        stored,_=personalize(raw,'TQT-R3-V40-0000',bytes(32),'R3')
+        return inspect(stored,'R3')[0],stored,filename
     if tipo=='R1':
         meta, _, layout=inspect(raw,'R1')
         if meta.get('bootstrap'): raise ValueError('La base genérica de la R1 se graba fuera de la web; aquí se sube la plantilla OTA.')
@@ -382,6 +399,7 @@ def ensure(c):
         c.execute('INSERT INTO esp32_firmwares(id,hw,fw,filename,sha256,metadata,image,created,operator) VALUES(?,?,?,?,?,?,?,?,?)',
                   ('base-R2-v411',meta['hw'],meta['fw'],filename,meta['sha256'],json.dumps(meta),image,2,'sistema'))
     seed_r1(c)
+    seed_r3(c)
     r1_compat(c)
     path=ROOT/'firmware/esp32_r1/TQT_R1_ESP_V5_0.merged.bin'
     if path.is_file() and not c.execute("SELECT 1 FROM esp32_firmwares WHERE id='base-R1-v50'").fetchone():
@@ -457,10 +475,32 @@ def public(row):
     return dict(json.loads(row['metadata']),id=row['id'],filename=row['filename'],created=row['created'])
 
 
+def seed_r3(c):
+    path=ROOT/'firmware/esp32_r3/BASE_GENERAL_R3_FW_2_0.bin'
+    if not path.is_file(): return
+    if c.execute("SELECT COUNT(*) FROM esp32_firmwares WHERE id IN ('base-R3-v20-generic','base-R3-v20')").fetchone()[0]==2: return
+    origin=json.loads((path.parent/'ORIGEN.json').read_text(encoding='utf-8'))
+    raw=path.read_bytes()
+    if hashlib.sha256(raw).hexdigest()!=origin['files_sha256'][path.name]:
+        raise ValueError('La base R3 difiere de su original verificado.')
+    meta,image,_=normalize(raw,path.name,'R3')
+    meta['physical_validation']='pending'
+    _,pos,layout=inspect(image,'R3')
+    template=bytearray(image)
+    struct.pack_into('<I',template,pos+16,2)
+    struct.pack_into('<I',template,pos+92,1)
+    template[pos+NAME_OFFSET:pos+NAME_OFFSET+24]=b'TQT-R3-V40-0000'.ljust(24,b'\0')
+    template,tmeta=_resign(template,layout,'R3',meta)
+    tmeta['physical_validation']='pending'
+    for identifier,blob,metadata,created in [('base-R3-v20-generic',image,meta,0),('base-R3-v20',template,tmeta,1)]:
+        c.execute("INSERT OR IGNORE INTO esp32_firmwares(id,hw,fw,filename,sha256,metadata,image,created,operator,tipo) VALUES(?,?,?,?,?,?,?,?,?,'R3')",
+                  (identifier,metadata['hw'],metadata['fw'],path.name,metadata['sha256'],json.dumps(metadata),blob,created,'sistema'))
+
+
 def rows(c,hw='',tipo='R2'):
     ensure(c)
     found=list(c.execute('SELECT * FROM esp32_firmwares WHERE tipo=?',(tipo,)))
-    if hw and tipo=='R2':
+    if hw and tipo in ('R2','R3'):
         found=[r for r in found if r['hw'].replace('.','')==hw.replace('.','')]
     elif hw and tipo=='R1':   # v1.4.134: solo los ESP32 de la R1 que admiten el HW de la placa
         found=[r for r in found if r1_admite(r,hw)]

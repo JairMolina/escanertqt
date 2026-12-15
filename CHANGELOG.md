@@ -1,5 +1,12 @@
 # Historial de versiones — Escáner TQT
 
+## 1.4.141 — 2026-12-15 · Programador de bases Windows y R3 ESP32
+
+- Ejecutable autónomo Programador de bases 1.0.0: selección R1/R2/R3, HW y micro; 11 imágenes genéricas verificadas por SHA-256, modo en serie, detección de UID/MAC y verificación posterior. ESP32 espera un BOOT nuevo; terminar sesión deja finalizar la tarjeta actual. Versiones internas conservadas, etiqueta visible «FW base».
+- R3 HW 4.0 con su base original ESP32 2.0, perfil y particiones propios: catálogo, alta cifrada y OTA BLE en Programación, separados de la R3 STM32. MAC permitida únicamente para R3 HW 4.0; la anterior conserva sus reglas. Firmware fuente sin cambios, con hashes del original y validación física pendiente indicada.
+- Descarga Windows autenticada desde Programación solo cuando el artefacto y su manifiesto estén publicados íntegros. No se incluyen credenciales, datos de producción ni J-Link de SEGGER. Guía y matriz en `docs/PROGRAMADOR_BASES.md`.
+- Pruebas aisladas de catálogo, imágenes, alta/OTA, arranque, separación de modelos y descarga; 20 escenarios de transporte BLE y 23 de interfaz escritorio/móvil. Sin despliegue ni grabaciones físicas durante el desarrollo.
+
 ## 1.4.140 — 2026-12-15 · R1: estado coherente de STM32 y ESP32
 
 - El panel reconoce la OTA verificada del STM32 posterior a una grabación J-Link. Antes podía mostrar el firmware J-Link antiguo mientras la lista ya usaba la versión registrada por OTA.

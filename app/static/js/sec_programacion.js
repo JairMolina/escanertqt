@@ -817,13 +817,18 @@
         // v1.3.55: R3 (STM32 «TIMER») con el mismo agente J-Link y firmware fijo
         const r3Host = h('div');
         const stm3 = window.TQTSTM32(r3Host, Object.assign({}, ctx, { tipo: 'R3' }));
+        const r3EspHost=h('div');
+        const esp3=window.TQTR3ESP32(r3EspHost,ctx);
         const MODOS = {
             stm: { host: stmHost, btn: h('button', { class: 'btn', type: 'button', onclick: () => modo('stm') }, 'TQT R1') },
             esp: { host: espHost, btn: h('button', { class: 'btn', type: 'button', onclick: () => modo('esp') }, 'TQT R2') },
             espR1: { host: espHost, btn: h('button', { class: 'btn', type: 'button', onclick: () => modo('espR1') }, 'R1 · ESP32 · BLE serial') },
+            r3Esp: {host:r3EspHost,btn:h('button',{class:'btn',type:'button',onclick:()=>modo('r3Esp')},'ESP32 · HW 4.0 · Bluetooth')},
             r3: { host: r3Host, btn: h('button', { class: 'btn', type: 'button', onclick: () => modo('r3') }, 'TQT R3') },
         };
         const flowHint=h('p',{class:'hint',role:'status','aria-live':'polite'});
+        const baseDownload=h('a',{class:'btn btn-sm prog-base-download',href:'/api/esp32/base-programmer/download',hidden:true},'Descargar Programador de bases · Windows');
+        api('/api/esp32/base-programmer').then(r=>{if(S.vivo&&r.ok&&r.data.available)baseDownload.hidden=false;});
         // v1.4.126: TQT R1 tiene dos partes separadas; cada una se actualiza por cable o por Bluetooth y no se mezclan
         const subStm = h('button', { class: 'btn btn-sm', type: 'button', onclick: async () => {
             const p = S.tipoEsp === 'R1' ? S.tarjeta : null;
@@ -836,12 +841,13 @@
             if (actual === 'espR1' && !S.busy) seleccionar(r.ok && r.data ? r.data : elegida);
         } }, 'ESP32 · cable o Bluetooth');
         const subR1 = h('div', { class: 'row wrap prog-subetapas', role: 'group', 'aria-label': 'Parte de la R1 a programar', hidden: true }, subStm, subEsp);
+        const subR3=h('div',{class:'row wrap prog-subetapas',role:'group','aria-label':'Hardware de la R3',hidden:true},h('button',{class:'btn',type:'button',onclick:()=>modo('r3')},'STM32 · HW 2.0 / 3.0 · J-Link'),MODOS.r3Esp.btn);
         let actual = 'esp';
         function modo(id) {
-            if (S.busy || uploadBusy || stm.ocupada() || stm3.ocupada()) return;
+            if (S.busy || uploadBusy || stm.ocupada() || stm3.ocupada() || esp3.ocupada()) return;
             actual = id;
             flowHint.textContent=id==='esp' ? 'Etapa 1 de 3 · Verifica o programa TQT R2; después continúa con TQT R1.'
-                : id==='r3' ? 'Etapa 3 de 3 · Programa TQT R3.' : 'Etapa 2 de 3 · Programa STM32 y ESP32 de TQT R1; después continúa con TQT R3.';
+                : ['r3','r3Esp'].includes(id) ? 'Etapa 3 de 3 · Programa TQT R3.' : 'Etapa 2 de 3 · Programa STM32 y ESP32 de TQT R1; después continúa con TQT R3.';
             const tipo = id === 'espR1' ? 'R1' : id === 'esp' ? 'R2' : S.tipoEsp;
             if (tipo !== S.tipoEsp) {   // misma interfaz ESP32 para R2 y R1; cambia la lista y el firmware
                 S.tipoEsp = tipo; S.tarjeta = null; S.completed = null; S.filtro = ''; buscar.value = ''; S.pendientes = [];
@@ -849,14 +855,15 @@
                 pintarDetalle(); pintarLista(); cargarPendientes(); loadFirmwares(true);
             }
             Object.entries(MODOS).forEach(([k, m]) => {
-                const active=k===id || (k==='stm' && id==='espR1');
+                const active=k===id || (k==='stm' && id==='espR1') || (k==='r3' && id==='r3Esp');
                 m.host.hidden = m.host !== MODOS[id].host; m.btn.classList.toggle('btn-primary', active); m.btn.setAttribute('aria-pressed', String(active));
             });
+            subR3.hidden=!['r3','r3Esp'].includes(id);
             subR1.hidden = id !== 'stm' && id !== 'espR1';
             [[subStm, id === 'stm'], [subEsp, id === 'espR1']].forEach(([b, on]) => { b.classList.toggle('btn-primary', on); b.setAttribute('aria-pressed', String(on)); });
         }
-        host.prepend(h('div',null,h('div', { class: 'row wrap',role:'group','aria-label':'Etapas recomendadas: R2, R1, R3' }, MODOS.esp.btn, MODOS.stm.btn, MODOS.r3.btn),flowHint,subR1));
-        host.append(stmHost, r3Host); modo('esp');
+        host.prepend(h('div',null,h('div', { class: 'row wrap',role:'group','aria-label':'Etapas recomendadas: R2, R1, R3' }, MODOS.esp.btn, MODOS.stm.btn, MODOS.r3.btn,baseDownload),flowHint,subR1,subR3));
+        host.append(stmHost, r3Host, r3EspHost); modo('esp');
 
         cargarPendientes(); loadFirmwares();
         refrescarPuertosAutorizados();
@@ -869,10 +876,11 @@
         if (navigator.serial) { const onConn = () => refrescarPuertosAutorizados(); navigator.serial.addEventListener('connect', onConn); navigator.serial.addEventListener('disconnect', onConn); unsubs.push(() => { navigator.serial.removeEventListener('connect', onConn); navigator.serial.removeEventListener('disconnect', onConn); }); }
 
         return {
-            ocupada() { return S.busy || uploadBusy || stm.ocupada() || stm3.ocupada(); },
-            actualizar() { stm.actualizar(); stm3.actualizar(); if (!S.busy && !uploadBusy) { cargarPendientes(); loadFirmwares(); } },
+            ocupada() { return S.busy || uploadBusy || stm.ocupada() || stm3.ocupada() || esp3.ocupada(); },
+            actualizar() { stm.actualizar(); stm3.actualizar(); esp3.actualizar(); if (!S.busy && !uploadBusy) { cargarPendientes(); loadFirmwares(); } },
             async escaneo(codigo) {
                 if(S.busy || uploadBusy) return {ok:false,texto:'Hay una programación en curso.'};
+                if(/TQT[-_]R3[-_]V40[-_]/i.test(codigo) || actual==='r3Esp') {modo('r3Esp');return esp3.escaneo(codigo);}
                 if(actual==='r3' || /TQT[-_]R3[-_]/i.test(codigo)) {modo('r3');return stm3.escaneo(codigo);}
                 if(/TQT[-_]R1[-_]/i.test(codigo) || actual==='stm' || actual==='espR1') {modo('stm');return stm.escaneo(codigo);}
                 modo('esp');
@@ -884,7 +892,7 @@
             desmontar() {
                 S.vivo = false;
                 if (!S.otaCommitting) otaController?.abort();
-                stm.desmontar(); stm3.desmontar();
+                stm.desmontar(); stm3.desmontar(); esp3.desmontar();
                 timers.forEach((t) => clearTimeout(t)); timers.clear();
                 unsubs.forEach((u) => { try { u(); } catch (e) { /* nada */ } });
                 host.replaceChildren();
