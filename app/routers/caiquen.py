@@ -161,9 +161,12 @@ class LoteSueltosCq(BaseModel):
 class ParejaCq(BaseModel):
     pcb: Union[int, str] = Field(..., description="QR leído, nombre ECUMATICS_… o id (entero)")
     serie: str = Field("", max_length=40)
-    sin_serie: bool = Field(False, description="Recibir: el Caiquén 212 no trae serie → siguiente serie interna 00001…")
+    sin_serie: bool = Field(False, description="El Caiquén 212 no trae serie → TQT asigna la siguiente (X00008…)")
     fw: Optional[str] = Field(None, max_length=60, description="v1.4.129: firmware del Caiquén 212 (opcional)")
     imprimir: bool = False
+    alta_tarjeta: bool = Field(False, description="v1.4.136: registra la ECUMATICS si no existe (como /parejas/lote)")
+    version: Optional[str] = Field(None, max_length=10, description="Versión si la tarjeta se escribe solo con su serie (p. ej. 11)")
+    lote: str = Field("", max_length=60)
 
 
 class FwCq(BaseModel):
@@ -176,7 +179,7 @@ def _imprimir(p: dict, por: Optional[str], copias: int = 1) -> dict:
     t = dymo_remoto.encolar("caiquen", {"serie": d["serie"], "etiqueta": d["etiqueta"]}, copias,
                             f"Caiquén 212 SN {d['serie']} {d['etiqueta']}", por or "")
     parejas_svc.marcar_impresa(p["id"])
-    return {"ok": True, "trabajo": t["id"], "mensaje": f"Etiqueta enviada a la DYMO (Caiquén {d['serie']})."}
+    return {"ok": True, "trabajo": t["id"], "mensaje": f"Etiqueta enviada a la DYMO (Caiquén 212 {d['serie']})."}
 
 
 @router.get("/etiquetas/estado", summary="Estado de la DYMO compartida (en línea / lista)")
@@ -194,6 +197,11 @@ async def inventario_212():
     return await _ejecutar(parejas_svc.inventario_212)
 
 
+@router.get("/212/siguiente-serie", summary="v1.4.136: próxima serie asignada por TQT (X00008…), solo lectura: no la reserva")
+async def siguiente_serie_212():
+    return {"serie": await _ejecutar(parejas_svc.siguiente_serie)}
+
+
 @router.post("/212/lote", summary="v1.4.136: Caiquén 212 sin tarjeta por rango (confirmar=false revisa, true registra)")
 async def lote_212(body: LoteSueltosCq, request: Request):
     return await _ejecutar(parejas_svc.lote_sueltos, body.series, body.fw, body.lote, body.confirmar, _email(request))
@@ -206,12 +214,13 @@ async def quitar_212(suelto_id: int, request: Request):
 
 @router.post("/parejas", status_code=status.HTTP_201_CREATED, summary="Emparejar una tarjeta ECUMATICS con un Caiquén 212 (serie de 5 dígitos)")
 async def emparejar(body: ParejaCq, request: Request):
-    try:
+    try:   # v1.4.136: los errores de validación son 422 (antes 400)
         serie = "" if body.sin_serie else parejas_svc.validar_serie(body.serie)
         parejas_svc.validar_fw(body.fw)
     except svc.Invalida as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    p = await _ejecutar(parejas_svc.emparejar, body.pcb, serie, _email(request), body.fw, body.sin_serie)
+        raise _http(e)
+    p = await _ejecutar(parejas_svc.emparejar, body.pcb, serie, _email(request), body.fw, body.sin_serie,
+                        body.alta_tarjeta, body.version, body.lote)
     imp = {"ok": False, "mensaje": "Sin imprimir."}
     if body.imprimir:
         try:
@@ -255,14 +264,14 @@ async def imprimir_pareja(pareja_id: int, request: Request):
 
 # ---- Recibir por lotes (vista previa + confirmación; idempotente)
 class LoteTarjetasSl(BaseModel):
-    texto: str = Field(..., min_length=1, max_length=60000, description="Una tarjeta por línea (QR completo o serie)")
+    texto: str = Field(..., min_length=1, max_length=150000, description="Una tarjeta por línea (QR completo o serie)")
     version: Optional[str] = Field(None, max_length=10, description="Versión para series sueltas (p. ej. 11)")
     lote: str = Field("", max_length=60)
     confirmar: bool = False
 
 
 class LoteParejasSl(BaseModel):
-    texto: str = Field(..., min_length=1, max_length=60000, description="«<tarjeta> <serie 5 dígitos | - >» por línea")
+    texto: str = Field(..., min_length=1, max_length=150000, description="«<tarjeta> <serie 5 dígitos | - >» por línea")
     version: Optional[str] = Field(None, max_length=10)
     fw: Optional[str] = Field(None, max_length=60)
     lote: str = Field("", max_length=60)
@@ -273,7 +282,7 @@ class LoteParejasSl(BaseModel):
 
 
 class ImprimirLoteSl(BaseModel):
-    ids: List[int] = Field(..., min_length=1, max_length=200)
+    ids: List[int] = Field(..., min_length=1, max_length=1000)
 
 
 def _imprimir_varias(ids: List[int], por: Optional[str]) -> dict:

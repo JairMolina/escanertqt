@@ -19,7 +19,7 @@
         ui.guardar.disabled = !p || st.ocupado;
         ui.falla.disabled = !p || st.ocupado;
         if (!p) {
-            ui.placa.replaceChildren(h('p', { class: 'p-vacio' }, 'Escanea el QR o teclea la serie de una placa para empezar.'));
+            ui.placa.replaceChildren(h('p', { class: 'p-vacio' }, 'Escanea el QR o teclea la serie de una ECUMATICS para empezar.'));
             ui.falla.lastChild.textContent = 'Marcar falla';
             return;
         }
@@ -31,7 +31,7 @@
                 h('div', null, h('dt', null, 'Hardware'), h('dd', { class: 'mono' }, P.hw(p.version))),
                 h('div', null, h('dt', null, 'Firmware actual'), h('dd', { class: 'mono' }, p.firmware || 'Sin firmware')),
                 h('div', null, h('dt', null, 'Lote'), h('dd', null, p.lote || '—'))),
-            enFalla || p.estado === 'BAJA' ? h('p', { class: 'p-nota' }, `Esta placa está en ${P.ESTADOS[p.estado].txt.toLowerCase()}. Guardar firmware no cambia ese estado.`) : null].filter(Boolean));
+            enFalla || p.estado === 'BAJA' ? h('p', { class: 'p-nota' }, `Esta ECUMATICS está en ${P.ESTADOS[p.estado].txt.toLowerCase()}. Guardar firmware no cambia ese estado.`) : null].filter(Boolean));
     }
 
     function pintaSesion() {
@@ -51,14 +51,14 @@
         st.ocupado = false; P.cam.liberar();
         if (r.status === 404) {
             P.sonar.mal(); pintaPlaca();
-            aviso('bad', `${P.ecumatics(codigo)} no está registrada. Regístrala primero en Recibir.`);
-            ui.placa.replaceChildren(h('div', { class: 'p-vacio' }, h('span', null, 'Placa no encontrada.'),
-                h('button', { class: 'btn btn-sm', type: 'button', onclick: () => P.abrir('recibir') }, icon('recibir'), 'Ir a Recibir')));
+            aviso('bad', `${P.ecumatics(codigo)} no está registrada. Regístrala primero en Recibir ECUMATICS.`);
+            ui.placa.replaceChildren(h('div', { class: 'p-vacio' }, h('span', null, 'ECUMATICS no encontrada.'),
+                h('button', { class: 'btn btn-sm', type: 'button', onclick: () => P.abrir('recibir') }, icon('recibir'), 'Ir a Recibir ECUMATICS')));
             return;
         }
         if (!r.ok) {
             P.sonar.mal(); pintaPlaca(); aviso('', '');
-            ui.placa.replaceChildren(P.error((r.error || 'No se pudo buscar la placa.') + ' Revisa la conexión.', () => cargar(codigo)));
+            ui.placa.replaceChildren(P.error((r.error || 'No se pudo buscar la ECUMATICS.') + ' Revisa la conexión.', () => cargar(codigo)));
             return;
         }
         st.placa = r.data.pcb; pintaPlaca();
@@ -71,7 +71,7 @@
     async function guardar() {
         const p = st.placa, fw = ui.fw.value.trim();
         if (!p || st.ocupado) return;
-        if (!fw) { ui.fw.setAttribute('aria-invalid', 'true'); aviso('bad', 'Escribe el firmware con el que programaste la placa.'); ui.fw.focus(); return; }
+        if (!fw) { ui.fw.setAttribute('aria-invalid', 'true'); aviso('bad', 'Escribe el firmware con el que programaste la ECUMATICS.'); ui.fw.focus(); return; }
         st.ocupado = true; pintaPlaca(); aviso('', 'Guardando…');
         const r = await api(`/api/caiquen/pcb/${p.id}/firmware`, { method: 'PUT', body: { firmware: fw } });
         st.ocupado = false;
@@ -131,33 +131,33 @@
         ui.fw.addEventListener('input', () => { ui.fw.removeAttribute('aria-invalid'); });
         ui.lote = h('input', { type: 'checkbox', id: 'pLote' });
         ui.lote.checked = leer(CLAVE_LOTE, '0') === '1';
-        ui.lote.addEventListener('change', () => { escribir(CLAVE_LOTE, ui.lote.checked ? '1' : '0'); aviso('', ui.lote.checked ? 'Modo lote activo: cada placa que leas se guarda con este firmware.' : ''); });
+        ui.lote.addEventListener('change', () => { escribir(CLAVE_LOTE, ui.lote.checked ? '1' : '0'); aviso('', ui.lote.checked ? 'Modo «varias seguidas» activo: cada ECUMATICS que leas se guarda con este firmware.' : ''); });
         ui.placa = h('div', { class: 'p-placa' });
         ui.aviso = h('p', { class: 'p-aviso', role: 'status', 'aria-live': 'polite', hidden: true });
         ui.guardar = h('button', { class: 'btn btn-primary', type: 'submit', form: 'pForm' }, icon('check'), 'Guardar firmware');
         ui.falla = h('button', { class: 'btn btn-danger', type: 'button', onclick: falla }, icon('alert'), h('span', null, 'Marcar falla'));
         ui.sesN = h('span', { class: 'cuenta mono' });
         ui.sesLista = h('ol', { class: 'lista' });
-        ui.sesVacio = h('p', { class: 'hist-vacio' }, 'Las placas que programes aparecen aquí con su firmware.');
+        ui.sesVacio = h('p', { class: 'hist-vacio' }, 'Las ECUMATICS que programes aparecen aquí con su firmware.');
 
         const fBuscar = h('form', { class: 'p-buscar', novalidate: true, onsubmit: (e) => {
             e.preventDefault();
-            if (!ui.cod.value.trim()) { ui.cod.focus(); T.toast('Escribe el código o la serie de la placa', { kind: 'warn' }); return; }
+            if (!ui.cod.value.trim()) { ui.cod.focus(); T.toast('Escribe el código o la serie de la ECUMATICS', { kind: 'warn' }); return; }
             cargar(ui.cod.value);
         } },
-        h('div', { class: 'field' }, h('label', { for: 'pCod' }, 'Placa'),
+        h('div', { class: 'field' }, h('label', { for: 'pCod' }, 'ECUMATICS'),
             h('div', { class: 'man-fila' }, ui.cod, h('button', { class: 'btn', type: 'submit' }, icon('search'), 'Buscar')),
-            h('p', { class: 'ayuda', id: 'pCodAy' }, 'QR (ECUMATICS_V11_0004) o solo la serie (se usa la versión elegida en Recibir, V11 por defecto).')));
+            h('p', { class: 'ayuda', id: 'pCodAy' }, 'QR (ECUMATICS_V11_0004) o solo la serie (se usa la versión de «Opciones avanzadas» en Recibir ECUMATICS, V11 por defecto).')));
 
         const fGuardar = h('form', { class: 'p-fw', id: 'pForm', novalidate: true, onsubmit: (e) => { e.preventDefault(); guardar(); } },
             h('div', { class: 'field' }, h('label', { for: 'pFw' }, 'Firmware'), ui.fw,
                 h('p', { class: 'ayuda', id: 'pFwAy' }, 'Se recuerda el último firmware que guardaste en este dispositivo.')),
             h('label', { class: 'chk', for: 'pLote' }, ui.lote,
-                h('span', null, h('b', null, 'Programar en lote'), h('small', null, 'Cada placa que leas se guarda con este firmware sin pedir confirmación.'))));
+                h('span', null, h('b', null, 'Programar varias seguidas'), h('small', null, 'Cada ECUMATICS que leas se guarda con este firmware sin pedir confirmación.'))));
 
         lado.replaceChildren(
             fBuscar,
-            h('section', { class: 'p-tarjeta', 'aria-label': 'Placa seleccionada' }, ui.placa, ui.aviso),
+            h('section', { class: 'p-tarjeta', 'aria-label': 'ECUMATICS seleccionada' }, ui.placa, ui.aviso),
             fGuardar,
             h('div', { class: 'p-acc' }, ui.guardar, ui.falla),
             h('section', { class: 'historial', 'aria-labelledby': 'tPSes' },
@@ -171,7 +171,7 @@
         entrar() {
             if (P.soloLectura()) return;
             P.cam.unir(sec.querySelector('.cam-slot'), {
-                pista: 'Apunta al QR de la placa que vas a programar.',
+                pista: 'Apunta al QR de la ECUMATICS que vas a programar.',
                 onCode: (t) => cargar(t),
                 onManual: () => ui.cod.focus(),
             });

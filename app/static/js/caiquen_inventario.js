@@ -12,7 +12,7 @@
     const st = { f: { q: '', estado: '', version: '', firmware: '', lote: '' }, items: [], total: 0, sel: new Set(), seq: 0, estado: 'carga', error: '',
         vista: 'ecu', sub212: '', items212: [], res212: {} };   // vista: 'ecu' (tarjetas ECUMATICS) | '212' (Caiquén 212)
     let sec = null, ui = {};
-    const plural = (n, s, p) => `${n} ${n === 1 ? s : (p || s + 's')}`;
+    const plural = (n, s, p) => `${n} ${n === 1 ? s : (p || (s.endsWith('S') ? s : s + 's'))}`;
     const hayFiltros = () => Object.values(st.f).some((v) => v !== '');
     // El servidor manda `etiqueta`: el QR impreso (ECUMATICS_V11_0001) si aún corresponde a la placa, o el
     // nombre interno de la placa (altas manuales y registros antiguos). La ficha se abre siempre por `nombre`.
@@ -70,7 +70,7 @@
         if (st.estado === 'carga') {
             ui.cuenta.textContent = 'Cargando…';
             ui.zona.setAttribute('aria-busy', 'true');
-            ui.zona.replaceChildren(h('div', { class: 'i-skel', 'aria-hidden': 'true' }, [1, 2, 3, 4, 5].map(() => h('span'))), h('p', { class: 'sr-only' }, 'Cargando placas'));
+            ui.zona.replaceChildren(h('div', { class: 'i-skel', 'aria-hidden': 'true' }, [1, 2, 3, 4, 5].map(() => h('span'))), h('p', { class: 'sr-only' }, 'Cargando ECUMATICS'));
             pintaMasa(); return;
         }
         ui.zona.removeAttribute('aria-busy');
@@ -80,19 +80,19 @@
             pintaMasa(); return;
         }
         const n = st.items.length;
-        ui.cuenta.textContent = st.total > n ? `Mostrando ${n} de ${st.total} placas` : plural(n, 'placa');
+        ui.cuenta.textContent = st.total > n ? `Mostrando ${n} de ${st.total} ECUMATICS` : plural(n, 'ECUMATICS');
         if (!n) {
             ui.zona.replaceChildren(hayFiltros()
-                ? h('div', { class: 'c-vacio' }, icon('search'), h('b', null, 'Ninguna placa coincide'), h('span', null, 'Prueba con otra búsqueda o quita los filtros.'),
+                ? h('div', { class: 'c-vacio' }, icon('search'), h('b', null, 'Ninguna ECUMATICS coincide'), h('span', null, 'Prueba con otra búsqueda o quita los filtros.'),
                     h('button', { class: 'btn', type: 'button', onclick: limpiar }, icon('x'), 'Quitar filtros'))
-                : h('div', { class: 'c-vacio' }, icon('box'), h('b', null, 'Aún no hay placas Caiquén'), h('span', null, 'Las placas aparecen aquí cuando se reciben por QR o se dan de alta a mano.'),
+                : h('div', { class: 'c-vacio' }, icon('box'), h('b', null, 'Aún no hay ECUMATICS'), h('span', null, 'Las ECUMATICS aparecen aquí cuando se reciben por QR o se dan de alta a mano.'),
                     ro ? null : h('div', { class: 'ban-acc' },
                         h('button', { class: 'btn btn-primary', type: 'button', onclick: alta }, icon('plus'), 'Dar de alta'),
-                        h('button', { class: 'btn', type: 'button', onclick: () => P.abrir('recibir') }, icon('recibir'), 'Ir a Recibir'))));
+                        h('button', { class: 'btn', type: 'button', onclick: () => P.abrir('recibir') }, icon('recibir'), 'Ir a Recibir ECUMATICS'))));
             pintaMasa(); return;
         }
         const todas = !ro && st.items.every((p) => st.sel.has(p.id));
-        const chkTodas = ro ? null : h('input', { type: 'checkbox', class: 'i-chk', 'aria-label': `Seleccionar las ${n} placas mostradas`, onchange: (e) => {
+        const chkTodas = ro ? null : h('input', { type: 'checkbox', class: 'i-chk', 'aria-label': `Seleccionar las ${n} ECUMATICS mostradas`, onchange: (e) => {
             st.items.forEach((p) => { if (e.target.checked) st.sel.add(p.id); else st.sel.delete(p.id); }); pinta();
         } });
         if (chkTodas) { chkTodas.checked = todas; chkTodas.indeterminate = !todas && st.items.some((p) => st.sel.has(p.id)); }
@@ -113,10 +113,10 @@
                 ro ? null : h('td', { class: 'i-c-acc' }, h('button', { class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': 'Editar ' + nombreVisible(p), onclick: () => editar(p) }, icon('edit'), h('span', null, 'Editar'))));
         });
         ui.zona.replaceChildren(h('div', { class: 'i-tabla' }, h('table', { class: 'grid' },
-            h('caption', { class: 'sr-only' }, 'Placas Caiquén' + (hayFiltros() ? ' filtradas' : '')),
+            h('caption', { class: 'sr-only' }, 'ECUMATICS' + (hayFiltros() ? ' filtradas' : '')),
             h('thead', null, h('tr', null,
                 ro ? null : h('th', { class: 'i-c-chk', scope: 'col' }, chkTodas),
-                h('th', { scope: 'col' }, 'Placa'), h('th', { scope: 'col' }, 'Hardware'), h('th', { scope: 'col' }, 'Firmware'), h('th', { scope: 'col' }, 'Caiquén 212'),
+                h('th', { scope: 'col' }, 'ECUMATICS'), h('th', { scope: 'col' }, 'Hardware'), h('th', { scope: 'col' }, 'Firmware'), h('th', { scope: 'col' }, 'Caiquén 212'),
                 h('th', { scope: 'col' }, 'Estado'), h('th', { scope: 'col' }, 'Lote'), h('th', { scope: 'col' }, 'Recibida'),
                 ro ? null : h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Acciones')))),
             h('tbody', null, filas))));
@@ -153,21 +153,21 @@
         const lista = st.items212.filter((x) => (st.sub212 === 'sin' ? x.tipo === 'suelto' : st.sub212 === 'con' ? x.tipo === 'pareja' : true)
             && (!q || `${x.serie} ${x.fw || ''} ${x.etiqueta || ''} ${x.lote || ''}`.toLowerCase().includes(q)));
         const emp = st.res212.emparejados || 0, sin = st.res212.sin_tarjeta || 0, tot = st.res212.total || 0;
-        ui.cuenta.textContent = `${lista.length} de ${tot} Caiquén 212 · ${emp} con tarjeta · ${sin} sin tarjeta`;
+        ui.cuenta.textContent = `${lista.length} de ${tot} Caiquén 212 · ${emp} con ECUMATICS · ${sin} sin tarjeta`;
         if (!lista.length) {
             const filtrado = !!(q || st.sub212);
             ui.zona.replaceChildren(filtrado
                 ? h('div', { class: 'c-vacio' }, icon('search'), h('b', null, 'Ningún Caiquén 212 coincide'), h('span', null, 'Prueba con otra búsqueda o quita los filtros.'),
                     h('button', { class: 'btn', type: 'button', onclick: () => { st.f.q = ''; ui.q.value = ''; st.sub212 = ''; pintaVista(); pinta(); } }, icon('x'), 'Quitar filtros'))
-                : h('div', { class: 'c-vacio' }, icon('box'), h('b', null, 'Aún no hay Caiquén 212 registrados'), h('span', null, 'Aparecen aquí al recibirlos por QR (con tarjeta) o por rango (sin tarjeta).'),
-                    P.soloLectura() ? null : h('button', { class: 'btn btn-primary', type: 'button', onclick: () => P.abrir('recibir') }, icon('recibir'), 'Ir a Recibir')));
+                : h('div', { class: 'c-vacio' }, icon('box'), h('b', null, 'Aún no hay Caiquén 212 registrados'), h('span', null, 'Aparecen aquí al recibirlos (por cantidad o pegando una lista) o al emparejarlos con su ECUMATICS.'),
+                    P.soloLectura() ? null : h('button', { class: 'btn btn-primary', type: 'button', onclick: () => P.abrir('recibir212') }, icon('recibir'), 'Ir a Recibir Caiquén 212')));
             return;
         }
         const ro = P.soloLectura();
         ui.zona.replaceChildren(h('div', { class: 'i-tabla' }, h('table', { class: 'grid' },
             h('caption', { class: 'sr-only' }, 'Caiquén 212' + (q || st.sub212 ? ' filtrados' : '')),
             h('thead', null, h('tr', null,
-                h('th', { scope: 'col' }, 'Serie'), h('th', { scope: 'col' }, 'Firmware'), h('th', { scope: 'col' }, 'Tarjeta ECUMATICS'),
+                h('th', { scope: 'col' }, 'Serie'), h('th', { scope: 'col' }, 'Firmware'), h('th', { scope: 'col' }, 'ECUMATICS'),
                 h('th', { scope: 'col' }, 'Estado'), h('th', { scope: 'col' }, 'Origen'), h('th', { scope: 'col' }, 'Lote'), h('th', { scope: 'col' }, 'Recibido'),
                 h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Acciones')))),
             h('tbody', null, lista.map((x) => {
@@ -175,11 +175,11 @@
                 return h('tr', { dataset: { sel: '0' } },
                     h('th', { scope: 'row', class: 'i-c-nom' }, h('span', { class: 'mono' }, x.serie)),
                     h('td', { class: 'mono', 'data-l': 'Firmware' }, x.fw || h('span', { class: 'i-nada' }, 'Sin firmware')),
-                    h('td', { 'data-l': 'Tarjeta ECUMATICS' }, conTarjeta
+                    h('td', { 'data-l': 'ECUMATICS' }, conTarjeta
                         ? h('button', { class: 'i-nom mono', type: 'button', title: 'Ver ficha e historial', onclick: () => P.abrir('consultar', x.nombre) }, x.etiqueta)
                         : h('span', { class: 'i-nada' }, 'Sin tarjeta')),
                     h('td', { 'data-l': 'Estado' }, conTarjeta ? P.estadoBadge(x.estado) : h('span', { class: 'lt-est', 'data-k': 'warn' }, 'Pendiente de emparejar')),
-                    h('td', { 'data-l': 'Origen' }, x.serie_origen === 'interna' ? 'Interna' : 'Fabricante'),
+                    h('td', { 'data-l': 'Origen' }, x.serie_origen === 'interna' ? 'Asignada por TQT' : 'De fábrica'),
                     h('td', { 'data-l': 'Lote' }, x.lote || h('span', { class: 'i-nada' }, '—')),
                     h('td', { 'data-l': 'Recibido' }, P.fecha(x.recibido, false)),
                     h('td', { class: 'i-c-acc' }, !conTarjeta && !ro
@@ -197,7 +197,7 @@
         ui.campo212.hidden = !es212;
         ui.sub212.value = st.sub212;
         $('bAlta').hidden = es212;
-        ui.q.placeholder = es212 ? 'Serie, firmware, tarjeta o lote' : 'ECUMATICS, nombre, serie, firmware o nota';
+        ui.q.placeholder = es212 ? 'Serie, firmware, ECUMATICS o lote' : 'ECUMATICS, nombre, serie, firmware o nota';
         ui.limpiar.hidden = es212 ? !(st.f.q || st.sub212) : !hayFiltros();
     }
     function cambiaVista(v, sub) {
@@ -221,9 +221,9 @@
         const body = { ids, accion };
         if (accion !== 'eliminar') body.valor = valor;
         const r = await api('/api/caiquen/pcb/masa', { method: 'POST', body, timeout: 20000 });
-        if (!r.ok) { err.textContent = (r.error || 'No se aplicó el cambio.') + ' No se modificó ninguna placa; inténtalo otra vez.'; return false; }
+        if (!r.ok) { err.textContent = (r.error || 'No se aplicó el cambio.') + ' No se modificó ninguna ECUMATICS; inténtalo otra vez.'; return false; }
         const a = (r.data && r.data.afectadas) != null ? r.data.afectadas : ids.length;
-        T.toast(accion === 'eliminar' ? `${plural(a, 'placa eliminada', 'placas eliminadas')}` : `${plural(a, 'placa actualizada', 'placas actualizadas')}`, { kind: 'ok' });
+        T.toast(accion === 'eliminar' ? `${plural(a, 'ECUMATICS eliminada', 'ECUMATICS eliminadas')}` : `${plural(a, 'ECUMATICS actualizada', 'ECUMATICS actualizadas')}`, { kind: 'ok' });
         st.sel.clear(); P.cambio(); cargar();
         return true;
     }
@@ -231,10 +231,10 @@
         const n = st.sel.size, err = h('p', { class: 'hoja-err', role: 'alert' });
         T.sheet({
             title: titulo,
-            body: [h('p', null, `Se aplicará a ${plural(n, 'placa seleccionada', 'placas seleccionadas')}.`), campo, ayuda ? h('p', { class: 'ayuda' }, ayuda) : null, err],
+            body: [h('p', null, `Se aplicará a ${plural(n, 'ECUMATICS seleccionada', 'ECUMATICS seleccionadas')}.`), campo, ayuda ? h('p', { class: 'ayuda' }, ayuda) : null, err],
             actions: [
                 { label: 'Cancelar', kind: 'ghost', onClick: () => true },
-                { label: `Aplicar a ${plural(n, 'placa')}`, kind: 'primary', icon: 'check', onClick: () => {
+                { label: `Aplicar a ${plural(n, 'ECUMATICS')}`, kind: 'primary', icon: 'check', onClick: () => {
                     const v = leerValor(err); if (v === undefined) return false;
                     return masa(accion, v, err);
                 } },
@@ -257,7 +257,7 @@
             const v = c.i.value.trim().replace(/^v/i, '');
             if (!/^[0-9]{1,2}$/.test(v) || !Number(v)) { c.i.setAttribute('aria-invalid', 'true'); err.textContent = 'Escribe la versión de hardware como número, por ejemplo 1.'; return undefined; }
             return v;
-        }, 'Cambia la versión de las placas (ECUMATICS_V1_0004 → ECUMATICS_V2_0004). Si ya existe una con ese nombre no se cambia ninguna.');
+        }, 'Cambia la versión de las ECUMATICS (ECUMATICS_V1_0004 → ECUMATICS_V2_0004). Si ya existe una con ese nombre no se cambia ninguna.');
     };
     const masaLote = () => { const c = campoTexto('mLote', 'Lote', '', { list: 'dlLotes', maxlength: '60' }); hojaMasa('Mover a lote', c.f, 'lote', () => c.i.value.trim(), 'Déjalo vacío para dejarlas sin lote.'); };
     const masaEstado = () => { const c = campoEstado('mEst', 'RECIBIDA'); hojaMasa('Cambiar estado', c.f, 'estado', () => c.s.value); };
@@ -265,7 +265,7 @@
         const ps = seleccionadas(), n = ps.length, err = h('p', { class: 'hoja-err', role: 'alert' });
         const nombres = ps.slice(0, 10).map((p) => h('li', { class: 'mono' }, nombreVisible(p)));
         T.sheet({
-            title: `Eliminar ${plural(n, 'placa')}`,
+            title: `Eliminar ${plural(n, 'ECUMATICS')}`,
             body: [
                 h('p', null, 'Se borrarán del inventario junto con su firmware y su lote. No se puede deshacer.'),
                 h('ul', { class: 'hoja-lista' }, nombres, n > 10 ? h('li', null, `y ${n - 10} más`) : null),
@@ -273,7 +273,7 @@
             ],
             actions: [
                 { label: 'Cancelar', kind: 'ghost', onClick: () => true },
-                { label: `Eliminar ${plural(n, 'placa')}`, kind: 'danger', icon: 'trash', onClick: () => masa('eliminar', null, err) },
+                { label: `Eliminar ${plural(n, 'ECUMATICS')}`, kind: 'danger', icon: 'trash', onClick: () => masa('eliminar', null, err) },
             ],
         });
     }
@@ -323,7 +323,7 @@
                     if (nota.value.trim() !== (p.nota || '')) body.nota = nota.value.trim();
                     if (Object.keys(body).length) {
                         const r = await api(`/api/caiquen/pcb/${p.id}`, { method: 'PATCH', body });
-                        if (!r.ok) { err.textContent = r.status === 409 ? 'Ya existe otra placa con ese hardware y serie. Cambia uno de los dos.' : (r.error || 'No se guardaron los cambios.') + ' Inténtalo otra vez.'; return false; }
+                        if (!r.ok) { err.textContent = r.status === 409 ? 'Ya existe otra ECUMATICS con ese hardware y serie. Cambia uno de los dos.' : (r.error || 'No se guardaron los cambios.') + ' Inténtalo otra vez.'; return false; }
                     }
                     T.toast('Cambios guardados', { kind: 'ok' }); P.cambio(); cargar();
                     return true;
@@ -340,10 +340,10 @@
         const cLote = campoTexto('aLote', 'Lote', loteDisp, { list: 'dlLotes', maxlength: '60' });
         const err = h('div', { class: 'hoja-err', role: 'alert' });
         T.sheet({
-            title: 'Dar de alta una placa',
+            title: 'Dar de alta una ECUMATICS',
             body: [
-                h('p', null, 'Para placas cuyo QR no se puede leer. La placa queda como recibida.'),
-                h('div', { class: 'hoja-dos' }, cVer.f, h('div', null, cSer.f, h('p', { class: 'ayuda', id: 'aSerAy' }, 'La impresa en la placa, ej. 0004.'))),
+                h('p', null, 'Para ECUMATICS cuyo QR no se puede leer. La ECUMATICS queda como recibida.'),
+                h('div', { class: 'hoja-dos' }, cVer.f, h('div', null, cSer.f, h('p', { class: 'ayuda', id: 'aSerAy' }, 'La impresa en la ECUMATICS, ej. 0004.'))),
                 cLote.f, err,
             ],
             actions: [
@@ -361,7 +361,7 @@
                     }
                     if (!r.ok) { err.textContent = (r.error || 'No se pudo dar de alta.') + ' Revisa los datos e inténtalo otra vez.'; return false; }
                     const pcb = (r.data && r.data.pcb) || {};
-                    T.toast(`${P.ecu(pcb) || 'Placa'} dada de alta`, { kind: 'ok' }); P.cambio(); cargar();
+                    T.toast(`${P.ecu(pcb) || 'ECUMATICS'} dada de alta`, { kind: 'ok' }); P.cambio(); cargar();
                     return true;
                 } },
             ],
@@ -373,10 +373,10 @@
         sec = el;
         ui.cuenta = $('iCuenta');
         $('bAlta').addEventListener('click', alta);
-        ui.bEcu = h('button', { class: 'btn btn-sm', type: 'button', onclick: () => cambiaVista('ecu') }, icon('box'), 'Tarjetas ECUMATICS');
+        ui.bEcu = h('button', { class: 'btn btn-sm', type: 'button', onclick: () => cambiaVista('ecu') }, icon('box'), 'ECUMATICS');
         ui.b212 = h('button', { class: 'btn btn-sm', type: 'button', onclick: () => cambiaVista('212') }, icon('link'), 'Caiquén 212');
         ui.sub212 = h('select', { class: 'input', id: 'i212Sub', onchange: () => { st.sub212 = ui.sub212.value; pinta(); } },
-            h('option', { value: '' }, 'Todos'), h('option', { value: 'con' }, 'Con tarjeta'), h('option', { value: 'sin' }, 'Sin tarjeta'));
+            h('option', { value: '' }, 'Todos'), h('option', { value: 'con' }, 'Con ECUMATICS'), h('option', { value: 'sin' }, 'Sin tarjeta'));
         ui.campo212 = h('div', { class: 'field' }, h('label', { for: 'i212Sub' }, 'Mostrar'), ui.sub212);
         ui.q = h('input', { class: 'input', id: 'iQ', type: 'search', autocomplete: 'off', spellcheck: 'false', maxlength: '80', placeholder: 'ECUMATICS, nombre, serie, firmware o nota' });
         const buscar = T.debounce(() => { st.f.q = ui.q.value.trim(); cargar(); }, 300);
@@ -384,7 +384,7 @@
         ui.fEstado = selectFiltro('iEst', 'Estado', 'estado');
         ui.fVer = selectFiltro('iVer', 'Hardware', 'version');
         ui.fFw = selectFiltro('iFw', 'Firmware', 'firmware');
-        ui.fLote = selectFiltro('iLote', 'Lote', 'lote');
+        ui.fLote = selectFiltro('iLote', 'Lote de recepción', 'lote');
         ui.limpiar = h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { if (st.vista === '212') { st.f.q = ''; ui.q.value = ''; st.sub212 = ''; pintaVista(); pinta(); } else limpiar(); }, hidden: true }, icon('x'), 'Quitar filtros');
         ui.zona = h('div', { class: 'i-zona', 'aria-live': 'polite' });
         ui.masaN = h('b', { 'aria-live': 'polite' });
@@ -399,7 +399,7 @@
                 h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => { st.sel.clear(); pinta(); } }, icon('x'), 'Quitar selección')));
         $('iCuerpo').replaceChildren(
             h('div', { class: 'i-vista', role: 'group', 'aria-label': 'Qué ver en el inventario' }, ui.bEcu, ui.b212),
-            h('div', { class: 'i-filtros', role: 'search', 'aria-label': 'Filtrar placas' },
+            h('div', { class: 'i-filtros', role: 'search', 'aria-label': 'Filtrar ECUMATICS' },
                 h('div', { class: 'field i-f-q' }, h('label', { for: 'iQ' }, 'Buscar'), ui.q),
                 ui.fEstado.campo, ui.fVer.campo, ui.fFw.campo, ui.fLote.campo, ui.campo212,
                 h('div', { class: 'i-f-limpiar' }, ui.limpiar)),

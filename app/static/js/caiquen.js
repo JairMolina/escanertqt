@@ -1,6 +1,7 @@
-/* caiquen.js - Módulo Caiquén: shell de 4 pestañas (Recibir · Programar · Consultar · Inventario) con hash (#recibir…).
- * En escritorio (≥1024px) es una consola con riel agrupado (Operación / Gestión) y Dashboard por defecto; en celular,
- * barra inferior con «Más» (Dashboard, Lotes, Movimientos, Excel).
+/* caiquen.js - Módulo Caiquén: shell por flujo (Inicio · 1 Programar · 2 Recibir ECUMATICS · 3 Recibir Caiquén 212 · 4 Emparejar · 5 Inventario)
+ * y grupo Consulta (Dashboard, Consultar, Lotes de recepción, Movimientos, Materiales, Costos, Excel), con hash (#inicio…).
+ * En escritorio (≥1024px) es una consola con riel agrupado (Flujo / Consulta) e Inicio por defecto; en celular,
+ * barra inferior Inicio · Recibir · Emparejar · Inventario · Más.
  * Expone window.CQ para las vistas (caiquen_recibir.js, caiquen_programar.js, caiquen_consultar.js, caiquen_inventario.js):
  *   CQ.registrar(nombre, {montar(el), entrar(), salir()}) · CQ.cam.unir(slot, {onCode, onManual, pista}) · CQ.cam.apagar()
  *   CQ.version()/setVersion(v) (versión de series sueltas, V11 por defecto) · CQ.resumen(forzar) · CQ.cambio() (avisa 'caiquen:cambio') · CQ.porCodigo(codigo) · CQ.soloLectura() · utilidades de formato.
@@ -12,9 +13,9 @@
     const { h, icon, api } = T;
     const $ = (id) => document.getElementById(id);
     const ROLES = { administrador: 'Administrador', general: 'General', consultor: 'Consulta' };
-    const VISTAS = ['dashboard', 'recibir', 'programar', 'consultar', 'emparejar', 'inventario', 'lotes', 'movimientos', 'materiales', 'costos', 'excel'];
-    const MAS = { dashboard: 'Dashboard', emparejar: 'Emparejar', lotes: 'Lotes', movimientos: 'Movimientos', materiales: 'Materiales', excel: 'Excel' };   // en celular, dentro de «Más»
-    const escritorio = () => matchMedia('(min-width: 1024px)').matches;
+    const VISTAS = ['inicio', 'recibir', 'recibir212', 'programar', 'emparejar', 'inventario', 'dashboard', 'consultar', 'lotes', 'movimientos', 'materiales', 'costos', 'excel'];
+    const MAS = { programar: 'Programar', recibir212: 'Recibir Caiquén 212', dashboard: 'Dashboard', consultar: 'Consultar', lotes: 'Lotes de recepción', movimientos: 'Movimientos', materiales: 'Materiales', costos: 'Costos', excel: 'Excel' };   // en celular, dentro de «Más»
+    const ICONO_MAS = { programar: 'programar', recibir212: 'recibir', dashboard: 'dash', consultar: 'consultar', lotes: 'layers', movimientos: 'clock', materiales: 'box', costos: 'tag', excel: 'excel' };
 
     // El tema lo fija el <head>; common.js lo pisa a "oscuro" si no hay ajuste guardado: se restablece la preferencia del sistema.
     (function () {
@@ -68,6 +69,30 @@
     }
     /** Nombre visible de una placa o evento: `etiqueta` del servidor o el ECUMATICS derivado. */
     const ecu = (x) => (x && (x.etiqueta || ecumatics(x.nombre))) || '';
+    /** Un solo mapa de acciones de movimiento (Consultar, Dashboard y Movimientos lo comparten). */
+    const ACCION = {
+        RECIBIDA: 'ECUMATICS recibida', PROGRAMADA: 'Programada', EDITADA: 'Editada', ELIMINADA: 'Eliminada', MASA: 'Cambio en masa',
+        emparejada: 'Pareja creada', desemparejada: 'Pareja deshecha', fw_caiquen: 'FW del Caiquén 212', SERIE_INTERNA: 'Serie asignada por TQT',
+        '212_recibido': 'Caiquén 212 recibido', '212_quitado': 'Caiquén 212 quitado',
+    };
+    /** Copia texto al portapapeles (con respaldo) y avisa. Única implementación del módulo. */
+    async function copiar(texto, ok) {
+        let hecho = false;
+        try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(texto); hecho = true; } } catch (e) { hecho = false; }
+        if (!hecho) {
+            const ta = h('textarea', { readonly: '', style: 'position:fixed;top:-100px;opacity:0' }); ta.value = texto;
+            document.body.appendChild(ta); ta.select();
+            try { hecho = document.execCommand('copy'); } catch (e) { hecho = false; }
+            ta.remove();
+        }
+        T.toast(hecho ? (ok || 'Copiado') : 'No se pudo copiar. Selecciona el texto y cópialo a mano.', { kind: hecho ? 'ok' : 'warn' });
+        return hecho;
+    }
+    /** Texto de error de una respuesta: el mensaje del servidor si respondió (4xx/5xx); «revisa la conexión» solo si no hubo respuesta. */
+    function falla(r, base) {
+        const t = String((r && r.error) || base || 'No se pudo completar').replace(/[.\s]+$/, '') + '.';
+        return r && r.network ? t + ' Revisa la conexión y vuelve a intentarlo.' : t;
+    }
     const sonar = {
         ok: () => { if (window.SoundFX) window.SoundFX.playScan('R2'); if (window.Haptics) window.Haptics.scan(); },
         dup: () => { if (window.SoundFX) window.SoundFX.playDup(); if (window.Haptics) window.Haptics.dup(); },
@@ -80,6 +105,7 @@
             resumenP = api('/api/caiquen/resumen').then((r) => {
                 if (!r.ok) { resumenP = null; return null; }
                 pintaListas(r.data);
+                pintaBadges(r.data);
                 return r.data;
             });
         }
@@ -92,7 +118,21 @@
         $('dlFirmwares').replaceChildren(...(d.firmwares || []).filter((x) => x.firmware).map((x) => h('option', { value: x.firmware })));
     }
     /** Algo cambió en el servidor: se recalcula el resumen y se avisa a las vistas. */
-    function cambio() { resumen(true); document.dispatchEvent(new CustomEvent('caiquen:cambio')); }
+    function cambio() { resumen(true).then(pintaBadges); document.dispatchEvent(new CustomEvent('caiquen:cambio')); }
+    /** Pendientes en el menú: Programar (ECUMATICS sin firmware) y Emparejar (ECUMATICS sin pareja + 212 sin tarjeta). */
+    const sinFw = (d) => (d ? (typeof d.sin_firmware === 'number' ? d.sin_firmware : ((d.por_estado || {}).RECIBIDA || 0)) : null);
+    const sinTarjeta = (d) => (d ? (typeof d.sueltos_212 === 'number' ? d.sueltos_212 : ((d.c212 || {}).sin_tarjeta || 0)) : null);
+    function pintaBadges(d) {
+        if (!d) return;
+        const pon = (tab, n) => document.querySelectorAll(`#pestanas a[data-tab="${tab}"]`).forEach((a) => {
+            let b = a.querySelector('.nav-n');
+            if (!n) { if (b) b.remove(); return; }
+            if (!b) { b = h('b', { class: 'nav-n mono' }); a.appendChild(b); }
+            b.replaceChildren(n > 99 ? '99+' : String(n), h('span', { class: 'sr-only' }, ' pendientes'));
+        });
+        pon('programar', sinFw(d));
+        pon('emparejar', (typeof d.sin_pareja === 'number' ? d.sin_pareja : 0) + (sinTarjeta(d) || 0));
+    }
 
     async function porCodigo(codigo) {
         return api('/api/caiquen/pcb/por-codigo?codigo=' + encodeURIComponent(codigo));
@@ -159,7 +199,7 @@
             unir(slot, opts) {
                 manejador = opts || null;
                 if (slot && caja.parentNode !== slot) slot.appendChild(caja);
-                $('camPista').textContent = (opts && opts.pista) || 'Apunta al código QR de la placa.';
+                $('camPista').textContent = (opts && opts.pista) || 'Apunta al código QR de la ECUMATICS.';
                 asegurar();
             },
             soltar() { apagar(); manejador = null; },
@@ -177,7 +217,7 @@
     function registrar(nombre, def) { vistas[nombre] = { def, montada: false }; }
 
     function ir(nombre, enfocar) {
-        if (!VISTAS.includes(nombre)) nombre = escritorio() ? 'dashboard' : (soloLectura() ? 'consultar' : 'recibir');
+        if (!VISTAS.includes(nombre)) nombre = 'inicio';
         if (actual === nombre) return;
         const previa = actual && vistas[actual];
         if (previa && previa.def.salir) { try { previa.def.salir(); } catch (e) { console.error(e); } }
@@ -203,7 +243,7 @@
         const enlaces = Object.keys(MAS).map((k) => h('a', {
             class: 'mas-op', href: '#' + k, 'aria-current': actual === k ? 'page' : null,
             onclick: () => { if (hoja) hoja.close(); },
-        }, icon({ dashboard: 'dash', emparejar: 'link', lotes: 'layers', movimientos: 'clock', materiales: 'box', costos: 'tag', excel: 'excel' }[k]), h('span', null, MAS[k])));
+        }, icon(ICONO_MAS[k]), h('span', null, MAS[k])));
         hoja = T.sheet({ title: 'Más secciones', body: h('nav', { class: 'mas-lista', 'aria-label': 'Más secciones' }, enlaces) });
     });
     function desdeHash(enfocar) { ir((location.hash || '').replace(/^#/, '').split('?')[0], enfocar); }
@@ -219,7 +259,7 @@
      *  (o es Recibir con rol de consulta), se abre en Consultar. */
     function escaneo(codigo) {
         let v = vistas[actual];
-        if (!v || !v.def.escaneo || (actual === 'recibir' && soloLectura())) { abrir('consultar'); v = vistas.consultar; }
+        if (!v || !v.def.escaneo || ((actual === 'recibir' || actual === 'emparejar') && soloLectura())) { abrir('consultar'); v = vistas.consultar; }
         return v && v.def.escaneo ? v.def.escaneo(codigo) : null;
     }
 
@@ -238,7 +278,7 @@
 
     window.CQ = {
         registrar, ir, abrir, cam, escaneo, actual: () => actual, resumen, cambio, porCodigo, soloLectura, yo: yoP,
-        ESTADOS, estadoBadge, hw, fecha, normal, version, setVersion, sonar, error, ajeno, ecumatics, ecu,
+        ESTADOS, estadoBadge, hw, fecha, normal, version, setVersion, sonar, error, ajeno, ecumatics, ecu, ACCION, copiar, falla, sinFw, sinTarjeta,
     };
 
     // Las vistas se registran en sus scripts (cargados después); al terminar el documento se elige la pestaña.

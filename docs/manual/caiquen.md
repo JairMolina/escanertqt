@@ -2,19 +2,19 @@
 
 # Caiquén
 
-*Telemetría de tractocamión* · Ruta: `/caiquen` · Lectura: 3 min
+*Telemetría de tractocamión* · Ruta: `/caiquen` · Lectura: 4 min
 
-Banco de las placas Caiquén, el lector que se conecta al puerto de diagnóstico J1939 del tractocamión: se registran por su QR ECUMATICS (por ejemplo, ECUMATICS_V11_0001), se anota su firmware y se sigue su estado, lote e historial. Usa la misma consola que TPMS y Skudo Sigfox.
+Banco de las ECUMATICS (la tarjeta electrónica del Caiquén) y de los Caiquén 212 (el lector que se conecta al puerto de diagnóstico J1939 del tractocamión). Sigue 5 pasos: programar la ECUMATICS, recibirla por su QR, recibir el Caiquén 212, emparejarlos y sacar la etiqueta DYMO, el inventario y el Excel. Usa la misma consola que TPMS y Skudo Sigfox.
 
 **Quién puede hacer qué**
 
-- **Administrador**: Todo: recibir, programar, editar, cambios en masa, eliminar, renombrar lotes, costos y materiales.
+- **Administrador**: Todo: programar, recibir, emparejar, editar, cambios en masa, eliminar, renombrar lotes de recepción, costos y materiales.
 - **General**: Lo mismo que el administrador dentro de Caiquén, si su cuenta tiene asignado el módulo.
-- **Consultor**: Solo consulta y descarga de Excel; no registra, programa, edita ni borra.
+- **Consultor**: Solo consulta y descarga de Excel; no programa, recibe, empareja, edita ni borra.
 
 ## ¿Qué es?
 
-Caiquén es el lector que toma los datos de la computadora del tractocamión (motor, velocidad, temperaturas y códigos de falla) por el puerto de diagnóstico J1939. Este módulo lleva el control de sus placas en el banco de pruebas.
+Caiquén es el lector que toma los datos de la computadora del tractocamión (motor, velocidad, temperaturas y códigos de falla) por el puerto de diagnóstico J1939. Este módulo lleva el control de sus tarjetas ECUMATICS y de los Caiquén 212 en el banco de pruebas.
 
 Sin sesión, /caiquen te lleva a su pantalla de acceso, /caiquen/acceso. Entra con la misma cuenta de la plataforma; tu cuenta necesita tener asignado el módulo Caiquén.
 
@@ -24,68 +24,81 @@ Sin sesión, /caiquen te lleva a su pantalla de acceso, /caiquen/acceso. Entra c
 2. Contraseña
 3. Entrar
 
+## Cómo se llama cada cosa
+
+ECUMATICS es la tarjeta electrónica; se identifica por su QR (por ejemplo ECUMATICS_V11_0012). Caiquén 212 es el dispositivo; trae impresa una serie de 5 dígitos que se teclea, y algunos no la traen. Pareja es una ECUMATICS con un Caiquén 212, siempre 1 a 1; de la pareja sale la etiqueta DYMO.
+
+Serie asignada por TQT es la que recibe un Caiquén 212 que no trae serie: la letra X y 5 dígitos (X00008, X00009…). Las de fábrica son solo 5 dígitos, así que nunca se confunden. Las series internas anteriores de 5 dígitos (por ejemplo 00002) se conservan tal cual.
+
+Lote de recepción es solo un nombre para agrupar lo que recibes juntos (por ejemplo «Marzo 2026»). Para registrar muchas piezas de una vez no se usa el lote: se usa «Pegar lista» o «Por cantidad».
+
 ## La consola
 
-Las pestañas son las mismas que en TPMS: Dashboard, Recibir, Programar, Consultar, Inventario, Lotes, Movimientos, Materiales, Costos y Excel, más el «Botón de escaneo». El uso de cada una está explicado en las guías de TPMS y Skudo Sigfox; aquí va lo propio de Caiquén.
+Abre en Inicio: cinco tarjetas numeradas, una por paso, con lo que está pendiente (ECUMATICS sin firmware, recibidas hoy, Caiquén 212 sin tarjeta, ECUMATICS sin pareja, parejas sin etiqueta impresa) y un botón al paso. Un glosario plegable explica los nombres.
 
-![Inventario de Caiquén con sus placas ECUMATICS_V1_…](../../app/static/documentacion/capturas/caiquen/inventario.jpg)
+El menú tiene dos grupos. Flujo: Inicio, 1 Programar, 2 Recibir ECUMATICS, 3 Recibir Caiquén 212, 4 Emparejar y 5 Inventario; Programar y Emparejar muestran un contador de pendientes. Consulta: Dashboard, Consultar, Lotes de recepción, Movimientos, Materiales, Costos y Excel, más el «Botón de escaneo».
 
-## Recibir y consultar placas Caiquén
+En el celular, la barra inferior trae Inicio, Recibir, Emparejar, Inventario y Más; Programar, Recibir Caiquén 212 y el grupo Consulta están en «Más».
 
-### Paso 1. Lee el QR
+![Inventario de Caiquén con sus ECUMATICS (ECUMATICS_V1_…)](../../app/static/documentacion/capturas/caiquen/inventario.jpg)
 
-El QR de la placa es ECUMATICS seguido de la versión de hardware y la serie, por ejemplo ECUMATICS_V11_0001 (hardware V11, serie 0001). Todo el módulo muestra ese código tal como está impreso, también en las altas manuales y en las placas con QR anterior. Si el QR está dañado, escribe el código completo impreso (ECUMATICS_V11_0004). Si escribes solo la serie (0004), se usa la versión elegida en «Versión de las series sueltas» de Recibir (por defecto V11). Un QR de otro módulo se rechaza: en la captura, SF-0002 es una placa Skudo Sigfox.
+## Los 5 pasos
 
-![Recibir de Caiquén: SF-0002 rechazado por ser Skudo Sigfox, lote Pruebas de campo](../../app/static/documentacion/capturas/caiquen/recibir.jpg)
+### Paso 1. 1. Programar la ECUMATICS
 
-1. Rechazo: va en Skudo Sigfox
-2. Lote
-3. Escribir código
-4. Iniciar cámara
-
-> **Nota:** Las placas registradas antes con el formato anterior se conservan: se siguen consultando por su serie o por el QR de entonces (CQ-0001 o CAIQUEN-0001), y se ven como ECUMATICS_V1_0001.
-
-### Paso 2. Programar
-
-Busca la placa, escribe el firmware y pulsa «Guardar firmware»: pasa de RECIBIDA a PROGRAMADA.
+En Programar escanea o teclea la ECUMATICS, escribe el firmware con el que la programaste y pulsa «Guardar firmware»: pasa de RECIBIDA a PROGRAMADA. Con «Programar varias seguidas», cada ECUMATICS que leas se guarda con el mismo firmware.
 
 ![Programar de Caiquén](../../app/static/documentacion/capturas/caiquen/programar.jpg)
 
-### Paso 3. Consultar
+### Paso 2. 2. Recibir ECUMATICS
 
-La ficha muestra hardware, firmware, serie, lote, fechas, operador, nota y el código leído; abajo, el historial.
+En Recibir ECUMATICS elige «Escanear una a una» (cámara, lector USB, celular vinculado o serie tecleada) o «Pegar lista» (un QR o serie de 1 a 4 dígitos por línea; se revisa y se registra completa). El QR es ECUMATICS seguido de la versión y la serie, por ejemplo ECUMATICS_V11_0001. Si escribes solo la serie (0004) se usa la versión de «Opciones avanzadas» (por defecto V11). El lote de recepción es opcional. Un QR de otro módulo se rechaza diciendo a cuál va; en la captura, SF-0002 es una Skudo Sigfox.
 
-![Ficha de ECUMATICS_V1_0009 dada de baja por una placa dañada, con su historial](../../app/static/documentacion/capturas/caiquen/consultar.jpg)
+![Recibir ECUMATICS: SF-0002 rechazado por ser Skudo Sigfox, lote de recepción Pruebas de campo](../../app/static/documentacion/capturas/caiquen/recibir.jpg)
+
+> **Nota:** Las ECUMATICS registradas antes con el formato anterior se conservan: se siguen consultando por su serie o por el QR de entonces (CQ-0001 o CAIQUEN-0001), y se ven como ECUMATICS_V1_0001.
+
+### Paso 3. 3. Recibir Caiquén 212
+
+En Recibir Caiquén 212, arriba ves «Siguiente serie asignada por TQT» (por ejemplo X00008). Elige «Por cantidad» (indica cuántos llegaron, teclea la serie de 5 dígitos de los que la traen y marca «No trae serie» en los demás) o «Pegar lista» (una serie por línea; escribe - en los que no la traen). Pulsa Revisar: la vista previa muestra la serie real de cada fila («12345 · la trae» o «X00008 · asignada por TQT») y un resumen como «5 traen serie · 3 recibirán X00008–X00010 · 0 en conflicto». Entonces pulsa «Registrar 8 Caiquén 212». Al terminar puedes copiar las series asignadas para ponerlas en el Caiquén 212.
+
+### Paso 4. 4. Emparejar
+
+En Emparejar, paso 1: escanea o escribe la ECUMATICS, o elígela de la lista de las que no tienen pareja (con búsqueda) y pulsa «Usar». Paso 2: teclea la serie de 5 dígitos del Caiquén 212, pulsa «No trae serie» para que TQT le asigne la siguiente (X00008), o pulsa «Emparejar» en la fila del Caiquén 212 que ya recibiste. Deja marcada «Imprimir la etiqueta al emparejar» y pulsa «Emparejar e imprimir etiqueta». Marca «Registrar la ECUMATICS si no existe» solo si es nueva. El mensaje «Listo: ECUMATICS_V11_0012 ↔ 12345. Escanea la siguiente» queda a la vista y la pareja nueva se resalta en la lista. Si la ECUMATICS no está programada se avisa, pero no se bloquea; si está de baja, no se empareja. «Deshacer» devuelve el Caiquén 212 a la lista «sin tarjeta» con su serie. Para muchas parejas, abre «Pegar lista de parejas».
+
+### Paso 5. 5. Etiquetas, Inventario y Excel
+
+La etiqueta DYMO lleva el QR «CAIQUEN 212 SN 12345» y la ECUMATICS. Si la DYMO no está disponible, la pareja queda guardada y puedes reimprimir desde la lista de parejas. El Inventario muestra las ECUMATICS y, en «Caiquén 212», los emparejados y los que siguen sin tarjeta. Excel descarga las hojas «Placas» (las ECUMATICS), «Movimientos» y «Parejas».
+
+## Consultar y lotes de recepción
+
+### Paso 1. Consultar
+
+La ficha muestra hardware, firmware, serie, lote de recepción, fechas, operador, nota y el código leído; abajo, el historial.
+
+![Ficha de ECUMATICS_V1_0009 dada de baja por una ECUMATICS dañada, con su historial](../../app/static/documentacion/capturas/caiquen/consultar.jpg)
 
 1. Placa o serie
 2. Ficha
 3. Historial
 
-### Paso 4. Lotes
+### Paso 2. Lotes de recepción
 
-Agrupa las placas por entrega o prueba (por ejemplo «Pruebas de campo») y muestra su avance.
+Agrupa las ECUMATICS por entrega o prueba (por ejemplo «Pruebas de campo») y muestra su avance.
 
-![Lotes de Caiquén](../../app/static/documentacion/capturas/caiquen/lotes.jpg)
+![Lotes de recepción de Caiquén](../../app/static/documentacion/capturas/caiquen/lotes.jpg)
 
-## Recibir por lotes
+## Revisar antes de registrar y límites
 
-En Recibir, el control «Qué recibes» elige entre «Tarjetas ECUMATICS» y «Caiquén 212». El control «Cómo» elige entre «Una por una», que registra cada lectura al momento, y «Pegar lote», que te deja pegar una lista, revisarla y registrarla completa.
+«Revisar» muestra cada línea con su resultado: nueva o lista, repetida, repetida dentro de la misma lista, en conflicto (una ECUMATICS ya tiene otra serie, o una serie ya está con otra ECUMATICS) o no válida. Solo se registran las válidas, y el servidor vuelve a comprobar todo al confirmar. Una lista ya registrada no se duplica: sus líneas salen como repetidas. Una serie de 4 o 6 dígitos no se rellena con ceros: la línea sale no válida.
 
-Tarjetas ECUMATICS. Cada línea es un QR completo (ECUMATICS_V11_0001) o una serie de 1 a 4 dígitos. Una serie suelta usa la versión elegida en «Versión de las series sueltas» (por defecto V11). Un QR completo siempre usa la versión que trae. Con «Una por una», cada lectura usa esa misma versión.
+Una serie asignada por TQT no se reutiliza: cada número se entrega una sola vez, aunque deshagas la pareja. Si pegas «-» sobre una ECUMATICS que ya está emparejada, queda como «ya emparejada», no como conflicto.
 
-Caiquén 212. Cada línea es la tarjeta seguida de la serie de 5 dígitos del Caiquén 212, separadas por espacio, tabulador, coma o punto y coma: por ejemplo, «ECUMATICS_V11_0004 12345». Una serie de 4 o 6 dígitos no se rellena con ceros: la línea sale inválida. Si la tarjeta no está dada de alta, «Tarjeta nueva» la registra en el mismo envío. Con «Una por una», escaneas la tarjeta, escribes la serie y pulsas Enter.
-
-Caiquén 212 sin serie. Pulsa «No trae serie» (o marca «Las líneas sin serie son Caiquén sin serie» en Pegar lote) y el 212 recibe una serie interna X00001, X00002… en orden. Esa serie no se reutiliza: cada número se entrega una sola vez. Pon la etiqueta con ese SN X en el Caiquén.
-
-Revisar antes de registrar. «Revisar» muestra cada línea con su resultado: nueva, repetida, duplicada dentro del mismo lote, en conflicto (una tarjeta ya tiene otra serie, o una serie ya está con otra tarjeta) o inválida. Solo se registran las válidas, y el servidor vuelve a validar al confirmar. Un lote ya registrado no se duplica: sus líneas salen como repetidas.
-
-Etiquetas. Con «Imprimir etiquetas» se envían a la DYMO al registrar. Si la DYMO no está disponible, las parejas quedan guardadas y las etiquetas aparecen como pendientes, para imprimirlas después con «Imprimir pendientes».
-
-Límites. Cada envío admite hasta 500 líneas de tarjetas o 200 de Caiquén 212, y hasta 120 caracteres por línea. Las líneas vacías o que empiezan con # se ignoran.
+Cada envío admite hasta 1000 líneas o series. Las líneas vacías o que empiezan con # se ignoran.
 
 ## Costos
 
-Cada placa es una «Tarjeta ECUMATICS». Su lista de materiales (transceptor CAN, PCB, conector de diagnóstico…) da el costo por QR. Ver la guía Costos y Materiales.
+Cada ECUMATICS es una «Tarjeta ECUMATICS» en Costos y Materiales. Su lista de materiales (transceptor CAN, PCB, conector de diagnóstico…) da el costo por QR. Ver la guía Costos y Materiales.
 
 ![Costos de Caiquén: tarjeta de 208.30 MXN con tres materiales de demostración](../../app/static/documentacion/capturas/caiquen/costos.jpg)
 
@@ -95,7 +108,7 @@ Cada placa es una «Tarjeta ECUMATICS». Su lista de materiales (transceptor CAN
 
 ## En el celular
 
-El menú baja a la barra inferior y el resto de pestañas está en «Más».
+La barra inferior trae Inicio, Recibir, Emparejar, Inventario y Más; el resto de secciones está en «Más». Las filas de «Por cantidad» y las vistas previas se muestran como tarjetas, con botones de 44 px.
 
 ![Caiquén en un celular](../../app/static/documentacion/capturas/caiquen/celular.jpg)
 
@@ -104,12 +117,15 @@ El menú baja a la barra inferior y el resto de pestañas está en «Más».
 | Campo | Detalle |
 | --- | --- |
 | Rutas | /caiquen (consola) · /caiquen/acceso (inicio de sesión) |
-| Formato del QR | ECUMATICS_V11_0001 (también tolera guion, espacios y minúsculas). Siguen aceptándose los formatos anteriores CQ-0001 y CAIQUEN-0001. Solo la serie (4 dígitos) → se usa la versión elegida en Recibir (por defecto V11). |
+| Vista inicial | Inicio: los 5 pasos con sus pendientes |
+| Formato del QR de la ECUMATICS | ECUMATICS_V11_0001 (también tolera guion, espacios y minúsculas). Siguen aceptándose los formatos anteriores CQ-0001 y CAIQUEN-0001. Solo la serie (4 dígitos) → se usa la versión de «Opciones avanzadas» en Recibir ECUMATICS (por defecto V11). |
+| Serie del Caiquén 212 | De fábrica: 5 dígitos, se teclea. Asignada por TQT: X y 5 dígitos (X00008), sin repetirse. Las internas anteriores de 5 dígitos se conservan. |
+| Etiqueta | DYMO con QR «CAIQUEN 212 SN 12345» y la ECUMATICS |
 | Nombre interno | Solo en la base de datos se guarda un nombre interno (CQ-V11-0001). No aparece en pantalla, en el Excel ni en los mensajes. |
-| Inventario | Muestra el código ECUMATICS leído de cada placa, también en las altas manuales y en las placas con QR anterior. Orden: versión de hardware y serie, de menor a mayor. La búsqueda revisa el código ECUMATICS, el código QR, la serie, el firmware y la nota. |
+| Inventario | Muestra el código ECUMATICS de cada tarjeta, también en las altas manuales y en las ECUMATICS con QR anterior, y los Caiquén 212 emparejados y sin tarjeta. La búsqueda revisa el código, la serie, el firmware y la nota. |
 | No válidos | QR de Skudo Sigfox, SpeedLocker, Skudo AntiJammer, TPMS o Escáner TQT: se rechazan diciendo a qué módulo van. |
-| Estados | RECIBIDA → PROGRAMADA (al guardar firmware) · FALLA · BAJA |
-| Exportación | Excel con hojas Placas y Movimientos |
+| Estados de la ECUMATICS | RECIBIDA → PROGRAMADA (al guardar firmware) · FALLA · BAJA |
+| Exportación | Excel con las hojas Placas (ECUMATICS), Movimientos y Parejas |
 | Tarjetas en Costos/Materiales | Una: Tarjeta ECUMATICS |
 
 ## Problemas frecuentes
@@ -118,17 +134,25 @@ El menú baja a la barra inferior y el resto de pestañas está en «Más».
 
 Tu cuenta no tiene asignado el módulo. Pide a un administrador que lo active en «Cuentas y módulos».
 
-**Leí una placa y dice que es de Skudo Sigfox u otro módulo.**
+**Leí una ECUMATICS y dice que es de Skudo Sigfox u otro módulo.**
 
 El QR no es de Caiquén. Regístrala en el módulo que indica el mensaje.
 
-**El QR real de mi placa no se reconoce.**
+**El QR real de mi ECUMATICS no se reconoce.**
 
-Escribe el código completo impreso (ECUMATICS_V11_0004) o da la placa de alta a mano con su versión y serie, y avisa al equipo.
+Escribe el código completo impreso (ECUMATICS_V11_0004) o dala de alta a mano en Inventario con su versión y serie, y avisa al equipo.
 
-**La serie de mi Caiquén 212 se marca como inválida.**
+**La serie de mi Caiquén 212 se marca como no válida.**
 
-La serie debe tener exactamente 5 dígitos. Con 4 o 6 dígitos la línea no se registra: corrígela. Si el 212 no trae serie, usa «No trae serie» para recibir una serie interna X.
+La serie debe tener exactamente 5 dígitos. Con 4 o 6 dígitos la línea no se registra: corrígela. Si el Caiquén 212 no trae serie, pulsa «No trae serie» (o escribe - en la lista) y TQT le asigna una serie X.
+
+**Al emparejar dice que la ECUMATICS no está registrada.**
+
+Marca «Registrar la ECUMATICS si no existe» si es nueva, o recíbela antes en Recibir ECUMATICS.
+
+**La etiqueta no se imprimió.**
+
+La DYMO compartida no estaba disponible. La pareja quedó guardada: usa «Reimprimir» en la lista de parejas.
 
 ## Guías relacionadas
 

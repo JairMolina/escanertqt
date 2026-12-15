@@ -8,6 +8,7 @@
     const T = window.TQT, P = window[cfg.ns], B = cfg.base;
     const { h, icon, api } = T;
     const $ = (id) => document.getElementById(id);
+    const placa = (t) => (cfg.ns === 'CQ' ? t.replace(/\b[Pp]laca(s?)\b/g, 'ECUMATICS') : t);   // Caiquén dice ECUMATICS, no «placa»
     const num = (v) => Number(v || 0).toLocaleString('es-MX', { maximumFractionDigits: 3 });
     let d = null;
     const conPlan = cfg.plan === '1';
@@ -96,7 +97,7 @@
             const f = h('input', { class: 'input mono', id: 'mtDesde', type: 'date', value: new Date().toISOString().slice(0, 10) });
             partes.push(h('div', { class: 'x-caja mt-aviso' },
                 h('p', { class: 'x-intro' }, h('strong', null, 'Inventario preparado, sin activar. '),
-                    'La lista de materiales ya está lista (sale de Costos). Cuando tengan existencias, registra las entradas y activa el inventario: desde esa fecha cada placa programada descontará los materiales de su tarjeta. Las placas programadas antes no descuentan.'),
+                    placa('La lista de materiales ya está lista (sale de Costos). Cuando tengan existencias, registra las entradas y activa el inventario: desde esa fecha cada placa programada descontará los materiales de su tarjeta. Las placas programadas antes no descuentan.')),
                 ro ? null : h('div', { class: 'c-barra' }, h('div', { class: 'field c-tc' }, h('label', { for: 'mtDesde' }, 'Descontar desde'), f),
                     h('button', { class: 'btn btn-primary', type: 'button', onclick: () => enviar('/activar', 'POST', { desde: f.value }, 'Inventario activado') }, icon('check'), 'Activar inventario'))));
         }
@@ -111,8 +112,8 @@
     function pendientes(ro) {
         const ids = d.pendientes.map((p) => p.id);
         const botones = (pids, chico) => ro ? null : h('div', { class: 'ban-acc mt-asig' }, ...d.tarjetas.map((t) => h('button', { class: 'btn' + (chico ? ' btn-sm' : ''), type: 'button', onclick: () => enviar('/asignar', 'POST', { pcb_ids: pids, tarjeta: t }, `Asignada${pids.length > 1 ? 's' : ''} como ${t}`) }, chico ? t : `Todas ${t}`)));
-        return h('section', { class: 'x-caja mt-aviso', 'aria-label': 'Placas por asignar' },
-            h('h2', { class: 'c-grupo-t' }, `Placas programadas sin tarjeta (${d.pendientes.length})`, botones(ids, false)),
+        return h('section', { class: 'x-caja mt-aviso', 'aria-label': placa('Placas por asignar') },
+            h('h2', { class: 'c-grupo-t' }, placa(`Placas programadas sin tarjeta (${d.pendientes.length})`), botones(ids, false)),
             h('p', { class: 'x-intro' }, `Cada QR es una tarjeta: indica si es ${d.tarjetas.join(' o ')} para descontar sus materiales.`),
             h('ul', { class: 'mt-lista' }, ...d.pendientes.map((p) => h('li', null, h('span', { class: 'mono' }, p.nombre), botones([p.id], true)))));
     }
@@ -145,7 +146,7 @@
         const cons = d.consumos.map((x) => h('li', null, h('span', null, `${x.creado_en.slice(0, 16)} · `, h('strong', { class: 'mono' }, x.pcb_nombre), ` · ${x.tarjeta} · ${x.materiales} materiales · `, x.estado === 'activo' ? 'descontado' : 'devuelto')));
         return h('div', { class: 'mt-hist' },
             h('details', null, h('summary', null, `Movimientos recientes (${d.movimientos.length})`), movs.length ? h('ul', { class: 'mt-lista' }, ...movs) : h('p', { class: 'x-intro' }, 'Sin movimientos.')),
-            h('details', null, h('summary', null, `Consumo por placa (${d.consumos.length})`), cons.length ? h('ul', { class: 'mt-lista' }, ...cons) : h('p', { class: 'x-intro' }, d.activo ? 'Ninguna placa programada desde la activación.' : 'Se llenará al activar el inventario.')));
+            h('details', null, h('summary', null, placa(`Consumo por placa (${d.consumos.length})`)), cons.length ? h('ul', { class: 'mt-lista' }, ...cons) : h('p', { class: 'x-intro' }, d.activo ? placa('Ninguna placa programada desde la activación.') : 'Se llenará al activar el inventario.')));
     }
 
     function borrarMov(btn, x) {

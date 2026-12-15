@@ -97,8 +97,8 @@ class TestCaiquenLote(unittest.TestCase):
         self.assertEqual(r["items"][0]["linea"], 1)
         self.assertEqual(r["items"][3]["linea"], 4)
 
-    def test_14_mas_de_500_lineas_es_422(self):
-        r = self._tarjetas("\n".join(f"ECUMATICS_V11_{i:04d}" for i in range(1, 502)))
+    def test_14_mas_de_1000_lineas_es_422(self):
+        r = self._tarjetas("\n".join(f"ECUMATICS_V11_{i:04d}" for i in range(1, 1002)))
         self.assertEqual(r.status_code, 422, r.text)
 
     # ---- lote de Caiquén 212
@@ -113,10 +113,9 @@ class TestCaiquenLote(unittest.TestCase):
         self.assertEqual(r["resumen"]["emparejadas"], 3, r)
         self.assertEqual(r["items"][0]["serie_origen"], "fabricante")
         s1, s2 = r["items"][1]["serie"], r["items"][2]["serie"]
-        self.assertRegex(s1, r"^\d{5}$")   # v1.4.136: serie interna numérica 00001…09999
-        self.assertRegex(s2, r"^\d{5}$")
-        self.assertLess(int(s1), 10000)
-        self.assertGreater(int(s2), int(s1))
+        self.assertRegex(s1, r"^X\d{5}$")   # v1.4.136: serie asignada por TQT X + 5 dígitos
+        self.assertRegex(s2, r"^X\d{5}$")
+        self.assertGreater(int(s2[1:]), int(s1[1:]))
         self.assertEqual(r["items"][1]["serie_origen"], "interna")
 
     def test_22_conflictos(self):
@@ -151,15 +150,15 @@ class TestCaiquenLote(unittest.TestCase):
         r = self._parejas(texto, confirmar=True, fw="2.1.0").json()
         self.assertEqual(r["resumen"]["emparejadas"], 3, r)
         series = [it["serie"] for it in r["items"]]
-        self.assertRegex(series[0], r"^\d{5}$")
+        self.assertRegex(series[0], r"^X\d{5}$")
         self.assertEqual(series[1], "54321")
-        self.assertRegex(series[2], r"^\d{5}$")
-        self.assertGreater(int(series[2]), int(series[0]))
+        self.assertRegex(series[2], r"^X\d{5}$")
+        self.assertGreater(int(series[2][1:]), int(series[0][1:]))
         inv = self.c.get("/api/caiquen/pcb", params={"q": "CQ-V11-961", "limit": 50}).json()["items"]
         por_nombre = {x["nombre"]: x for x in inv}
         self.assertEqual(por_nombre["CQ-V11-9611"]["serie_212"], "54321", inv)
         self.assertEqual(por_nombre["CQ-V11-9611"]["fw_212"], "2.1.0", inv)
-        self.assertRegex(por_nombre["CQ-V11-9610"]["serie_212"], r"^\d{5}$", inv)
+        self.assertRegex(por_nombre["CQ-V11-9610"]["serie_212"], r"^X\d{5}$", inv)
 
     def test_40_sueltos_sin_tarjeta_y_emparejar_despues(self):
         """v1.4.136: rango sin tarjeta: serie que trae o vacía (siguiente libre); luego se empareja con su tarjeta."""
@@ -169,9 +168,9 @@ class TestCaiquenLote(unittest.TestCase):
         self.assertEqual(prev["items"][1]["resultado"], "VALIDA", prev)
         self.assertEqual(prev["items"][3]["resultado"], "DUPLICADA_EN_LOTE", prev)
         auto1 = prev["items"][0]["serie"]
-        self.assertRegex(auto1, r"^\d{5}$")
+        self.assertRegex(auto1, r"^X\d{5}$")
         self.assertNotEqual(prev["items"][2]["serie"], auto1)
-        self.assertGreater(int(prev["items"][2]["serie"]), int(auto1))
+        self.assertGreater(int(prev["items"][2]["serie"][1:]), int(auto1[1:]))
         r = self.c.post("/api/caiquen/212/lote", json={**base, "series": ["", "77701", "", "77701"], "confirmar": True}).json()
         self.assertEqual(r["resumen"]["validas"], 3, r)   # dos sin serie + 77701; la repetida no entra
         sueltos = {x["serie"]: x for x in self.c.get("/api/caiquen/parejas").json()["sueltos_212"]}

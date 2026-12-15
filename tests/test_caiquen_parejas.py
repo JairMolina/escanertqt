@@ -68,7 +68,7 @@ class TestCaiquenParejas(unittest.TestCase):
     def test_03_serie_invalida(self):
         for s in ("1234", "123456", "12a45", "", "abcde"):
             r = self._post("ECUMATICS_V11_8802", s)
-            self.assertEqual(r.status_code, 400, (s, r.text))
+            self.assertEqual(r.status_code, 422, (s, r.text))
             self.assertEqual(r.json()["detail"], "El número de serie del Caiquén debe tener 5 dígitos.")
 
     def test_04_duplicados_y_404(self):

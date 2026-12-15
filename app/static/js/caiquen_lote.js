@@ -1,21 +1,21 @@
-/* caiquen_lote.js - Pegar lote (compartido por Recibir y Emparejar) y selector de versión de las series sueltas.
+/* caiquen_lote.js - «Pegar lista» (compartido por Recibir ECUMATICS y Emparejar) y selector de versión de las series sueltas.
  *   CQ.lote.crear({tipo: 'tarjetas'|'parejas', getLote(), sinConfig}) → {el, reiniciar()}
  *   CQ.versionCampo() → {campo, refrescar()}  (select Vxx + «Otra…» + vista previa del nombre; guarda en CQ.setVersion)
- *   CQ.copiar(texto, avisoOk)
- * API: POST /api/caiquen/pcb/lote (tarjetas) · POST /api/caiquen/parejas/lote (212 + tarjeta) · POST /api/caiquen/parejas/imprimir
+ * (CQ.copiar vive en caiquen.js.)
+ * API: POST /api/caiquen/pcb/lote (ECUMATICS) · POST /api/caiquen/parejas/lote (ECUMATICS + Caiquén 212) · POST /api/caiquen/parejas/imprimir
  * Siempre en dos pasos: Revisar (confirmar=false, no escribe) y Registrar N válidas (confirmar=true). Los nombres se ven ECUMATICS_V…. */
 (function () {
     'use strict';
     const T = window.TQT, P = window.CQ;
     const { h, icon, api } = T;
     const CLAVE_LOTE = 'tqt.caiquen.lote';
-    const MAX = { tarjetas: 500, parejas: 200 }, MAX_CHARS = 60000;
+    const MAX = { tarjetas: 1000, parejas: 1000 }, MAX_CHARS = 120000;
     let uid = 0;
 
     // estado → [texto, tono, ¿cuenta como válida?]
     const EST = {
         NUEVA: ['Nueva', 'ok', true], AGREGADA: ['Registrada', 'ok', false], VALIDA: ['Lista', 'ok', true],
-        SIN_SERIE: ['Sin serie (se asigna X)', 'info', true], EMPAREJADA: ['Emparejada', 'ok', false],
+        SIN_SERIE: ['Serie asignada por TQT', 'info', true], EMPAREJADA: ['Emparejada', 'ok', false],
         REPETIDA: ['Ya estaba', 'warn', false], DUPLICADA_EN_LOTE: ['Repetida en el lote', 'warn', false], SIN_CAMBIO: ['Ya emparejada', 'warn', false],
         INVALIDA: ['No válida', 'bad', false], CONFLICTO: ['Conflicto', 'bad', false], AJENA: ['Otro producto', 'bad', false],
     };
@@ -23,17 +23,7 @@
     const estado = (r) => EST[r] || [r || '—', 'bad', false];
     const ver = (t) => P.ecumatics(String(t == null ? '' : t));
 
-    async function copiar(texto, ok) {
-        let hecho = false;
-        try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(texto); hecho = true; } } catch (e) { hecho = false; }
-        if (!hecho) {
-            const ta = h('textarea', { readonly: '', style: 'position:fixed;top:-100px;opacity:0' }); ta.value = texto;
-            document.body.appendChild(ta); ta.select();
-            try { hecho = document.execCommand('copy'); } catch (e) { hecho = false; }
-            ta.remove();
-        }
-        T.toast(hecho ? (ok || 'Copiado') : 'No se pudo copiar. Selecciona el texto y cópialo a mano.', { kind: hecho ? 'ok' : 'warn' });
-    }
+    const copiar = (texto, ok) => P.copiar(texto, ok);
 
     // ------------------------------------------------------------------ selector de versión
     function versionCampo() {
@@ -76,8 +66,8 @@
         const ta = h('textarea', { class: 'input mono lt-ta', id, rows: '10', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'characters', 'aria-describedby': id + 'Ay ' + id + 'N' });
         const cuenta = h('p', { class: 'lt-cuenta mono', id: id + 'N', 'aria-live': 'polite' });
         const ay = h('p', { class: 'ayuda', id: id + 'Ay' }, tipo === 'parejas'
-            ? 'Una línea por pareja: tarjeta y serie del Caiquén 212 separadas por espacio, tab, coma o punto y coma (ej. 0004 12345). Usa - o SIN para un Caiquén sin serie. Las líneas con # se ignoran.'
-            : 'Una línea por tarjeta: el QR completo (ECUMATICS_V11_0004) o solo la serie de 1 a 4 dígitos (se usa la versión elegida). Las líneas con # se ignoran.');
+            ? 'Una línea por pareja: la ECUMATICS y la serie del Caiquén 212 separadas por espacio, tab, coma o punto y coma (ej. 0004 12345). Usa - o SIN para un Caiquén 212 que no trae serie: TQT le asigna una (X00001…). Las líneas con # se ignoran.'
+            : 'Una línea por ECUMATICS: el QR completo (ECUMATICS_V11_0004) o solo la serie de 1 a 4 dígitos (se usa la versión de «Opciones avanzadas»). Las líneas con # se ignoran.');
         let vc = null, inLote = null;
         if (!cfg.sinConfig) {
             vc = versionCampo();
@@ -91,8 +81,8 @@
         let opciones = [];
         if (tipo === 'parejas') {
             fw = h('input', { class: 'input mono', type: 'text', maxlength: '40', autocomplete: 'off', spellcheck: 'false', id: id + 'F' });
-            cImp = chk('Imprimir etiquetas', true); cSin = chk('Las líneas sin serie son Caiquén sin serie', false, 'Se les asigna una serie interna X y se imprime en la etiqueta.');
-            cAlta = chk('Dar de alta las tarjetas que no existan', true, 'Se marcan como «tarjeta nueva» en la revisión: cuidado con erratas.');
+            cImp = chk('Imprimir etiquetas', true); cSin = chk('Las líneas sin serie son Caiquén 212 sin serie', false, 'Reciben una serie asignada por TQT (X00001…) que se imprime en la etiqueta.');
+            cAlta = chk('Registrar las ECUMATICS que no existan', true, 'Se marcan como «ECUMATICS nueva» en la revisión: cuidado con erratas.');
             opciones = [h('div', { class: 'field' }, h('label', { for: id + 'F' }, 'Firmware del Caiquén 212 ', h('span', { class: 'opcional' }, '(opcional)')), fw), cImp.el, cSin.el, cAlta.el];
         }
 
@@ -102,9 +92,9 @@
         const zonaPend = h('div', { class: 'lt-pend' });
 
         const izq = h('div', { class: 'lt-izq' },
-            h('div', { class: 'field' }, h('label', { for: id }, tipo === 'parejas' ? 'Parejas (una por línea)' : 'Tarjetas (una por línea)'), ta, cuenta, ay),
+            h('div', { class: 'field' }, h('label', { for: id }, tipo === 'parejas' ? 'Parejas (una por línea)' : 'ECUMATICS (una por línea)'), ta, cuenta, ay),
             vc ? vc.campo : null,
-            inLote ? h('div', { class: 'field' }, h('label', { for: id + 'L' }, 'Lote'), inLote) : null,
+            inLote ? h('div', { class: 'field' }, h('label', { for: id + 'L' }, 'Lote de recepción'), inLote) : null,
             ...opciones,
             h('div', { class: 'lt-botones' }, bRev, bLimpia));
         const der = h('div', { class: 'lt-der' }, zonaRes, zonaPend);
@@ -135,10 +125,10 @@
         async function enviar(confirmar) {
             if (ocupado) return;
             ocupado = true; pintaCuenta(); pintaRes(confirmar ? 'Registrando…' : 'Revisando…');
-            const r = await api(url, { method: 'POST', body: cuerpo(confirmar) });
+            const r = await api(url, { method: 'POST', body: cuerpo(confirmar), timeout: 60000 });
             ocupado = false; pintaCuenta();
             if (!r.ok) {
-                zonaRes.replaceChildren(P.error((r.error || 'No se pudo procesar el lote') + '. Revisa la conexión y vuelve a intentarlo.', () => enviar(confirmar)));
+                zonaRes.replaceChildren(P.error(P.falla(r, 'No se pudo procesar la lista'), () => enviar(confirmar)));
                 return;
             }
             res = r.data; revisado = ta.value;
@@ -160,7 +150,9 @@
             const add = (n, txt, k) => { if (n) lista.push(h('span', { class: 'lt-chip', 'data-k': k }, h('b', { class: 'mono' }, String(n)), ' ' + txt)); };
             if (tipo === 'parejas') {
                 add(c ? m.emparejadas : m.validas, c ? 'emparejadas' : 'listas', 'ok');
-                add(m.sin_serie, 'sin serie', 'info'); add(m.tarjetas_nuevas, 'tarjetas nuevas', 'info');
+                if (m.asignadas && m.primera_asignada) add(m.asignadas, (m.asignadas === 1 ? 'recibirá ' : 'recibirán ') + (m.primera_asignada === m.ultima_asignada ? m.primera_asignada : `${m.primera_asignada}–${m.ultima_asignada}`), 'info');
+                else add(m.sin_serie, 'con serie asignada por TQT', 'info');
+                add(m.tarjetas_nuevas, 'ECUMATICS nuevas', 'info');
                 add(m.repetidas, 'repetidas en el lote', 'warn'); add(m.ya_emparejadas, 'ya emparejadas', 'warn');
                 add(m.conflictos, 'en conflicto', 'bad'); add(m.invalidas, 'no válidas', 'bad');
             } else {
@@ -175,9 +167,9 @@
             return h('tr', { 'data-k': k },
                 h('td', { class: 'lt-n mono', 'data-label': '#' }, String(x.linea)),
                 h('td', { class: 'mono lt-txt', 'data-label': 'Texto' }, ver(x.texto)),
-                h('td', { class: 'mono', 'data-label': tipo === 'parejas' ? 'Tarjeta' : 'Tarjeta ECUMATICS' }, tarj || ver(x.etiqueta) || '—',
-                    x.tarjeta_nueva ? h('span', { class: 'lt-nueva' }, 'tarjeta nueva') : null),
-                tipo === 'parejas' ? h('td', { class: 'mono', 'data-label': 'Caiquén 212' }, x.serie ? x.serie + (x.serie_origen === 'interna' ? ' (interna)' : '') : '—') : null,
+                h('td', { class: 'mono', 'data-label': 'ECUMATICS' }, tarj || ver(x.etiqueta) || '—',
+                    x.tarjeta_nueva ? h('span', { class: 'lt-nueva' }, 'ECUMATICS nueva') : null),
+                tipo === 'parejas' ? h('td', { class: 'mono', 'data-label': 'Caiquén 212' }, x.serie ? x.serie + (x.serie_origen === 'interna' ? ' · asignada por TQT' : ' · la trae') : '—') : null,
                 h('td', { 'data-label': 'Estado' }, h('span', { class: 'lt-est', 'data-k': k }, txt)),
                 h('td', { class: 'lt-msg', 'data-label': 'Mensaje' }, x.mensaje || ''));
         }
@@ -191,21 +183,21 @@
             const filtros = h('div', { class: 'lt-filtros', role: 'group', 'aria-label': 'Filtrar líneas' },
                 ...[['todas', `Todas (${todos.length})`], ['validas', `Válidas (${todos.length - nProb})`], ['problemas', `Con problemas (${nProb})`]].map(([k, t]) =>
                     h('button', { class: 'lt-f', type: 'button', 'aria-pressed': String(filtro === k), onclick: () => { filtro = k; pintaRes(); } }, t)));
-            const cols = ['#', 'Texto', 'Tarjeta', ...(tipo === 'parejas' ? ['Caiquén 212'] : []), 'Estado', 'Mensaje'];
+            const cols = ['#', 'Texto', 'ECUMATICS', ...(tipo === 'parejas' ? ['Caiquén 212'] : []), 'Estado', 'Mensaje'];
             const tabla = items.length
                 ? h('div', { class: 'lt-tabla' }, h('table', null, h('thead', null, h('tr', null, cols.map((c) => h('th', { scope: 'col' }, c)))), h('tbody', null, items.map(fila))))
                 : h('p', { class: 'lt-vacio' }, 'Ninguna línea en este filtro.');
             const acc = res.confirmado
                 ? h('div', { class: 'lt-acc' },
                     nProb ? h('button', { class: 'btn', type: 'button', onclick: () => copiar(todos.filter((x) => !BIEN.has(x.resultado)).map((x) => x.texto).join('\n'), 'Líneas con problemas copiadas') }, icon('paste'), 'Copiar líneas con problemas') : null,
-                    h('button', { class: 'btn btn-primary', type: 'button', onclick: () => reiniciar(true) }, icon('plus'), 'Nuevo lote'))
+                    h('button', { class: 'btn btn-primary', type: 'button', onclick: () => reiniciar(true) }, icon('plus'), 'Nueva lista'))
                 : h('div', { class: 'lt-acc' },
                     viejo ? h('p', { class: 'lt-aviso' }, 'El texto cambió: vuelve a pulsar Revisar.') : null,
-                    h('button', { class: 'btn btn-primary', type: 'button', disabled: ocupado || viejo || n === 0, onclick: () => enviar(true) }, icon('check'), `Registrar ${n} ${n === 1 ? 'válida' : 'válidas'}`));
-            zonaRes.replaceChildren(
+                    h('button', { class: 'btn btn-primary', type: 'button', disabled: ocupado || viejo || n === 0, onclick: () => enviar(true) }, icon('check'), `Registrar ${n} ${tipo === 'parejas' ? (n === 1 ? 'pareja' : 'parejas') : (n === 1 ? 'ECUMATICS' : 'ECUMATICS')}`));
+            zonaRes.replaceChildren(...[   // replaceChildren no ignora null (pintaba «null»): se filtra
                 h('h2', { class: 'lt-t' }, res.confirmado ? 'Resultado' : 'Vista previa'),
                 res.confirmado ? null : h('p', { class: 'ayuda' }, 'Todavía no se guardó nada. El servidor vuelve a comprobar todo al registrar.'),
-                chips(res), filtros, tabla, acc);
+                chips(res), filtros, tabla, acc].filter(Boolean));
         }
 
         function pintaPend(msg) {
@@ -220,7 +212,7 @@
             ocupado = true;
             const r = await api('/api/caiquen/parejas/imprimir', { method: 'POST', body: { ids: pendientes.slice(0, 200) } });
             ocupado = false;
-            if (!r.ok) { T.toast((r.error || 'No se pudo imprimir; la DYMO no está disponible') + '.', { kind: 'bad' }); return; }
+            if (!r.ok) { T.toast(P.falla(r, 'No se pudo imprimir; la DYMO no está disponible'), { kind: 'bad' }); return; }
             const d = r.data || {};
             pendientes = Array.isArray(d.pendientes) ? d.pendientes : [];
             T.toast(`${d.enviadas || 0} etiquetas enviadas a la DYMO`, { kind: pendientes.length ? 'warn' : 'ok' });
@@ -239,6 +231,5 @@
     }
 
     P.versionCampo = versionCampo;
-    P.copiar = copiar;
     P.lote = { crear };
 })();

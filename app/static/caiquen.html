@@ -17,10 +17,11 @@
         })();
     </script>
     <link rel="stylesheet" href="/static/css/app.css?v=1411">
-    <link rel="stylesheet" href="/static/css/caiquen.css?v=1">
-    <link rel="stylesheet" href="/static/css/caiquen_vistas.css?v=4">
-    <link rel="stylesheet" href="/static/css/caiquen_consola.css?v=1">
-    <link rel="stylesheet" href="/static/css/caiquen_emparejar.css?v=1">
+    <link rel="stylesheet" href="/static/css/caiquen.css?v=2">
+    <link rel="stylesheet" href="/static/css/caiquen_vistas.css?v=5">
+    <link rel="stylesheet" href="/static/css/caiquen_consola.css?v=2">
+    <link rel="stylesheet" href="/static/css/caiquen_emparejar.css?v=3">
+    <link rel="stylesheet" href="/static/css/caiquen_flujo.css?v=2">
     <link rel="stylesheet" href="/static/css/costeo.css?v=2">
 </head>
 <body>
@@ -44,79 +45,83 @@
 
     <nav class="pestanas" id="pestanas" aria-label="Secciones de Caiquén">
         <div class="grupo">
-            <p class="grupo-t" aria-hidden="true">Operación</p>
-            <a href="#dashboard" data-tab="dashboard" data-mas><i class="svg-slot" data-i="dash"></i><span>Dashboard</span></a>
-            <a href="#recibir" data-tab="recibir"><i class="svg-slot" data-i="recibir"></i><span>Recibir</span></a>
-            <a href="#programar" data-tab="programar"><i class="svg-slot" data-i="programar"></i><span>Programar</span></a>
-            <a href="#consultar" data-tab="consultar"><i class="svg-slot" data-i="consultar"></i><span>Consultar</span></a>
-            <a href="#emparejar" data-tab="emparejar" data-mas><i class="svg-slot" data-i="link"></i><span>Emparejar</span></a>
+            <p class="grupo-t" aria-hidden="true">Flujo</p>
+            <a href="#inicio" data-tab="inicio"><i class="svg-slot" data-i="sidebar"></i><span>Inicio</span></a>
+            <a href="#programar" data-tab="programar" data-mas><i class="svg-slot" data-i="programar"></i><span><b class="paso" aria-hidden="true">1</b>Programar</span></a>
+            <a href="#recibir" data-tab="recibir"><i class="svg-slot" data-i="recibir"></i><span><b class="paso" aria-hidden="true">2</b>Recibir<span class="solo-esc"> ECUMATICS</span></span></a>
+            <a href="#recibir212" data-tab="recibir212" data-mas><i class="svg-slot" data-i="recibir"></i><span><b class="paso" aria-hidden="true">3</b>Recibir Caiquén 212</span></a>
+            <a href="#emparejar" data-tab="emparejar"><i class="svg-slot" data-i="link"></i><span><b class="paso" aria-hidden="true">4</b>Emparejar</span></a>
+            <a href="#inventario" data-tab="inventario"><i class="svg-slot" data-i="list"></i><span><b class="paso" aria-hidden="true">5</b>Inventario</span></a>
         </div>
         <div class="grupo">
-            <p class="grupo-t" aria-hidden="true">Gestión</p>
-            <a href="#inventario" data-tab="inventario"><i class="svg-slot" data-i="list"></i><span>Inventario</span></a>
-            <a href="#lotes" data-tab="lotes" data-mas><i class="svg-slot" data-i="layers"></i><span>Lotes</span></a>
+            <p class="grupo-t" aria-hidden="true">Consulta</p>
+            <a href="#dashboard" data-tab="dashboard" data-mas><i class="svg-slot" data-i="dash"></i><span>Dashboard</span></a>
+            <a href="#consultar" data-tab="consultar" data-mas><i class="svg-slot" data-i="consultar"></i><span>Consultar</span></a>
+            <a href="#lotes" data-tab="lotes" data-mas><i class="svg-slot" data-i="layers"></i><span>Lotes de recepción</span></a>
             <a href="#movimientos" data-tab="movimientos" data-mas><i class="svg-slot" data-i="clock"></i><span>Movimientos</span></a>
             <a href="#materiales" data-tab="materiales" data-mas><i class="svg-slot" data-i="box"></i><span>Materiales</span></a>
+            <a href="#costos" data-tab="costos" data-mas><i class="svg-slot" data-i="tag"></i><span>Costos</span></a>
             <a href="#excel" data-tab="excel" data-mas><i class="svg-slot" data-i="excel"></i><span>Excel</span></a>
         </div>
         <button class="mas" type="button" id="bMas" aria-haspopup="dialog"><i class="svg-slot" data-i="more"></i><span>Más</span></button>
     </nav>
 
     <main id="contenido" tabindex="-1">
-        <!-- ============================================================ RECIBIR -->
+        <!-- ============================================================ INICIO (v1.4.136) -->
+        <section class="vista pag pag-ancha" id="v-inicio" data-vista="inicio" aria-labelledby="tInicio" hidden>
+            <div class="inv-cab">
+                <h1 id="tInicio" tabindex="-1">Inicio</h1>
+                <span class="inv-cuenta" id="flAct" aria-live="polite"></span>
+                <span class="espacio"></span>
+                <button class="btn" type="button" id="bFRef"><i class="svg-slot" data-i="refresh"></i>Actualizar</button>
+            </div>
+            <p class="solo-lectura" hidden>Tu rol es de consulta: ves los pendientes de cada paso, pero no puedes registrar, programar ni emparejar.</p>
+            <p class="fl-intro">Así avanza cada Caiquén 212: la ECUMATICS se programa, se recibe, se recibe el Caiquén 212 y se emparejan. Sigue los pasos en orden; cada tarjeta muestra lo que falta.</p>
+            <div id="flError"></div>
+            <ol class="fl-pasos" id="flPasos" aria-label="Los 5 pasos del flujo"></ol>
+            <details class="fl-glosario">
+                <summary>Glosario: cómo se llama cada cosa</summary>
+                <dl>
+                    <div><dt>ECUMATICS</dt><dd>La tarjeta electrónica. Se identifica por su QR (por ejemplo ECUMATICS_V11_0012).</dd></div>
+                    <div><dt>Caiquén 212</dt><dd>El dispositivo. Trae impresa una serie de 5 dígitos que se teclea; algunos no la traen.</dd></div>
+                    <div><dt>Pareja</dt><dd>Una ECUMATICS con un Caiquén 212, 1 a 1. De la pareja sale la etiqueta DYMO.</dd></div>
+                    <div><dt>Serie asignada por TQT</dt><dd>La letra X y 5 dígitos (por ejemplo X00001). Se le da al Caiquén 212 que no trae serie; las de fábrica son solo 5 dígitos.</dd></div>
+                    <div><dt>Lote de recepción</dt><dd>Solo un nombre para agrupar lo que recibes juntos (por ejemplo «Marzo 2026»). No es la forma de registrar muchas piezas: para eso están «Pegar lista» y «Por cantidad».</dd></div>
+                </dl>
+            </details>
+        </section>
+
+        <!-- ============================================================ RECIBIR ECUMATICS -->
         <section class="vista pag" id="v-recibir" data-vista="recibir" aria-labelledby="tRecibir" hidden>
-            <h1 class="sr-only" id="tRecibir" tabindex="-1">Recibir placas Caiquén</h1>
-            <p class="solo-lectura" hidden>Tu rol es de consulta: puedes ver cuántas placas se recibieron hoy, pero no registrar placas nuevas.</p>
+            <h1 class="sr-only" id="tRecibir" tabindex="-1">Recibir ECUMATICS</h1>
+            <nav class="rc-hermanas" aria-label="Qué vas a recibir">
+                <a href="#recibir" aria-current="page">Recibir ECUMATICS</a>
+                <a href="#recibir212">Recibir Caiquén 212</a>
+            </nav>
+            <p class="solo-lectura" hidden>Tu rol es de consulta: puedes ver cuántas ECUMATICS se recibieron hoy, pero no registrar nuevas.</p>
             <div class="rc-config" id="rConfig" data-escribe>
                 <div class="rc-segs">
-                    <div class="rc-seg-g" role="group" aria-labelledby="rTipoT">
-                        <span class="rc-seg-t" id="rTipoT">Qué recibes</span>
-                        <div class="rc-seg">
-                            <button type="button" class="rc-op" data-tipo="tarjetas" aria-pressed="true">Tarjetas ECUMATICS</button>
-                            <button type="button" class="rc-op" data-tipo="212" aria-pressed="false">Caiquén 212</button>
-                        </div>
-                    </div>
                     <div class="rc-seg-g" role="group" aria-labelledby="rModoT">
                         <span class="rc-seg-t" id="rModoT">Cómo las registras</span>
                         <div class="rc-seg">
-                            <button type="button" class="rc-op" data-modo="uno" aria-pressed="true">Una por una</button>
-                            <button type="button" class="rc-op" data-modo="rango" aria-pressed="false" hidden>Rango de lote</button>
-                            <button type="button" class="rc-op" data-modo="lote" aria-pressed="false">Pegar lote</button>
+                            <button type="button" class="rc-op" data-modo="uno" aria-pressed="true">Escanear una a una</button>
+                            <button type="button" class="rc-op" data-modo="lote" aria-pressed="false">Pegar lista</button>
                         </div>
                     </div>
                 </div>
                 <div class="rc-campos">
                     <div class="field">
-                        <label for="loteSl">Lote</label>
+                        <label for="loteSl">Lote de recepción <span class="opcional">(opcional)</span></label>
                         <input class="input" id="loteSl" type="text" autocomplete="off" maxlength="60" placeholder="Ej. Marzo 2026" aria-describedby="loteAyuda" list="dlLotes">
-                        <p class="ayuda" id="loteAyuda">Lo que registres desde este dispositivo queda en este lote. Déjalo vacío si no aplica.</p>
+                        <p class="ayuda" id="loteAyuda">Es el nombre del grupo con el que llegaron. Lo que registres desde este dispositivo queda en él.</p>
                     </div>
-                    <div class="field" id="rVersionCampo"></div>
                 </div>
+                <details class="rc-avanz">
+                    <summary>Opciones avanzadas</summary>
+                    <div class="field" id="rVersionCampo"></div>
+                </details>
             </div>
             <div class="rc-lote" id="rLotePanel" data-escribe hidden></div>
-            <div class="rc-lote rr" id="rRango" data-escribe hidden aria-labelledby="rrT">
-                <h2 id="rrT">Rango de Caiquén 212</h2>
-                <p class="ayuda">Indica cuántos Caiquén llegaron y teclea la serie de los que sí la traen. Los que no traen, déjalos vacíos: reciben la siguiente serie libre (00002, 00003…). Luego se emparejan con su tarjeta en Emparejar.</p>
-                <div class="rr-campos">
-                    <div class="field">
-                        <label for="rrN">Cuántos llegaron</label>
-                        <input class="input mono" id="rrN" type="number" min="1" max="200" inputmode="numeric" placeholder="15">
-                    </div>
-                    <div class="rr-bot"><button class="btn" type="button" id="rrGen">Generar filas</button></div>
-                    <div class="field">
-                        <label for="rrFw">Firmware <span class="opcional">(opcional)</span></label>
-                        <input class="input mono" id="rrFw" type="text" maxlength="40" autocomplete="off" spellcheck="false">
-                    </div>
-                </div>
-                <p class="ayuda" id="rrAy" aria-live="polite"></p>
-                <div class="rr-tabla" id="rrTabla"></div>
-                <div class="rr-acc">
-                    <span class="rr-res mono" id="rrRes" aria-live="polite"></span>
-                    <button class="btn btn-primary" type="button" id="rrRevisar" disabled>Revisar</button>
-                </div>
-                <div class="rr-vista" id="rrVista" aria-live="polite"></div>
-            </div>
 
             <div class="cam-slot" data-escribe>
                 <!-- visor de cámara compartido: caiquen.js lo mueve a la pestaña activa -->
@@ -126,7 +131,7 @@
                         <div class="apagada" id="apagada">
                             <svg class="ico-cam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2"/></svg>
                             <p class="t">Cámara apagada</p>
-                            <p class="s" id="camPista">Apunta al código QR de la placa.</p>
+                            <p class="s" id="camPista">Apunta al código QR de la ECUMATICS.</p>
                         </div>
                     </div>
                     <button class="btn btn-primary btn-cam" type="button" id="bCam" aria-controls="marcoCam" aria-pressed="false">
@@ -138,29 +143,8 @@
             <div class="lado">
                 <div class="hoy" id="rHoy" aria-live="polite">
                     <span class="hoy-n mono" id="rHoyN">–</span>
-                    <span class="hoy-t">recibidas hoy</span>
+                    <span class="hoy-t">ECUMATICS recibidas hoy</span>
                 </div>
-
-                <section class="r212" id="r212" aria-labelledby="t212" data-escribe>
-                    <h2 id="t212">Caiquén 212</h2>
-                    <p class="ayuda" id="r212Pasos">1. Escanea o escribe la tarjeta ECUMATICS. 2. Teclea la serie de 5 dígitos del Caiquén 212, o marca que no trae serie.</p>
-                    <div class="cqep-sel" id="r212Sel" aria-live="polite"></div>
-                    <div class="field">
-                        <label for="r212Serie">Serie del Caiquén 212</label>
-                        <div class="man-fila">
-                            <input class="input mono" id="r212Serie" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off" aria-describedby="r212Ay">
-                            <button class="btn" type="button" id="r212Sin">No trae serie</button>
-                        </div>
-                        <p class="ayuda" id="r212Ay">Los 5 dígitos impresos. Enter para registrar.</p>
-                    </div>
-                    <div class="field">
-                        <label for="r212Fw">Firmware del Caiquén 212 <span class="opcional">(opcional)</span></label>
-                        <input class="input mono" id="r212Fw" type="text" maxlength="40" autocomplete="off" spellcheck="false">
-                    </div>
-                    <label class="cqep-chk"><input type="checkbox" id="r212Imp" checked>Imprimir etiqueta al registrar</label>
-                    <p class="estado r212-msg" id="r212Msg" role="status" aria-live="polite" hidden></p>
-                    <div><button class="btn btn-primary" type="button" id="r212Ok" disabled><i class="svg-slot" data-i="link"></i>Registrar pareja</button></div>
-                </section>
 
                 <section class="ultimo" id="ultimo" aria-labelledby="tUlt" data-vacio="1">
                     <div class="ult-cab">
@@ -168,7 +152,7 @@
                         <span class="origen" id="uOrigen"></span>
                     </div>
                     <p class="codigo" id="uCodigo" aria-live="polite">Aún no hay lecturas</p>
-                    <p class="estado" id="uEstado" role="status" hidden></p>
+                    <p class="estado" id="uEstado" role="status" aria-live="polite" hidden></p>
                     <div class="ult-pie">
                         <span class="hora mono" id="uHora"></span>
                         <button class="btn" type="button" id="bCopiar" disabled><i class="svg-slot" data-i="paste"></i>Copiar código</button>
@@ -182,7 +166,7 @@
                             <input class="input mono" id="manCod" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="300" enterkeyhint="done" aria-describedby="manAyuda">
                             <button class="btn" type="submit" id="bManual">Añadir</button>
                         </div>
-                        <p class="ayuda" id="manAyuda">Si el QR está dañado, teclea la serie impresa (ej. 0004, se toma con la versión elegida arriba) o el código completo, o usa un lector USB con este campo enfocado.</p>
+                        <p class="ayuda" id="manAyuda">Si el QR está dañado, teclea la serie impresa (ej. 0004; se toma con la versión de «Opciones avanzadas») o el código completo, o usa un lector USB con este campo enfocado.</p>
                     </div>
                 </form>
 
@@ -197,50 +181,122 @@
             </div>
         </section>
 
-        <!-- ============================================================ EMPAREJAR (v1.4.124) -->
+        <!-- ============================================================ RECIBIR CAIQUÉN 212 (v1.4.136) -->
+        <section class="vista pag pag-ancha" id="v-recibir212" data-vista="recibir212" aria-labelledby="tRecibir212" hidden>
+            <h1 class="sr-only" id="tRecibir212" tabindex="-1">Recibir Caiquén 212</h1>
+            <nav class="rc-hermanas" aria-label="Qué vas a recibir">
+                <a href="#recibir">Recibir ECUMATICS</a>
+                <a href="#recibir212" aria-current="page">Recibir Caiquén 212</a>
+            </nav>
+            <p class="solo-lectura" hidden>Tu rol es de consulta: no puedes registrar Caiquén 212.</p>
+            <div class="rc-config" data-escribe>
+                <p class="r2-sig" id="r2Sig" aria-live="polite">Siguiente serie asignada por TQT: <b class="mono" id="r2SigN">…</b></p>
+                <div class="rc-segs">
+                    <div class="rc-seg-g" role="group" aria-labelledby="r2ModoT">
+                        <span class="rc-seg-t" id="r2ModoT">Cómo los registras</span>
+                        <div class="rc-seg">
+                            <button type="button" class="rc-op" data-modo="cantidad" aria-pressed="true">Por cantidad</button>
+                            <button type="button" class="rc-op" data-modo="lista" aria-pressed="false">Pegar lista</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="rc-campos">
+                    <div class="field">
+                        <label for="r2Lote">Lote de recepción <span class="opcional">(opcional)</span></label>
+                        <input class="input" id="r2Lote" type="text" autocomplete="off" maxlength="60" placeholder="Ej. Marzo 2026" list="dlLotes">
+                    </div>
+                    <div class="field">
+                        <label for="r2Fw">Firmware del Caiquén 212 <span class="opcional">(opcional)</span></label>
+                        <input class="input mono" id="r2Fw" type="text" maxlength="40" autocomplete="off" spellcheck="false" list="dlFirmwares">
+                    </div>
+                </div>
+            </div>
+            <div class="rr" id="r2Cantidad" data-escribe aria-labelledby="r2CantT">
+                <h2 id="r2CantT">Por cantidad</h2>
+                <p class="ayuda">Indica cuántos Caiquén 212 llegaron. Teclea la serie de 5 dígitos de los que la traen; a los que no, márcalos «No trae serie» y TQT les asigna la siguiente (X00001, X00002…).</p>
+                <div class="rr-campos">
+                    <div class="field">
+                        <label for="r2N">Cuántos llegaron</label>
+                        <input class="input mono" id="r2N" type="number" min="1" max="1000" inputmode="numeric" placeholder="15">
+                    </div>
+                    <div class="rr-bot"><button class="btn" type="button" id="r2Gen">Generar filas</button></div>
+                </div>
+                <div class="rr-tabla" id="r2Tabla"></div>
+                <p class="rr-res mono" id="r2Res" aria-live="polite"></p>
+            </div>
+            <div class="rr" id="r2Lista" data-escribe aria-labelledby="r2ListT" hidden>
+                <h2 id="r2ListT">Pegar lista</h2>
+                <div class="field">
+                    <label for="r2Ta">Series del Caiquén 212 (una por línea)</label>
+                    <textarea class="input mono lt-ta" id="r2Ta" rows="8" spellcheck="false" autocomplete="off" aria-describedby="r2TaAy"></textarea>
+                    <p class="ayuda" id="r2TaAy">Una serie de 5 dígitos por línea. Escribe - (guion) en las que no traen serie. Las líneas que empiezan con # se ignoran.</p>
+                </div>
+            </div>
+            <div class="rr-acc" data-escribe>
+                <p class="ayuda" id="r2Ay" role="status" aria-live="polite"></p>
+                <button class="btn btn-primary" type="button" id="r2Revisar" disabled>Revisar</button>
+            </div>
+            <div class="rr-vista" id="r2Vista" aria-live="polite"></div>
+        </section>
+
+        <!-- ============================================================ EMPAREJAR (v1.4.136: guiado) -->
         <section class="vista pag pag-ancha" id="v-emparejar" data-vista="emparejar" aria-labelledby="tEmparejar" hidden>
             <div class="inv-cab">
-                <h1 id="tEmparejar" tabindex="-1">Emparejar con Caiquén 212</h1>
+                <h1 id="tEmparejar" tabindex="-1">Emparejar ECUMATICS con Caiquén 212</h1>
                 <span class="inv-cuenta" id="cqEpCuenta" aria-live="polite"></span>
             </div>
             <p class="solo-lectura" hidden>Tu rol es de consulta: ves las parejas, pero no puedes emparejar, reimprimir ni deshacer.</p>
             <div class="cam-slot"></div>
             <div id="cqEpError"></div>
             <div id="cqEpCuerpo">
+                <p class="cqep-listo" id="cqEpListo" role="status" aria-live="polite" hidden></p>
                 <div class="cqep-caja">
-                    <div class="field">
-                        <label for="cqEpCod">Tarjeta ECUMATICS</label>
-                        <form class="cqep-form" id="cqEpForm" autocomplete="off">
-                            <input class="input mono" id="cqEpCod" type="text" maxlength="200" placeholder="Escanea el QR (ECUMATICS_V11_0001)" data-escribe>
-                            <button class="btn" type="submit" data-escribe><i class="svg-slot" data-i="plus"></i>Agregar</button>
-                        </form>
-                        <label class="sr-only" for="cqEpLista">Elegir una tarjeta sin pareja</label>
-                        <select class="input" id="cqEpLista" data-escribe></select>
-                        <div class="cqep-sel" id="cqEpSel" aria-live="polite"></div>
-                    </div>
-                    <div class="field">
-                        <label for="cqEpSerie">Número de serie del Caiquén 212</label>
-                        <input class="input mono" id="cqEpSerie" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off" aria-describedby="cqEpSerieAy" data-escribe>
-                        <p class="ayuda" id="cqEpSerieAy"></p>
-                    </div>
-                    <div class="field">
-                        <label for="cqEpFw">Firmware del Caiquén 212 <span class="opcional">(opcional)</span></label>
-                        <input class="input mono" id="cqEpFw" type="text" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="cqEpFwAy" data-escribe>
-                        <p class="ayuda" id="cqEpFwAy">Versión que trae el Caiquén (por ejemplo 2.1.0). Puedes ponerla o cambiarla después.</p>
-                    </div>
-                    <label class="cqep-chk"><input type="checkbox" id="cqEpImp" checked data-escribe>Imprimir etiqueta al emparejar</label>
+                    <section class="cqep-paso" aria-labelledby="cqEpP1">
+                        <h2 id="cqEpP1"><span class="cqep-n" aria-hidden="true">1</span>ECUMATICS</h2>
+                        <div class="field">
+                            <label for="cqEpCod">Escanea o escribe la ECUMATICS</label>
+                            <form class="cqep-form" id="cqEpForm" autocomplete="off">
+                                <input class="input mono" id="cqEpCod" type="text" maxlength="200" placeholder="ECUMATICS_V11_0001" data-escribe>
+                                <button class="btn" type="submit" data-escribe>Usar</button>
+                            </form>
+                            <div class="cqep-sel" id="cqEpSel" aria-live="polite"></div>
+                        </div>
+                        <div class="field">
+                            <label for="cqEpBuscaT">O elige una ECUMATICS sin pareja <span class="cuenta mono" id="cqEpTarjN"></span></label>
+                            <input class="input cqep-busca" id="cqEpBuscaT" type="search" placeholder="Buscar por nombre" autocomplete="off" data-escribe>
+                            <div id="cqEpTarjs"></div>
+                        </div>
+                    </section>
+                    <section class="cqep-paso" aria-labelledby="cqEpP2">
+                        <h2 id="cqEpP2"><span class="cqep-n" aria-hidden="true">2</span>Caiquén 212</h2>
+                        <div class="field">
+                            <label for="cqEpSerie">Serie del Caiquén 212 (5 dígitos impresos)</label>
+                            <div class="man-fila">
+                                <input class="input mono" id="cqEpSerie" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off" aria-describedby="cqEpSerieAy" data-escribe>
+                                <button class="btn" type="button" id="cqEpSin" aria-pressed="false" data-escribe>No trae serie</button>
+                            </div>
+                            <p class="ayuda" id="cqEpSerieAy"></p>
+                        </div>
+                        <div class="field">
+                            <label for="cqEpFw">Firmware del Caiquén 212 <span class="opcional">(opcional)</span></label>
+                            <input class="input mono" id="cqEpFw" type="text" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="cqEpFwAy" data-escribe>
+                            <p class="ayuda" id="cqEpFwAy">Versión que trae el Caiquén 212 (por ejemplo 2.1.0). Puedes ponerla o cambiarla después.</p>
+                        </div>
+                    </section>
+                    <label class="cqep-chk"><input type="checkbox" id="cqEpAlta" data-escribe>Registrar la ECUMATICS si no existe</label>
+                    <label class="cqep-chk"><input type="checkbox" id="cqEpImp" checked data-escribe>Imprimir la etiqueta al emparejar</label>
                     <p class="cqep-dymo" id="cqEpDymo" role="status"></p>
-                    <p class="cqep-msg" id="cqEpMsg" role="status" aria-live="polite"></p>
-                    <div><button class="btn btn-primary" type="button" id="cqEpOk" disabled data-escribe><i class="svg-slot" data-i="link"></i>Emparejar</button></div>
+                    <p class="cqep-msg" id="cqEpMsg" aria-live="polite"></p>
+                    <div><button class="btn btn-primary" type="button" id="cqEpOk" disabled data-escribe><i class="svg-slot" data-i="link"></i><span id="cqEpOkT">Emparejar e imprimir etiqueta</span></button></div>
                 </div>
-                <details class="cqep-pegar" data-escribe><summary>Pegar lote de parejas</summary><div id="cqEpLote"></div></details>
                 <section class="cqep-sec" aria-labelledby="cqEpSueT"><h2 id="cqEpSueT">Caiquén 212 sin tarjeta <span class="inv-cuenta" id="cqEpSueN"></span></h2>
-                    <p class="ayuda">Recibidos sin tarjeta. Al emparejarlos con su tarjeta (teclea esta misma serie arriba) salen de esta lista.</p>
+                    <p class="ayuda" id="cqEpSueAy">Recibidos sin su ECUMATICS. Elige primero la ECUMATICS (paso 1) y pulsa «Emparejar» en la fila del Caiquén 212.</p>
                     <div id="cqEpSueltos"></div>
                 </section>
+                <details class="cqep-pegar" data-escribe><summary>Pegar lista de parejas</summary><div id="cqEpLote"></div></details>
                 <section class="cqep-sec" aria-labelledby="cqEpParT"><h2 id="cqEpParT">Parejas</h2>
-                    <label class="sr-only" for="cqEpBusca">Buscar pareja</label>
-                    <input class="input cqep-busca" id="cqEpBusca" type="search" placeholder="Buscar serie o tarjeta" autocomplete="off">
+                    <label for="cqEpBusca" class="cqep-lbl">Buscar pareja</label>
+                    <input class="input cqep-busca" id="cqEpBusca" type="search" placeholder="Serie o ECUMATICS" autocomplete="off">
                     <div id="cqEpPar"></div>
                 </section>
             </div>
@@ -248,15 +304,15 @@
 
         <!-- ============================================================ PROGRAMAR -->
         <section class="vista pag" id="v-programar" data-vista="programar" aria-labelledby="tProgramar" hidden>
-            <h1 class="sr-only" id="tProgramar" tabindex="-1">Programar placas Caiquén</h1>
-            <p class="solo-lectura" hidden>Tu rol es de consulta: no puedes guardar firmware ni marcar fallas. Usa Consultar para ver cada placa.</p>
+            <h1 class="sr-only" id="tProgramar" tabindex="-1">Programar ECUMATICS</h1>
+            <p class="solo-lectura" hidden>Tu rol es de consulta: no puedes guardar firmware ni marcar fallas. Usa Consultar para ver cada ECUMATICS.</p>
             <div class="cam-slot" data-escribe></div>
             <div class="lado" id="pLado" data-escribe></div>
         </section>
 
         <!-- ============================================================ CONSULTAR -->
         <section class="vista pag" id="v-consultar" data-vista="consultar" aria-labelledby="tConsultar" hidden>
-            <h1 class="sr-only" id="tConsultar" tabindex="-1">Consultar una placa Caiquén</h1>
+            <h1 class="sr-only" id="tConsultar" tabindex="-1">Consultar una ECUMATICS</h1>
             <div class="cam-slot"></div>
             <div class="lado" id="cLado"></div>
         </section>
@@ -269,7 +325,7 @@
                 <span class="espacio"></span>
                 <button class="btn btn-primary" type="button" id="bAlta" data-escribe><i class="svg-slot" data-i="plus"></i>Dar de alta</button>
             </div>
-            <p class="solo-lectura" hidden>Tu rol es de consulta: ves todo el inventario, pero no puedes editar, mover ni eliminar placas.</p>
+            <p class="solo-lectura" hidden>Tu rol es de consulta: ves todo el inventario, pero no puedes editar, mover ni eliminar ECUMATICS.</p>
             <div id="iCuerpo"></div>
         </section>
         <!-- ============================================================ DASHBOARD -->
@@ -286,10 +342,10 @@
         <!-- ============================================================ LOTES -->
         <section class="vista pag pag-ancha" id="v-lotes" data-vista="lotes" aria-labelledby="tLotes" hidden>
             <div class="inv-cab">
-                <h1 id="tLotes" tabindex="-1">Lotes</h1>
+                <h1 id="tLotes" tabindex="-1">Lotes de recepción</h1>
                 <span class="inv-cuenta" id="lCuenta" aria-live="polite"></span>
             </div>
-            <p class="solo-lectura" hidden>Tu rol es de consulta: ves los lotes y sus placas, pero no puedes renombrarlos.</p>
+            <p class="solo-lectura" hidden>Tu rol es de consulta: ves los lotes de recepción y sus ECUMATICS, pero no puedes renombrarlos.</p>
             <div id="lCuerpo"></div>
         </section>
 
@@ -338,20 +394,22 @@
 <script src="/static/js/visor.js?v=1344"></script>
 <script src="/static/js/ws_client.js?v=1316"></script>
 <script src="/static/js/qrcode-generator.js?v=1316"></script>
-<script src="/static/js/caiquen.js?v=2"></script>
-<script src="/static/js/caiquen_lote.js?v=3"></script>
-<script src="/static/js/caiquen_recibir.js?v=4"></script>
-<script src="/static/js/caiquen_programar.js?v=2"></script>
-<script src="/static/js/caiquen_consultar.js?v=2"></script>
-<script src="/static/js/caiquen_inventario.js?v=3"></script>
-<script src="/static/js/caiquen_emparejar.js?v=3"></script>
-<script src="/static/js/caiquen_dashboard.js?v=1"></script>
-<script src="/static/js/caiquen_lotes.js?v=1"></script>
-<script src="/static/js/caiquen_movimientos.js?v=1"></script>
-<script src="/static/js/caiquen_excel.js?v=2"></script>
+<script src="/static/js/caiquen.js?v=4"></script>
+<script src="/static/js/caiquen_lote.js?v=5"></script>
+<script src="/static/js/caiquen_recibir.js?v=5"></script>
+    <script src="/static/js/caiquen_recibir212.js?v=1"></script>
+<script src="/static/js/caiquen_programar.js?v=3"></script>
+<script src="/static/js/caiquen_consultar.js?v=3"></script>
+<script src="/static/js/caiquen_inventario.js?v=4"></script>
+<script src="/static/js/caiquen_emparejar.js?v=5"></script>
+<script src="/static/js/caiquen_dashboard.js?v=2"></script>
+<script src="/static/js/caiquen_lotes.js?v=2"></script>
+<script src="/static/js/caiquen_movimientos.js?v=3"></script>
+<script src="/static/js/caiquen_excel.js?v=3"></script>
 <script src="/static/js/costeo.js?v=2" data-ns="CQ" data-base="/api/caiquen/costos"></script>
 <script src="/static/js/solicitud_materiales.js?v=1"></script>
 <script src="/static/js/materiales.js?v=2" data-ns="CQ" data-base="/api/caiquen/materiales" data-evento="caiquen:cambio" data-plan="1"></script>
-<script src="/static/js/caiquen_escaner.js?v=1"></script>
+<script src="/static/js/caiquen_escaner.js?v=2"></script>
+<script src="/static/js/caiquen_flujo.js?v=2"></script>
 </body>
 </html>

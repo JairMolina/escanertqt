@@ -170,7 +170,7 @@ def _evento(c: sqlite3.Connection, pcb_id: Optional[int], nombre: str, accion: s
 def _fila(c: sqlite3.Connection, pcb_id: int) -> Dict[str, Any]:
     r = c.execute("SELECT * FROM caiquen_pcb WHERE id = ?", (pcb_id,)).fetchone()
     if not r:
-        raise NoEncontrada(f"Placa Caiquén con ID {pcb_id} no encontrada.")
+        raise NoEncontrada(f"ECUMATICS con ID {pcb_id} no encontrada.")
     return _con_etiqueta(dict(r))
 
 
@@ -203,9 +203,9 @@ def _aplicar_firmware(c: sqlite3.Connection, fila: Dict[str, Any], firmware: Opt
 # ============================================================================
 # Operaciones
 # ============================================================================
-MAX_LINEAS_TARJETAS = 500
+MAX_LINEAS_TARJETAS = 1000
 MAX_LINEA = 120
-MAX_TEXTO_LOTE = 60000
+MAX_TEXTO_LOTE = 150000
 _AJENOS = (
     (parse_sigfox, "es una placa Skudo Sigfox: regístrala en el módulo Skudo Sigfox."),
     (parse_speedlocker, "es una placa SpeedLocker: regístrala en el módulo SpeedLocker."),
@@ -236,7 +236,7 @@ def _motivo_invalido(codigo: str, version: Optional[str] = None) -> str:
             return f"{r['nombre']} {texto}"
     if _SOLO_SERIE.fullmatch(raw) and not version:
         return f"'{raw[:40]}' es solo la serie: indica la versión (p. ej. V11) o escribe el QR completo."
-    return f"'{(codigo or '')[:40]}' no es un QR de placa Caiquén (ej. ECUMATICS_V11_0001)."
+    return f"'{(codigo or '')[:40]}' no es un QR de ECUMATICS (ej. ECUMATICS_V11_0001)."
 
 
 def _alta(c: sqlite3.Connection, p: Dict[str, str], codigo: str, lote: str, operador: Optional[str], detalle: str) -> Dict[str, Any]:
@@ -386,7 +386,7 @@ def por_codigo(codigo: str, version: Optional[str] = None) -> Dict[str, Any]:
     """QR, 'CQ-V1-0001' o solo la serie ('1' => V1, VERSION_CAIQUEN) -> {pcb, eventos}."""
     nombre = _nombre_de_codigo(codigo, version)
     if not nombre:
-        raise NoEncontrada(f"'{(codigo or '')[:40]}' no corresponde a una placa Caiquén.")
+        raise NoEncontrada(f"'{(codigo or '')[:40]}' no corresponde a una ECUMATICS.")
     _asegurar()
     with db.get_db() as c:
         r = c.execute("SELECT * FROM caiquen_pcb WHERE nombre = ?", (nombre,)).fetchone()
@@ -458,7 +458,7 @@ def _sin_pareja(c: sqlite3.Connection, ids: List[int]) -> None:
     x = c.execute(f"SELECT b.nombre, p.serie FROM caiquen_parejas p JOIN caiquen_pcb b ON b.id = p.pcb_id "
                   f"WHERE p.pcb_id IN ({','.join('?' * len(ids))}) LIMIT 1", ids).fetchone()
     if x:
-        raise Duplicada(f"La placa {x['nombre']} está emparejada con el Caiquén {x['serie']}; deshaz la pareja antes de eliminarla.")
+        raise Duplicada(f"La ECUMATICS {ecumatics(x['nombre'])} está emparejada con el Caiquén {x['serie']}; deshaz la pareja antes de eliminarla.")
 
 
 def eliminar(pcb_id: int, operador: Optional[str] = None) -> Dict[str, Any]:
@@ -467,7 +467,7 @@ def eliminar(pcb_id: int, operador: Optional[str] = None) -> Dict[str, Any]:
         fila = _fila(c, pcb_id)
         _sin_pareja(c, [pcb_id])
         c.execute("DELETE FROM caiquen_pcb WHERE id = ?", (pcb_id,))
-        _evento(c, pcb_id, fila["nombre"], "ELIMINADA", "Placa eliminada", operador)
+        _evento(c, pcb_id, fila["nombre"], "ELIMINADA", "ECUMATICS eliminada", operador)
     return {"ok": True}
 
 
@@ -477,7 +477,7 @@ def masa(ids: List[int], accion: str, valor: Optional[str] = None, operador: Opt
         raise Invalida(f"Acción inválida: '{accion}'. Usa {', '.join(ACCIONES_MASA)}.")
     ids = list(dict.fromkeys(int(i) for i in ids))
     if not ids:
-        raise Invalida("Selecciona al menos una placa.")
+        raise Invalida("Selecciona al menos una ECUMATICS.")
     if accion == "version":
         valor = normalizar_version(valor)
     elif accion == "estado":
@@ -491,7 +491,7 @@ def masa(ids: List[int], accion: str, valor: Optional[str] = None, operador: Opt
         filas = [dict(r) for r in c.execute(f"SELECT * FROM caiquen_pcb WHERE id IN ({','.join('?' * len(ids))})", ids)]
         faltan = sorted(set(ids) - {f["id"] for f in filas})
         if faltan:
-            raise NoEncontrada(f"Placas Caiquén no encontradas: {', '.join(map(str, faltan[:20]))}.")
+            raise NoEncontrada(f"ECUMATICS no encontradas: {', '.join(map(str, faltan[:20]))}.")
         if accion == "version":
             nombres = [nombre_canonico(valor, f["serie"]) for f in filas]
             repetidos = {n for n in nombres if nombres.count(n) > 1}
@@ -540,11 +540,17 @@ def resumen() -> Dict[str, Any]:
         lotes = [{"lote": r[0], "n": r[1]} for r in
                  c.execute("SELECT lote, COUNT(*) FROM caiquen_pcb GROUP BY lote ORDER BY lote")]
         hoy = c.execute("SELECT COUNT(*) FROM caiquen_pcb WHERE date(recibida_en) = date('now','localtime')").fetchone()[0]
+        # v1.4.136: pendientes del flujo (alimentan la vista Inicio)
+        parejas_sin_imprimir = c.execute("SELECT COUNT(*) FROM caiquen_parejas WHERE impresa_en IS NULL OR impresa_en = ''").fetchone()[0]
+        sin_firmware = c.execute("SELECT COUNT(*) FROM caiquen_pcb WHERE estado = 'RECIBIDA' AND (firmware IS NULL OR firmware = '')").fetchone()[0]
+        sin_pareja = c.execute("SELECT COUNT(*) FROM caiquen_pcb WHERE id NOT IN (SELECT pcb_id FROM caiquen_parejas) AND estado <> 'BAJA'").fetchone()[0]
         actividad = _actividad(c, 14)
         ultimos = [_evento_visible(dict(r)) for r in c.execute(f"SELECT {_COLS_EVENTO} FROM caiquen_eventos ORDER BY id DESC LIMIT 8")]
     return {"total": total, "por_estado": por_estado, "versiones": versiones, "firmwares": firmwares,
             "lotes": lotes, "hoy": hoy, "actividad": actividad, "ultimos": ultimos,
-            "c212": {"total": c212_emp + c212_sin, "emparejados": c212_emp, "sin_tarjeta": c212_sin}}
+            "c212": {"total": c212_emp + c212_sin, "emparejados": c212_emp, "sin_tarjeta": c212_sin},
+            "parejas_sin_imprimir": parejas_sin_imprimir, "sin_firmware": sin_firmware, "sin_pareja": sin_pareja,
+            "sueltos_212": c212_sin}
 
 
 # ============================================================================
@@ -581,7 +587,7 @@ def eventos(accion: Optional[str] = None, q: Optional[str] = None, desde: Option
     where: List[str] = []
     args: List[Any] = []
     if accion:
-        where.append("accion = ?"); args.append(accion.strip().upper())
+        where.append("UPPER(accion) = ?"); args.append(accion.strip().upper())
     if q and q.strip():
         patron = f"%{q.strip()}%"
         where.append("(nombre LIKE ? OR detalle LIKE ? OR IFNULL(operador,'') LIKE ?)"); args += [patron] * 3
@@ -626,12 +632,14 @@ def renombrar_lote(de: str, a: str, operador: Optional[str] = None) -> Dict[str,
 COLUMNAS_XLSX = [("Tarjeta ECUMATICS", 22), ("Hardware", 10), ("Serie", 8), ("Firmware", 16), ("Estado", 12), ("Lote", 20),
                  ("Nota", 30), ("Operador", 26), ("Recibida", 20), ("Programada", 20),
                  ("Caiquén 212 (serie)", 18), ("FW Caiquén 212", 16)]   # v1.4.129: pareja Caiquén 212
+COLUMNAS_PAREJAS = [("Tarjeta ECUMATICS", 24), ("Serie Caiquén 212", 18), ("Origen de la serie", 20), ("FW Caiquén 212", 16),
+                    ("Lote", 20), ("Creada", 20), ("Impresa", 20)]   # v1.4.136
 COLUMNAS_MOV = [("Fecha", 20), ("Tarjeta ECUMATICS", 22), ("Acción", 12), ("Detalle", 40), ("Operador", 26)]
 
 
 def exportar_xlsx(q: Optional[str] = None, estado: Optional[str] = None, version: Optional[str] = None,
                   firmware: Optional[str] = None, lote: Optional[str] = None) -> bytes:
-    """Libro con hoja «Placas» (mismos filtros que la lista) y hoja «Movimientos» (últimos 2000 eventos)."""
+    """Libro con hoja «Placas» (ECUMATICS, mismos filtros que la lista), «Movimientos» (últimos 2000 eventos) y «Parejas» (ECUMATICS + Caiquén 212)."""
     import io
     from openpyxl import Workbook
     from openpyxl.styles import Font
@@ -643,6 +651,12 @@ def exportar_xlsx(q: Optional[str] = None, estado: Optional[str] = None, version
     caiquen_parejas.asegurar()
     with db.get_db() as c:
         par = {r["pcb_id"]: (r["serie"], r["fw"] or "") for r in c.execute("SELECT pcb_id, serie, fw FROM caiquen_parejas")}
+        filas_par = [[ecumatics(r["nombre"]), r["serie"], "Asignada por TQT" if r["serie_origen"] == "interna" else "De fábrica",
+                      r["fw"] or "", r["lote"] or "", r["creada"] or "", r["impresa_en"] or ""]
+                     for r in c.execute(
+                         "SELECT b.nombre, p.serie, p.serie_origen, p.fw, COALESCE(NULLIF(p.lote,''), b.lote, '') AS lote, "
+                         "datetime(p.creado_en,'localtime') AS creada, p.impresa_en "
+                         "FROM caiquen_parejas p JOIN caiquen_pcb b ON b.id = p.pcb_id ORDER BY p.id")]
     def _texto_plano(fila_xl) -> None:   # sin fórmulas: un texto que empieza con = se guarda como texto, tal cual
         for celda in fila_xl:
             if isinstance(celda.value, str) and celda.value[:1] == "=":
@@ -654,7 +668,8 @@ def exportar_xlsx(q: Optional[str] = None, estado: Optional[str] = None, version
                                   p["nota"], p["operador"] or "", p["recibida_en"], p["programada_en"] or "",
                                   *par.get(p["id"], ("", ""))] for p in placas]),
              (wb.create_sheet("Movimientos"), COLUMNAS_MOV,
-              [[e["creado_en"], e["etiqueta"], e["accion"], e["detalle"], e["operador"] or ""] for e in movs])]
+              [[e["creado_en"], e["etiqueta"], e["accion"], e["detalle"], e["operador"] or ""] for e in movs]),
+             (wb.create_sheet("Parejas"), COLUMNAS_PAREJAS, filas_par)]
     for hoja, columnas, filas in hojas:
         hoja.append([t for t, _ in columnas])
         for i, (_, ancho) in enumerate(columnas, start=1):

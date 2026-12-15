@@ -50,7 +50,7 @@ class TestCaiquenParejasFw(unittest.TestCase):
     def test_02_fw_invalido_y_sin_fw(self):
         pid = self.id["8842"]
         r = self.c.post("/api/caiquen/parejas", json={"pcb": f"#{pid}", "serie": "41842", "fw": "<script>"})
-        self.assertEqual(r.status_code, 400, r.text)
+        self.assertEqual(r.status_code, 422, r.text)
         self.assertIsNone(self.c.get(f"/api/caiquen/pcb/{pid}/pareja").json())   # no se guardó nada
         r = self.c.post("/api/caiquen/parejas", json={"pcb": f"#{pid}", "serie": "41842"})
         self.assertEqual((r.status_code, r.json()["fw"]), (201, None))
