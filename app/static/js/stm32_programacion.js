@@ -32,13 +32,26 @@ window.TQTSTM32 = function (host, ctx) {
     // v1.4.133: la R1 lleva STM32 + ESP32 (Bluetooth/OTA). «Actualizada» solo con los dos al día;
     // solo STM32 al día -> «Falta ESP32» (morado); solo ESP32 al día -> «Falta STM32» (azul).
     function r1State(st, esp32Fw, esp32Vig) {
-        if (K !== 'R1' || !esp32Vig || st.state === 'final' || st.state === 'unprogrammed') return st;
-        const espOk = !!esp32Fw && !newerVersion(esp32Vig, esp32Fw);
+        if (K !== 'R1' || st.state === 'final') return st;
+        if (!esp32Vig) return st.state === 'unprogrammed' ? st : Object.assign({}, st, { state: 'unknown' });
+        const espOk = /^\d+(\.\d+)*$/.test(esp32Fw || '') && !newerVersion(esp32Vig, esp32Fw);
         if (st.state === 'updated' && !espOk) return Object.assign({}, st, { state: 'need_esp32' });
-        if (st.state === 'outdated' && espOk) return Object.assign({}, st, { state: 'need_stm32' });
+        if ((st.state === 'outdated' || st.state === 'unprogrammed') && espOk) return Object.assign({}, st, { state: 'need_stm32' });
         return st;
     }
     const STATE_LABEL = { unprogrammed: 'Sin programar', outdated: 'Desactualizada', updated: 'Actualizada', unknown: 'FW por verificar', final: 'Finalizada', need_esp32: 'Falta ESP32', need_stm32: 'Falta STM32' };
+    function pcbCurrency(pcb, snapshot, items) {
+        const d = snapshot || pcb || {};
+        const st = r1State(firmwareState(d.firmware, d.hardware || d.version || pcb?.version,
+            items || (firmwareCatalogueKnown ? firmwareItems : []), d.finalizada ?? pcb?.tarjeta_finalizada), d.esp32_fw, d.esp32_vigente);
+        return d.current_unconfirmed && st.state !== 'final' ? Object.assign({}, st, { state: 'unknown' }) : st;
+    }
+    function pcbBadge(pcb, items) {
+        const d = observed?.pcb_id === pcb.id ? observed : pcb;
+        const { state, latest } = pcbCurrency(pcb, d, items);
+        const esp = K === 'R1' ? ' · ESP32: ' + (d.esp32_fw || 'sin registro') + ' (vigente ' + (d.esp32_vigente || 'por verificar') + ')' : '';
+        return h('span', { class: 'prog-r2-state', dataset: { s: state }, title: 'STM32 instalado: ' + (d.firmware || 'sin firmware') + ' · vigente: ' + (latest || '—') + esp }, STATE_LABEL[state]);
+    }
     const approveBtn = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => {
         const f = firmwareItems.find(x => x.id === selectedFirmware);
         if (!f || f.release_status !== 'beta' || busy) return;
@@ -73,27 +86,35 @@ window.TQTSTM32 = function (host, ctx) {
         luzState = k; luzExtra = extra || {};
         const actual = observed;
         const opt = station.selectedOptions[0];
-        const verified = actual?.source === 'verified_programming';
+        const otaVerified = actual?.source === 'verified_ota';
+        const verified = actual?.source === 'verified_programming' || otaVerified;
         const hasRecord = !!actual?.firmware;
         const unconfirmed = !!actual?.current_unconfirmed;
-        const currency = r1State(firmwareState(actual?.firmware, actual?.hardware || selectedPcb?.version, firmwareCatalogueKnown ? firmwareItems : [], actual?.finalizada), actual?.esp32_fw, actual?.esp32_vigente);
+        const currency = pcbCurrency(selectedPcb, actual);
         const outdated = currency.state === 'outdated' || currency.state === 'need_stm32';
         const espTxt = 'ESP32 ' + (actual?.esp32_fw || 'sin registro') + ', vigente ' + (actual?.esp32_vigente || '—');
-        const baseLabel = currency.state === 'need_esp32' ? 'Falta actualizar ESP32 (Bluetooth) · STM32 al día · ' + espTxt : currency.state === 'need_stm32' ? 'Falta actualizar STM32 · ESP32 al día' : currency.state === 'final' ? 'Tarjeta finalizada · ' + (verified ? 'última programación verificada' : 'último registrado') : unconfirmed ? 'Sin verificación actual' : outdated ? 'Desactualizada · ' + (verified ? 'última programación verificada' : 'último registrado') : verified ? 'Última programación verificada' : hasRecord ? 'Último registrado' : 'Sin verificar';
-        const colour = k === 'err' ? 'err' : busy ? 'warn' : (verified && !unconfirmed && currency.state === 'updated') || currency.state === 'final' ? 'ok' : hasRecord || unconfirmed ? 'warn' : 'bad';
+        const baseLabel = unconfirmed && currency.state !== 'final' ? 'Sin verificación actual' : currency.state === 'need_esp32' ? 'Falta actualizar ESP32 (Bluetooth) · STM32 al día · ' + espTxt : currency.state === 'need_stm32' ? 'Falta actualizar STM32 · ESP32 al día' : currency.state === 'final' ? 'Tarjeta finalizada · ' + (verified ? 'última programación verificada' : 'último registrado') : outdated ? 'Desactualizada · ' + (verified ? 'última programación verificada' : 'último registrado') : verified && currency.state === 'updated' && K === 'R1' ? 'Actualizada · STM32 y ESP32 al día' : verified ? 'Última programación verificada' : hasRecord ? 'Último registrado' : 'Sin verificar';
+        const colour = k === 'err' ? 'err' : busy ? 'warn' : (verified && !unconfirmed && currency.state === 'updated') || currency.state === 'final' ? 'ok' : hasRecord || unconfirmed || currency.state === 'need_stm32' ? 'warn' : 'bad';
         const date = actual?.verified_at ? new Date(actual.verified_at * 1000).toLocaleString('es-MX') : actual?.recorded_at || 'No disponible';
         window.TQTProgEstado.pintar(estadoBox, Object.assign({
             estado: colour, etiqueta: busy ? 'Programando · ' + baseLabel.toLowerCase() : baseLabel,
             conexion: 'Agente J-Link' + (opt && opt.value ? ' · ' + (opt.dataset.name || opt.textContent) + (opt.dataset.online === 'true' ? ' (conectado)' : ' (desconectado)') : ' · sin estación elegida')
         }, extra || {}, {
             fw: actual?.firmware || 'sin verificar', hw: actual?.hardware || '',
-            instalado: hasRecord ? actual.firmware : '', vigente: hasRecord ? currency.latest || '' : '',
-            firmwareLabel: verified ? 'Último FW verificado' : 'FW / HW registrados',
-            nombre: actual?.nombre || '', nombreLabel: verified ? 'Nombre en Flash verificada' : 'Nombre registrado',
+            instalado: hasRecord ? actual.firmware : '', vigente: currency.latest || '',
+            instaladoLabel: K === 'R1' ? 'STM32 instalado / vigente' : '',
+            esp32Versiones: K === 'R1' ? (actual?.esp32_fw || 'sin registro') + ' / ' + (actual?.esp32_vigente || 'por verificar') : '',
+            firmwareLabel: otaVerified ? 'Último FW verificado por OTA' : verified ? 'Último FW verificado' : 'FW / HW registrados',
+            nombre: actual?.nombre || '', nombreLabel: otaVerified ? 'Nombre confirmado por OTA' : verified ? 'Nombre en Flash verificada' : 'Nombre registrado',
             id_r: actual?.id_r || '', mac_r: actual?.mac_r || '', uid: actual?.uid || '',
-            origen: verified ? 'Lectura J-Link tras programar' : hasRecord ? 'Inventario; sin lectura del STM32' : 'Sin datos confirmados',
+            origen: otaVerified ? 'OTA; versión del STM32 confirmada tras reinicio' : verified ? 'Lectura J-Link tras programar' : hasRecord ? 'Inventario; sin lectura del STM32' : 'Sin datos confirmados',
+            last_jlink: otaVerified && actual?.last_jlink ? 'FW ' + actual.last_jlink.firmware + ' · ' + new Date(actual.last_jlink.verified_at * 1000).toLocaleString('es-MX') : '',
             fecha: date, nota: actual?.note || 'No se pudo consultar el estado registrado.'
         }));
+        if (selectedPcb) {
+            const oldBadge = list.querySelector('.prog-item[data-id="' + selectedPcb.id + '"] .prog-r2-state');
+            if (oldBadge) oldBadge.replaceWith(pcbBadge(selectedPcb));
+        }
     }
 
     const station = h('select', { class: 'input', id: ID + '-est' });
@@ -438,14 +459,9 @@ window.TQTSTM32 = function (host, ctx) {
         if (!alive || n !== listN) return;
         if (!r.ok) { list.replaceChildren(T.banner('bad', 'alert', r.error)); return; }
         // v1.4.19: estatus por tarjeta como en R2 (FW guardado vs. el más alto compatible con su HW)
-        const badge = p => {
-            const { state: s, latest: vig } = r1State(firmwareState(p.firmware, p.version, cat.ok ? cat.data.items : [], p.tarjeta_finalizada), p.esp32_fw, p.esp32_vigente);
-            const esp = K === 'R1' && p.esp32_vigente ? ' · ESP32: ' + (p.esp32_fw || 'sin registro') + ' (vigente ' + p.esp32_vigente + ')' : '';
-            return h('span', { class: 'prog-r2-state', dataset: { s }, title: 'STM32 instalado: ' + (p.firmware || 'sin firmware') + ' · vigente: ' + (vig || '—') + esp }, STATE_LABEL[s]);
-        };
         list.replaceChildren(...r.data.items.map(p => h('button', { class: 'prog-item', type: 'button', onclick: () => choose(p), disabled: busy,
             'aria-pressed': String(!!selectedPcb && selectedPcb.id === p.id), dataset: { id: p.id } },
-            T.tipoChip(K), h('span', { class: 'nm' }, p.nombre), badge(p), h('span', { class: 'dim' }, (p.id_tarjeta_num ? '#' + String(p.id_tarjeta_num).padStart(4, '0') : 'Suelta') + ' · ' + T.loteEtiqueta(p)))));
+            T.tipoChip(K), h('span', { class: 'nm' }, p.nombre), pcbBadge(p, cat.ok ? cat.data.items : []), h('span', { class: 'dim' }, (p.id_tarjeta_num ? '#' + String(p.id_tarjeta_num).padStart(4, '0') : 'Suelta') + ' · ' + T.loteEtiqueta(p)))));
         if (!r.data.items.length) list.append(T.empty('search', 'Sin coincidencias', 'También puedes cargar un QR o número con Buscar.'));
     }
     function markSel() { list.querySelectorAll('.prog-item').forEach(b => b.setAttribute('aria-pressed', String(!!selectedPcb && String(selectedPcb.id) === b.dataset.id))); }

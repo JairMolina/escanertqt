@@ -150,6 +150,34 @@ def preview(pcb_id, conn=None, firmware_id=None):
         return read(c)
 
 
+def _verified_stm_ota(c, pcb, hw):
+    """Last durable STM32 OTA confirmation; ESP32 updates and unfinished jobs are excluded."""
+    if not c.execute("SELECT 1 FROM sqlite_master WHERE name='esp32_ota_jobs'").fetchone():
+        return None
+    latest = None
+    for row in c.execute("SELECT id,created,payload,result FROM esp32_ota_jobs WHERE pcb=? AND state='verified'", (pcb['id'],)):
+        try:
+            payload = json.loads(row['payload'])
+            result = json.loads(row['result'] or '{}')
+            identity = payload['identity']
+            confirmed = result.get('verified_at', row['created'])
+            valid = (payload.get('target') == result.get('target') == 'stm32'
+                     and result.get('verified') is True
+                     and payload.get('pcb_id') == result['pcb']['id'] == pcb['id']
+                     and identity['nombre'].replace('_', '-') == pcb['nombre'].replace('_', '-')
+                     and identity['hw'] == payload['hw'] == hw
+                     and identity['fw'] == payload['fw'] == result['fw']
+                     and isinstance(identity['fw'], str) and identity['fw']
+                     and re.fullmatch(r'[a-f0-9]{64}', payload['transfer_sha256']) is not None
+                     and result['transfer_sha256'] == payload['transfer_sha256']
+                     and type(confirmed) in (int, float) and 0 < confirmed < time.time() + 86400)
+            if valid and (latest is None or confirmed > latest[0]):
+                latest = (confirmed, row, payload)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+    return latest
+
+
 def observed_state(pcb_id):
     """Historical evidence only. Does not read hardware or depend on the selected firmware."""
     init()
@@ -195,10 +223,21 @@ def observed_state(pcb_id):
                         nombre=identity.get('nombre'),id_r=identity.get('id_r'),mac_r=identity.get('mac_r'),
                         verified_at=row['updated'],job_id=row['id'],uid=result['uid'],
                         note='Última Flash verificada por lectura J-Link; no es una lectura en vivo ni de EEPROM.')
+        ota = _verified_stm_ota(c, p, hw) if p['tipo'] == 'R1' else None
+        if ota and ota[0] > (data['verified_at'] or 0):
+            confirmed, row, payload = ota
+            if verified:
+                data['last_jlink'] = {k: data[k] for k in ('firmware', 'hardware', 'nombre', 'id_r', 'mac_r', 'uid', 'job_id', 'verified_at')}
+            identity = payload['identity']
+            data.update(source='verified_ota', firmware=identity['fw'], hardware=identity['hw'],
+                        nombre=identity['nombre'], id_r=identity.get('id_r'), mac_r=identity.get('mac_r'),
+                        verified_at=confirmed, job_id=row['id'], uid=None,
+                        note='Última OTA del STM32 confirmada tras el reinicio; no es una lectura J-Link ni de EEPROM.')
         if attempts:
             last=attempts[0]
             data['last_attempt']=dict(id=last['id'],state=last['state'])
-            if last['id']!=data['job_id'] and last['state']!='queued':
+            newer_than_ota = data['source'] != 'verified_ota' or max(last['created'], last['updated']) > data['verified_at']
+            if last['id']!=data['job_id'] and last['state']!='queued' and newer_than_ota:
                 data['current_unconfirmed']=True
                 data['note']='Hay un intento posterior sin verificar: el contenido actual puede no coincidir con el último registro.'
         return data

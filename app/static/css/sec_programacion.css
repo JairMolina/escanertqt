@@ -111,3 +111,6 @@
 .prog-ble { margin-top: 8px; }
 .prog-pasos-ota { margin: 10px 0 6px; }
 .prog-ble-log { max-height: 180px; overflow: auto; }
+@media (max-width:599px) {
+    .prog-panel .btn, .prog-subetapas .btn { white-space:normal; overflow-wrap:anywhere; min-width:0; max-width:100%; }
+}

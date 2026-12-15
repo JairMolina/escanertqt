@@ -1,5 +1,13 @@
 # Historial de versiones — Escáner TQT
 
+## 1.4.140 — 2026-12-15 · R1: estado coherente de STM32 y ESP32
+
+- El panel reconoce la OTA verificada del STM32 posterior a una grabación J-Link. Antes podía mostrar el firmware J-Link antiguo mientras la lista ya usaba la versión registrada por OTA.
+- Lista y detalle comparten el cálculo de vigencia: «Falta ESP32», «Falta STM32» o «Actualizada · STM32 y ESP32 al día». Una versión ESP32 desconocida o un intento posterior sin confirmar no da un falso verde. Se conservan las excepciones de las tarjetas finalizadas.
+- Versiones instaladas/vigentes de ambos micros visibles por separado. La Flash J-Link anterior se conserva como historial, sin presentarla como lectura actual.
+- Las nuevas confirmaciones OTA guardan su fecha real; las anteriores se reconocen con la fecha del trabajo, sin migrar ni reescribir registros. Programación conserva los mismos agentes, firmware y protocolos.
+- Pruebas aisladas de J-Link→OTA, orden temporal, fallos posteriores y rechazo de evidencias incompatibles; Playwright escritorio/móvil con casos de ambos micros y regresión R3. Botones de Programación ajustan el texto a pantallas estrechas.
+
 ## 1.4.139 — 2026-12-15 · Caiquén: secciones desplegables y páginas cortas
 
 - Las secciones largas se pliegan con su título, que muestra un resumen (lote, firmware, totales). Lo que cada quien abre o cierra se recuerda en su dispositivo (`caiquen_plegar.js/.css`).

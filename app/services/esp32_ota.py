@@ -298,7 +298,7 @@ def finish_stm(identifier,info,operator):
             raise ValueError('El STM32 no confirmó la versión '+payload['fw']+' (responde «'+str(info.get('stm_fw') or '?')+'»); no se guardó el resultado.')
         updated=inv.guardar_programacion(pcb['id'],payload['mac'],payload['fw'],operator,conn=c)
         result=dict(verified=True,pcb=updated,fw=payload['fw'],previous_fw=payload.get('previous_fw',''),target='stm32',
-                    nombre_ble=info['nombre'],transfer_sha256=payload['transfer_sha256'])
+                    nombre_ble=info['nombre'],transfer_sha256=payload['transfer_sha256'],verified_at=time.time())
         c.execute("UPDATE esp32_ota_jobs SET state='verified',result=? WHERE id=?",(json.dumps(result),identifier))
         db.log_evento('STM32_OTA_VERIFICADA',None,None,f'{pcb["nombre"]}; STM32 FW {payload.get("previous_fw") or "?"} -> {payload["fw"]}; '
                       f'job={identifier}; sha={payload["transfer_sha256"]}',operator,conn=c)

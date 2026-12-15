@@ -178,6 +178,10 @@ class StmOtaTests(unittest.TestCase):
         done = ota.finish_stm(job['job_id'], info(self.pcb, self.key, self.mac, stm_fw='5.0'), OPER)
         self.assertTrue(done['verified'])
         self.assertEqual((done['fw'], done['previous_fw'], done['target']), ('5.0', '4.9', 'stm32'))
+        from app.services import stm32_programming
+        observed = stm32_programming.observed_state(self.pcb['id'])
+        self.assertEqual((observed['source'], observed['firmware']), ('verified_ota', '5.0'))
+        self.assertEqual(observed['verified_at'], done['verified_at'])
         pcb = inv.get_pcb(self.pcb['id'])
         self.assertEqual((pcb['firmware'], pcb['mac'].upper()), ('5.0', self.mac.upper()))
         # repetir el resultado devuelve lo mismo sin volver a escribir

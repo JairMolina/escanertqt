@@ -1,6 +1,7 @@
 import _aislamiento as iso
 import json
 import unittest
+import time
 from fastapi.testclient import TestClient
 from app.main import app
 from app.database import db,inventario as inv
@@ -59,6 +60,66 @@ class ObservedStateTests(unittest.TestCase):
         self.verify(self.queue(beta['id']))
         good=s.observed_state(self.pid)
         self.assertEqual(good['firmware'],'9.6');self.assertFalse(good['current_unconfirmed'])
+
+    def ota_record(self, *, state='verified', created=None, confirmed=None, change=None):
+        from app.services import esp32_ota
+        with db.transaction() as c:
+            esp32_ota.ensure(c)
+            pcb=inv.get_pcb(self.pid,conn=c)
+            identity=dict(nombre=pcb['nombre'].replace('-','_'),hw='3.0',fw='5.0',id_r='0040',mac_r='02:00:00:00:00:40')
+            payload=dict(target='stm32',pcb_id=self.pid,nombre=pcb['nombre'],hw='3.0',fw='5.0',identity=identity,transfer_sha256='a'*64)
+            result=dict(verified=True,target='stm32',fw='5.0',pcb={'id':self.pid},transfer_sha256='a'*64)
+            if confirmed is not None: result['verified_at']=confirmed
+            if change: change(payload,result)
+            identifier=iso.mac_unica().replace(':','')
+            c.execute('INSERT INTO esp32_ota_jobs VALUES(?,?,?,?,?,?,?,?)',
+                      (identifier,self.pid,'test-ota','verified' if state=='verified' else state,
+                       created if created is not None else time.time()+10,self.op,json.dumps(payload),json.dumps(result)))
+        return identifier
+
+    def test_newer_verified_ota_supersedes_old_jlink_but_keeps_history(self):
+        self.verify(self.queue())
+        before=s.observed_state(self.pid)
+        inv.set_firmware(self.pid,'5.0',self.op)
+        identifier=self.ota_record()
+        actual=s.observed_state(self.pid)
+        self.assertEqual(actual['firmware'],'5.0')
+        self.assertEqual(actual['source'],'verified_ota')
+        self.assertEqual(actual['job_id'],identifier)
+        self.assertFalse(actual['current_unconfirmed'])
+        self.assertIsNone(actual['uid'])
+        self.assertEqual(actual['last_jlink']['firmware'],before['firmware'])
+        self.assertEqual(actual['last_jlink']['uid'],before['uid'])
+        response=TestClient(app,base_url='https://testserver').get(f'/api/stm32/estado/{self.pid}')
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json()['firmware'],inv.get_pcb(self.pid)['firmware'])
+
+    def test_ota_uses_confirmation_time_and_later_failed_jlink_stays_uncertain(self):
+        self.verify(self.queue())
+        confirmed=time.time()+10
+        self.ota_record(created=time.time()-60,confirmed=confirmed)
+        self.assertEqual(s.observed_state(self.pid)['source'],'verified_ota')
+        job=self.queue()
+        with db.get_db() as c:
+            c.execute("UPDATE stm32_jobs SET state='failed',created=?,updated=? WHERE id=?",(confirmed+1,confirmed+2,job['id']))
+        actual=s.observed_state(self.pid)
+        self.assertEqual(actual['firmware'],'5.0')
+        self.assertTrue(actual['current_unconfirmed'])
+
+    def test_unconfirmed_corrupt_and_esp32_ota_never_replace_stm32_evidence(self):
+        self.verify(self.queue())
+        changes=[lambda p,r:p.update(target='esp32'),lambda p,r:r.update(verified=False),
+                 lambda p,r:r.update(fw='9.9'),lambda p,r:r.update(transfer_sha256='b'*64),
+                 lambda p,r:p['identity'].update(nombre='TQT_R1_V30_9999')]
+        for change in changes:
+            self.ota_record(change=change)
+        self.ota_record(state='prepared')
+        self.assertEqual(s.observed_state(self.pid)['source'],'verified_programming')
+
+    def test_later_verified_jlink_supersedes_ota(self):
+        self.ota_record(created=time.time()-60)
+        self.verify(self.queue())
+        self.assertEqual(s.observed_state(self.pid)['source'],'verified_programming')
     def test_archived_identity_is_not_replaced_by_current_inventory(self):
         job=self.queue();self.verify(job)
         before=s.observed_state(self.pid)
