@@ -10,7 +10,7 @@ from pathlib import Path
 if not getattr(sys,'frozen',False): sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from station.base_programmer import core
 
-VERSION='1.1.0'
+VERSION='1.1.1'
 
 
 def resources():

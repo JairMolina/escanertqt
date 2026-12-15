@@ -1,8 +1,14 @@
-# Instalador TQT 1.1.0 para Windows x64
+# Instalador TQT 1.1.1 para Windows x64
 
-Abrir `Instalar_TQT_Bases_1.1.0.exe` y pulsar **Instalar TQT y preparar J-Link**. Incluye Python, esptool y 11 bases; el operador no instala Python. Copia el programa, comprueba su SHA-256 y crea accesos en Inicio y, opcionalmente, en el escritorio. Después se abre el programador y se eligen tarjeta, HW y micro.
+Abrir `Instalar_TQT_Bases_1.1.1.exe` y pulsar **Instalar TQT y preparar J-Link**. Incluye Python, esptool y 11 bases; el operador no instala Python. Copia el programa, comprueba su SHA-256 y crea accesos en Inicio y, opcionalmente, en el escritorio. Después se abre el programador y se eligen tarjeta, HW y micro.
 
-La instalación TQT se realiza por usuario en `%LOCALAPPDATA%\TQT\ProgramadorBases\apps\1.1.0`. No reemplaza otra compilación diferente de la misma versión. **Preparar laptop** permite volver al asistente desde el programa. Esa opción se deshabilita mientras se programa una tarjeta.
+La instalación TQT se realiza por usuario en `%LOCALAPPDATA%\TQT\ProgramadorBases\apps\1.1.1`. Conserva la versión anterior y actualiza el acceso directo. No reemplaza otra compilación diferente de la misma versión. **Preparar laptop** permite volver al asistente desde el programa. Esa opción se deshabilita mientras se programa una tarjeta.
+
+## Corrección serial 1.1.1
+
+En 1.1.0 la identificación leía la MAC, elevaba el baud ROM a 460800 y terminaba con `--after no-reset`. El proceso separado de escritura volvía a sincronizar a 115200: fallaba con `No serial data received` antes de borrar o escribir. Los registros locales aportados de R1 HW 2.0 y 3.0 confirman esa secuencia. La 1.1.1 mantiene **115200 / sin stub** durante la identificación y conserva **460800 / con stub** para grabar. Se conservan BOOT + RESET, el control de identidad, los hashes y el flujo STM32.
+
+La prueba `tests/test_base_serial_transport.py` usa el CLI real esptool 5.1.0 con una ROM simulada que conserva su baud entre procesos. Reproduce el fallo anterior antes de escribir y comprueba la identificación seguida de grabación sin reset intermedio con la corrección. Solo el transporte/hardware se simula; no se declara programación física por esa prueba. Contrato de conexión inicial y transferencia: [Espressif, Basic Options](https://docs.espressif.com/projects/esptool/en/latest/esp32/esptool/basic-options.html).
 
 ## J-Link
 

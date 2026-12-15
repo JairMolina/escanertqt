@@ -1,4 +1,4 @@
-# Programador de bases TQT 1.1.0 — Windows
+# Programador de bases TQT 1.1.1 — Windows
 
 Un solo ejecutable, sin instalar Python, Arduino ni esptool. Incluye las bases, sus SHA-256, esptool 5.1.0 y la interfaz. El instalador 1.1.0 prepara los accesos y revisa J-Link. Existe una compilación normal con descarga oficial y una copia privada con el instalador original SEGGER incluido, solicitada para uso personal. La copia privada queda fuera de Git, Docker y de la descarga web. Para ESP32 necesita el controlador de su adaptador USB/serial. Detalles en [INSTALADOR_BASES.md](INSTALADOR_BASES.md).
 
@@ -6,7 +6,7 @@ Un solo ejecutable, sin instalar Python, Arduino ni esptool. Incluye las bases, 
 
 1. Abrir el ejecutable y seleccionar **R1, R2 o R3**, el **HW impreso en la tarjeta** y la parte a grabar. R1 necesita ambas partes: STM32 y ESP32. El chip ESP32 no permite deducir el modelo de PCB ni su HW: esa selección corresponde al operador.
 2. ESP32: cerrar Termite u otro monitor que tenga ocupado el puerto y elegir el COM. Marcar «Preparar ESP32 como nuevo» reconoce que se borran la configuración y la identidad anteriores. STM32: conectar J-Link con alimentación estable; se conserva la EEPROM.
-3. Elegir si se trabajará en serie y pulsar **Iniciar programación**. ESP32 espera un mensaje ROM nuevo de **BOOT + RESET**, libera el puerto, lee la MAC y graba. STM32 detecta el UID y graba por SWD a 1 MHz. Una identidad ya verificada no se repite durante esa sesión.
+3. Elegir si se trabajará en serie y pulsar **Iniciar programación**. ESP32 espera un mensaje ROM nuevo de **BOOT + RESET**, libera el puerto, lee la MAC a 115200 y graba a 460800 después de reconectar. STM32 detecta el UID y graba por SWD a 1 MHz. Una identidad ya verificada no se repite durante esa sesión.
 4. Esperar **BASE GRABADA Y VERIFICADA**. STM32 compara por lectura los bytes escritos y reinicia; esptool verifica los datos ESP32 con su hash. En ESP32 hay que **soltar BOOT y reiniciar manualmente** antes de usar Bluetooth. Cambiar de tarjeta para continuar.
 5. **Terminar sesión** deja finalizar la tarjeta actual y detiene la espera de la siguiente. Cerrar durante una grabación solicita lo mismo; no corta el proceso de escritura.
 

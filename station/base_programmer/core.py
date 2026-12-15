@@ -64,7 +64,10 @@ def worker_command(log_path,args):
 def esptool(port,path,log_dir,read_mac=False):
     if not re.fullmatch(r'COM[1-9]\d*',port): raise ValueError('Elige un puerto COM válido.')
     target=Path(log_dir)/('esp-mac.log' if read_mac else 'esp-flash.log')
-    args=['--chip','esp32','--port',port,'--baud','460800','--before','no-reset','--after','no-reset']
+    # Separate workers reconnect at ROM baud. A read-only MAC probe must not
+    # leave the ROM at 460800 before the flash worker synchronizes at 115200.
+    baud='115200' if read_mac else '460800'
+    args=['--chip','esp32','--port',port,'--baud',baud,'--before','no-reset','--after','no-reset']
     args+=['--no-stub','read-mac'] if read_mac else ['write-flash','--erase-all','0x0',str(path)]
     try:
         result=subprocess.run(worker_command(target,args),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,

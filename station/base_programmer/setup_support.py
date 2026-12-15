@@ -72,7 +72,7 @@ def download_jlink(folder,accepted=False,progress=lambda text:None,opener=None):
     folder=Path(folder);folder.mkdir(parents=True,exist_ok=True)
     opener=opener or urllib.request.build_opener(OfficialRedirect())
     request=urllib.request.Request(JLINK_URL,data=urllib.parse.urlencode({'accept_license_agreement':'accepted','submit':'Download software'}).encode(),
-        headers={'User-Agent':'TQT-Base-Setup/1.1.0','Content-Type':'application/x-www-form-urlencoded'})
+        headers={'User-Agent':'TQT-Base-Setup/1.1.1','Content-Type':'application/x-www-form-urlencoded'})
     fd,temp=tempfile.mkstemp(prefix='segger-',suffix='.part',dir=folder);part=Path(temp)
     try:
         with os.fdopen(fd,'wb') as out,opener.open(request,timeout=45) as response:
