@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="/static/css/caiquen_emparejar.css?v=3">
     <link rel="stylesheet" href="/static/css/caiquen_flujo.css?v=3">
     <link rel="stylesheet" href="/static/css/costeo.css?v=2">
+    <link rel="stylesheet" href="/static/css/caiquen_plegar.css?v=1">
 </head>
 <body>
 <a class="salto" href="#contenido">Saltar al contenido</a>
@@ -109,16 +110,16 @@
                         </div>
                     </div>
                 </div>
-                <div class="rc-campos">
+                <details class="pl" data-pl="rec-conf">
+                    <summary><span class="pl-t">Lote y opciones avanzadas</span><span class="pl-r" id="rConfR"></span></summary>
+                    <div class="pl-c rc-campos">
                     <div class="field">
                         <label for="loteSl">Lote de recepción <span class="opcional">(opcional)</span></label>
                         <input class="input" id="loteSl" type="text" autocomplete="off" maxlength="60" placeholder="Ej. Marzo 2026" aria-describedby="loteAyuda" list="dlLotes">
                         <p class="ayuda" id="loteAyuda">Es el nombre del grupo con el que llegaron. Lo que registres desde este dispositivo queda en él.</p>
                     </div>
-                </div>
-                <details class="rc-avanz">
-                    <summary>Opciones avanzadas</summary>
                     <div class="field" id="rVersionCampo"></div>
+                    </div>
                 </details>
             </div>
             <div class="rc-lote" id="rLotePanel" data-escribe hidden></div>
@@ -170,14 +171,14 @@
                     </div>
                 </form>
 
-                <section class="historial" aria-labelledby="tHist">
-                    <div class="hist-cab">
-                        <h2 id="tHist">Lecturas de esta sesión <span class="cuenta mono" id="hCuenta"></span></h2>
-                        <button class="btn btn-ghost btn-sm" type="button" id="bVaciar" hidden>Vaciar</button>
-                    </div>
+                <details class="pl" data-pl="rec-hist">
+                    <summary><h2 class="pl-t" id="tHist">Lecturas de esta sesión</h2><span class="pl-r mono" id="hCuenta"></span></summary>
+                    <div class="pl-c">
                     <ol class="lista" id="hLista"></ol>
                     <p class="hist-vacio" id="hVacio">Las lecturas aparecen aquí. Se guardan solo en este dispositivo hasta que cierres sesión.</p>
-                </section>
+                    <div><button class="btn btn-ghost btn-sm" type="button" id="bVaciar" hidden>Vaciar lecturas</button></div>
+                    </div>
+                </details>
             </div>
         </section>
 
@@ -200,7 +201,9 @@
                         </div>
                     </div>
                 </div>
-                <div class="rc-campos">
+                <details class="pl" data-pl="r212-conf">
+                    <summary><span class="pl-t">Lote y firmware</span><span class="pl-r" id="r2ConfR"></span></summary>
+                    <div class="pl-c rc-campos">
                     <div class="field">
                         <label for="r2Lote">Lote de recepción <span class="opcional">(opcional)</span></label>
                         <input class="input" id="r2Lote" type="text" autocomplete="off" maxlength="60" placeholder="Ej. Marzo 2026" list="dlLotes">
@@ -209,7 +212,8 @@
                         <label for="r2Fw">Firmware del Caiquén 212 <span class="opcional">(opcional)</span></label>
                         <input class="input mono" id="r2Fw" type="text" maxlength="40" autocomplete="off" spellcheck="false" list="dlFirmwares">
                     </div>
-                </div>
+                    </div>
+                </details>
             </div>
             <div class="rr" id="r2Cantidad" data-escribe aria-labelledby="r2CantT">
                 <h2 id="r2CantT">Por cantidad</h2>
@@ -221,8 +225,10 @@
                     </div>
                     <div class="rr-bot"><button class="btn" type="button" id="r2Gen">Generar filas</button></div>
                 </div>
-                <div class="rr-tabla" id="r2Tabla"></div>
-                <p class="rr-res mono" id="r2Res" aria-live="polite"></p>
+                <details class="pl" id="r2Filas" open hidden>
+                    <summary><h3 class="pl-t">Series</h3><span class="pl-r" id="r2Res" aria-live="polite"></span></summary>
+                    <div class="pl-c"><div class="rr-tabla" id="r2Tabla"></div></div>
+                </details>
             </div>
             <div class="rr" id="r2Lista" data-escribe aria-labelledby="r2ListT" hidden>
                 <h2 id="r2ListT">Pegar lista</h2>
@@ -261,11 +267,14 @@
                             </form>
                             <div class="cqep-sel" id="cqEpSel" aria-live="polite"></div>
                         </div>
-                        <div class="field">
-                            <label for="cqEpBuscaT">O elige una ECUMATICS sin pareja <span class="cuenta mono" id="cqEpTarjN"></span></label>
+                        <details class="pl" data-pl="emp-elegir">
+                            <summary><span class="pl-t">O elígela de la lista</span><span class="pl-r" id="cqEpTarjN"></span></summary>
+                            <div class="pl-c field">
+                            <label for="cqEpBuscaT">ECUMATICS sin pareja</label>
                             <input class="input cqep-busca" id="cqEpBuscaT" type="search" placeholder="Buscar por nombre" autocomplete="off" data-escribe>
                             <div id="cqEpTarjs"></div>
-                        </div>
+                            </div>
+                        </details>
                     </section>
                     <section class="cqep-paso" aria-labelledby="cqEpP2">
                         <h2 id="cqEpP2"><span class="cqep-n" aria-hidden="true">2</span>Caiquén 212</h2>
@@ -277,28 +286,33 @@
                             </div>
                             <p class="ayuda" id="cqEpSerieAy"></p>
                         </div>
+                    </section>
+                    <details class="pl" data-pl="emp-opc">
+                        <summary><span class="pl-t">Firmware y opciones</span><span class="pl-r" id="cqEpOpcR"></span></summary>
+                        <div class="pl-c">
                         <div class="field">
                             <label for="cqEpFw">Firmware del Caiquén 212 <span class="opcional">(opcional)</span></label>
                             <input class="input mono" id="cqEpFw" type="text" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="cqEpFwAy" data-escribe>
                             <p class="ayuda" id="cqEpFwAy">Versión que trae el Caiquén 212 (por ejemplo 2.1.0). Puedes ponerla o cambiarla después.</p>
                         </div>
-                    </section>
-                    <label class="cqep-chk"><input type="checkbox" id="cqEpAlta" data-escribe>Registrar la ECUMATICS si no existe</label>
+                        <label class="cqep-chk"><input type="checkbox" id="cqEpAlta" data-escribe>Registrar la ECUMATICS si no existe</label>
+                        </div>
+                    </details>
                     <label class="cqep-chk"><input type="checkbox" id="cqEpImp" checked data-escribe>Imprimir la etiqueta al emparejar</label>
                     <p class="cqep-dymo" id="cqEpDymo" role="status"></p>
                     <p class="cqep-msg" id="cqEpMsg" aria-live="polite"></p>
                     <div><button class="btn btn-primary" type="button" id="cqEpOk" disabled data-escribe><i class="svg-slot" data-i="link"></i><span id="cqEpOkT">Emparejar e imprimir etiqueta</span></button></div>
                 </div>
-                <section class="cqep-sec" aria-labelledby="cqEpSueT"><h2 id="cqEpSueT">Caiquén 212 sin tarjeta <span class="inv-cuenta" id="cqEpSueN"></span></h2>
+                <details class="pl cqep-sec" data-pl="emp-sueltos"><summary><h2 class="pl-t" id="cqEpSueT">Caiquén 212 sin tarjeta</h2><span class="pl-r" id="cqEpSueN"></span></summary><div class="pl-c">
                     <p class="ayuda" id="cqEpSueAy">Recibidos sin su ECUMATICS. Elige primero la ECUMATICS (paso 1) y pulsa «Emparejar» en la fila del Caiquén 212.</p>
                     <div id="cqEpSueltos"></div>
-                </section>
-                <details class="cqep-pegar" data-escribe><summary>Pegar lista de parejas</summary><div id="cqEpLote"></div></details>
-                <section class="cqep-sec" aria-labelledby="cqEpParT"><h2 id="cqEpParT">Parejas</h2>
+                </div></details>
+                <details class="pl cqep-pegar" data-pl="emp-pegar" data-escribe><summary><h2 class="pl-t">Pegar lista de parejas</h2></summary><div class="pl-c" id="cqEpLote"></div></details>
+                <details class="pl cqep-sec" data-pl="emp-parejas"><summary><h2 class="pl-t" id="cqEpParT">Parejas</h2><span class="pl-r" id="cqEpParN"></span></summary><div class="pl-c">
                     <label for="cqEpBusca" class="cqep-lbl">Buscar pareja</label>
                     <input class="input cqep-busca" id="cqEpBusca" type="search" placeholder="Serie o ECUMATICS" autocomplete="off">
                     <div id="cqEpPar"></div>
-                </section>
+                </div></details>
             </div>
         </section>
 
@@ -395,16 +409,17 @@
 <script src="/static/js/ws_client.js?v=1316"></script>
 <script src="/static/js/qrcode-generator.js?v=1316"></script>
 <script src="/static/js/caiquen.js?v=4"></script>
-<script src="/static/js/caiquen_lote.js?v=5"></script>
-<script src="/static/js/caiquen_recibir.js?v=5"></script>
-    <script src="/static/js/caiquen_recibir212.js?v=1"></script>
+<script src="/static/js/caiquen_plegar.js?v=1"></script>
+<script src="/static/js/caiquen_lote.js?v=6"></script>
+<script src="/static/js/caiquen_recibir.js?v=6"></script>
+<script src="/static/js/caiquen_recibir212.js?v=2"></script>
 <script src="/static/js/caiquen_programar.js?v=3"></script>
-<script src="/static/js/caiquen_consultar.js?v=3"></script>
+<script src="/static/js/caiquen_consultar.js?v=4"></script>
 <script src="/static/js/caiquen_inventario.js?v=4"></script>
-<script src="/static/js/caiquen_emparejar.js?v=5"></script>
-<script src="/static/js/caiquen_dashboard.js?v=2"></script>
+<script src="/static/js/caiquen_emparejar.js?v=6"></script>
+<script src="/static/js/caiquen_dashboard.js?v=3"></script>
 <script src="/static/js/caiquen_lotes.js?v=2"></script>
-<script src="/static/js/caiquen_movimientos.js?v=3"></script>
+<script src="/static/js/caiquen_movimientos.js?v=4"></script>
 <script src="/static/js/caiquen_excel.js?v=3"></script>
 <script src="/static/js/costeo.js?v=2" data-ns="CQ" data-base="/api/caiquen/costos"></script>
 <script src="/static/js/solicitud_materiales.js?v=1"></script>

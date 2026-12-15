@@ -28,12 +28,10 @@
         const max = Math.max(1, ...dias.map((d) => Math.max(d.recibidas || 0, d.programadas || 0)));
         const totR = dias.reduce((a, d) => a + (d.recibidas || 0), 0), totP = dias.reduce((a, d) => a + (d.programadas || 0), 0);
         const barra = (v, cls) => h('span', { class: 'd-b ' + cls, style: `height:${v ? Math.max(4, Math.round((v / max) * 100)) : 0}%` });
-        return h('section', { class: 'd-panel d-act', 'aria-labelledby': 'dActT' },
-            h('div', { class: 'd-panel-cab' },
-                h('h2', { id: 'dActT' }, 'Actividad de 14 días'),
-                h('ul', { class: 'd-leyenda' },
-                    h('li', null, h('i', { class: 'd-sw r' }), `Recibidas (${n(totR)})`),
-                    h('li', null, h('i', { class: 'd-sw p' }), `Programadas (${n(totP)})`))),
+        return P.plegable({ clave: 'dash-act', clase: 'd-panel d-act', id: 'dActT', titulo: 'Actividad de 14 días', abierto: true },
+            h('ul', { class: 'd-leyenda' },
+                h('li', null, h('i', { class: 'd-sw r' }), `Recibidas (${n(totR)})`),
+                h('li', null, h('i', { class: 'd-sw p' }), `Programadas (${n(totP)})`)),
             h('ol', { class: 'd-barras', 'aria-label': 'ECUMATICS por día' }, dias.map((d) => {
                 const txt = `${diaCorto(d.dia)}: ${n(d.recibidas)} recibidas, ${n(d.programadas)} programadas`;
                 return h('li', { tabindex: '0', title: txt, 'aria-label': txt },
@@ -49,8 +47,7 @@
     /** Barras horizontales de una sola serie: etiqueta, barra y valor (cada fila filtra Inventario). */
     function distribucion(id, titulo, filas, vacio) {
         const max = Math.max(1, ...filas.map((f) => f.n));
-        return h('section', { class: 'd-panel', 'aria-labelledby': id },
-            h('h2', { id }, titulo),
+        return P.plegable({ clave: 'dash-' + id, clase: 'd-panel', id, titulo, resumen: String(filas.length), abierto: !P.angosto() },
             filas.length
                 ? h('ul', { class: 'd-dist' }, filas.map((f) => h('li', null,
                     h('button', { class: 'd-dist-b', type: 'button', 'aria-label': `${f.etq}: ${n(f.n)} ECUMATICS. Ver en Inventario`, onclick: () => P.abrir('inventario', f.filtro) },
@@ -61,9 +58,8 @@
     }
 
     function ultimos(evs) {
-        return h('section', { class: 'd-panel d-ult', 'aria-labelledby': 'dUltT' },
-            h('div', { class: 'd-panel-cab' }, h('h2', { id: 'dUltT' }, 'Últimos movimientos'),
-                h('a', { class: 'btn btn-sm btn-ghost', href: '#movimientos' }, 'Ver todos')),
+        return P.plegable({ clave: 'dash-ult', clase: 'd-panel d-ult', id: 'dUltT', titulo: 'Últimos movimientos', resumen: evs.length ? P.fecha(evs[0].creado_en) : '' },
+            h('a', { class: 'btn btn-sm btn-ghost', href: '#movimientos' }, 'Ver todos'),
             evs.length
                 ? h('ol', { class: 'd-feed' }, evs.map((e) => h('li', null,
                     h('span', { class: 'd-feed-a' }, ACCION[e.accion] || e.accion || 'Evento'),

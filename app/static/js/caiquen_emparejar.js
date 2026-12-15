@@ -52,7 +52,7 @@
         if (!datos) return;
         const q = buscaT.trim().toLowerCase(), todas = datos.sin_pareja || [];
         const lista = todas.filter((x) => !q || `${x.nombre} ${x.etiqueta || ''}`.toLowerCase().includes(q));
-        $('cqEpTarjN').textContent = `(${todas.length})`;
+        $('cqEpTarjN').textContent = `${todas.length} sin pareja`;
         const ro = P.soloLectura();
         $('cqEpTarjs').replaceChildren(lista.length
             ? h('ul', { class: 'cqep-lista cqep-tarjs' }, lista.slice(0, MAX_TARJS).map((x) => {
@@ -86,6 +86,7 @@
         const fw = $('cqEpFw'), fwMal = !fwOk(fw.value);
         if (fwMal) fw.setAttribute('aria-invalid', 'true'); else fw.removeAttribute('aria-invalid');
         $('cqEpFwAy').textContent = fwMal ? 'Usa letras, números, punto, guion o + (hasta 40).' : 'Versión que trae el Caiquén 212 (por ejemplo 2.1.0). Puedes ponerla o cambiarla después.';
+        $('cqEpOpcR').textContent = (fw.value.trim() ? 'FW ' + fw.value.trim() : 'Sin firmware') + ($('cqEpAlta').checked ? ' · registra nuevas' : '');
         $('cqEpOk').disabled = P.soloLectura() || enviando || !sel;
         $('cqEpOkT').textContent = $('cqEpImp').checked ? 'Emparejar e imprimir etiqueta' : 'Emparejar';
     }
@@ -102,7 +103,7 @@
         if (!sel) { msg('Elige primero la ECUMATICS (paso 1).'); $('cqEpCod').focus(); return; }
         const serie = o.serie || (sinSerie ? '' : $('cqEpSerie').value.trim()), sin = !o.serie && sinSerie;
         if (!sin && !(o.serie ? /^(?:\d{5}|X\d{5})$/ : /^\d{5}$/).test(serie)) { valida(true); msg('Teclea la serie de 5 dígitos del Caiquén 212, o pulsa «No trae serie».'); $('cqEpSerie').focus(); return; }
-        if (!fwOk($('cqEpFw').value)) { valida(); $('cqEpFw').focus(); return; }
+        if (!fwOk($('cqEpFw').value)) { valida(); P.despliega($('cqEpFw')); $('cqEpFw').focus(); return; }
         enviando = true; valida(); msg(''); listo('Emparejando…', 'info');
         const imprimir = $('cqEpImp').checked, alta = $('cqEpAlta').checked;
         const body = { pcb: sel.pcb, imprimir, alta_tarjeta: alta };
@@ -113,6 +114,7 @@
         if (!r.ok) {
             listo('');
             const pista = !alta && (r.status === 404 || /no existe|no est[aá] registrad|no encontr|no registrad/i.test(r.error || '')) ? ' Si es una ECUMATICS nueva, marca «Registrar la ECUMATICS si no existe».' : '';
+            if (pista) P.despliega($('cqEpAlta'));
             msg(P.falla(r, 'No se pudo emparejar') + pista); P.sonar.mal(); valida(); return;
         }
         const d = r.data || {}, im = d.impresion;
@@ -194,7 +196,7 @@
     }
     function pintaSueltos() {
         const ro = P.soloLectura(), su = (datos && datos.sueltos_212) || [];
-        $('cqEpSueN').textContent = su.length ? `(${su.length})` : '';
+        $('cqEpSueN').textContent = String(su.length);
         $('cqEpSueltos').replaceChildren(su.length
             ? h('ul', { class: 'cqep-lista' }, su.map((x) => h('li', { class: 'cqep-par cqep-suelto' },
                 h('span', { class: 'cqep-serie mono', title: 'Serie del Caiquén 212' }, x.serie),
@@ -214,6 +216,7 @@
         const lista = datos.parejas.filter((p) => !q || `${p.serie} ${p.fw || ''} ${p.pcb.nombre} ${p.pcb.etiqueta || ''} ${p.creado_por || ''}`.toLowerCase().includes(q));
         const ns = (datos.sueltos_212 || []).length;
         $('cqEpCuenta').textContent = `${datos.parejas.length} ${datos.parejas.length === 1 ? 'pareja' : 'parejas'} · ${datos.sin_pareja.length} ECUMATICS sin pareja · ${ns} Caiquén 212 sin tarjeta`;
+        $('cqEpParN').textContent = String(datos.parejas.length);
         $('cqEpCod').disabled = ro; $('cqEpFw').disabled = ro; $('cqEpImp').disabled = ro; $('cqEpAlta').disabled = ro; $('cqEpBuscaT').disabled = ro; $('cqEpSin').disabled = ro;
         pintaSin(); valida();
         $('cqEpPar').replaceChildren(lista.length
@@ -258,17 +261,19 @@
             s.addEventListener('input', () => { s.value = s.value.replace(/\D/g, '').slice(0, 5); s.removeAttribute('aria-invalid'); msg(''); valida(); });
             s.addEventListener('blur', () => { if (s.value.trim() !== '') valida(true); });
             s.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); emparejar(); } });
-            $('cqEpSin').addEventListener('click', () => { sinSerie = !sinSerie; msg(''); pintaSin(); valida(); (sinSerie ? $('cqEpFw') : s).focus(); });
+            $('cqEpSin').addEventListener('click', () => { sinSerie = !sinSerie; msg(''); pintaSin(); valida(); (sinSerie ? $('cqEpOk') : s).focus(); });
             $('cqEpFw').addEventListener('input', () => valida());
             $('cqEpFw').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); emparejar(); } });
             $('cqEpImp').addEventListener('change', () => valida());
+            $('cqEpAlta').addEventListener('change', () => valida());
             $('cqEpOk').addEventListener('click', () => emparejar());
             $('cqEpBusca').addEventListener('input', (e) => { busca = e.target.value; pintar(); });
             // un solo oyente: si la vista está oculta se marca vieja; si está abierta se recarga
             document.addEventListener('caiquen:cambio', () => { if (sec.hidden) viejo = true; else cargar(); });
             // Pegar lista de parejas (caiquen_lote.js): se monta al abrir el desplegable
             const det = sec.querySelector('.cqep-pegar');
-            det.addEventListener('toggle', () => { if (det.open && !$('cqEpLote').firstChild) $('cqEpLote').appendChild(P.lote.crear({ tipo: 'parejas' }).el); });
+            const montaLote = () => { if (det.open && !$('cqEpLote').firstChild) $('cqEpLote').appendChild(P.lote.crear({ tipo: 'parejas' }).el); };
+            det.addEventListener('toggle', montaLote); montaLote();   // puede venir ya abierto (se recuerda)
             pintaSel(); pintaSin(); cargar(); leeSiguiente();
         },
         entrar() {

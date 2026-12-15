@@ -27,6 +27,8 @@
         return s || '';
     }
 
+    const pintaConf = () => { $('r2ConfR').textContent = `${$('r2Lote').value.trim() || 'Sin lote'} · ${$('r2Fw').value.trim() ? 'FW ' + $('r2Fw').value.trim() : 'sin firmware'}`; };
+
     // ------------------------------------------------------------------ entrada de series
     /** Series para el servidor: '' = no trae serie. null si hay una mal escrita (ya enfocada y avisada). */
     function leeSeries() {
@@ -44,7 +46,7 @@
         const out = [], f = filas();
         for (let i = 0; i < f.length; i++) {
             const ser = f[i].querySelector('.rr-ser'), s = ser.value.trim(), sin = f[i].querySelector('.rr-sin-chk').checked;
-            if (!sin && s && !SERIE_RE.test(s)) { ser.setAttribute('aria-invalid', 'true'); ayuda(`Caiquén 212 ${i + 1}: la serie son 5 dígitos. Si no trae serie, marca «No trae serie».`, 'bad'); ser.focus(); return null; }
+            if (!sin && s && !SERIE_RE.test(s)) { ser.setAttribute('aria-invalid', 'true'); P.despliega(ser); ayuda(`Caiquén 212 ${i + 1}: la serie son 5 dígitos. Si no trae serie, marca «No trae serie».`, 'bad'); ser.focus(); return null; }
             out.push(sin ? '' : s);   // vacía sin marcar también se toma como «no trae serie»
         }
         return out;
@@ -58,7 +60,8 @@
             const f = filas(); n = f.length;
             con = f.filter((tr) => tr.querySelector('.rr-ser').value.length === 5 && !tr.querySelector('.rr-sin-chk').checked).length;
         }
-        $('r2Res').textContent = n ? `${n} Caiquén 212 · ${con} con serie · ${n - con} sin serie (TQT les asigna)` : '';
+        $('r2Filas').hidden = !filas().length;
+        $('r2Res').textContent = n ? `${n} en total · ${con} con serie · ${n - con} sin serie` : '';
         $('r2Revisar').disabled = ocupado || n === 0 || n > MAX;
         if (n > MAX) ayuda(`Son demasiados: el máximo por envío es ${MAX}.`, 'bad');
         return n;
@@ -88,6 +91,7 @@
             h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'N.º'), h('th', { scope: 'col' }, 'Serie del Caiquén 212'), h('th', { scope: 'col' }, 'Sin serie'))),
             h('tbody', null, f)));
         ayuda('Teclea la serie de los que la traen (Enter pasa al siguiente). Marca «No trae serie» en los demás.');
+        $('r2Filas').open = true;
         cuenta();
         f[0].querySelector('.rr-ser').focus();
     }
@@ -105,12 +109,13 @@
         if (!r.ok) { $('r2Vista').replaceChildren(); ayuda(P.falla(r, 'No se pudo procesar la lista'), 'bad'); return; }
         ayuda('');
         vista = r.data;
+        $('r2Filas').open = false;   // ya revisadas: se pliegan para dejar a la vista el resultado
         if (confirmar) {
             P.sonar.ok(); P.cambio(); siguiente();
             $('r2Tabla').replaceChildren(); $('r2Ta').value = ''; cuenta();
         }
         pinta();
-        const t = $('r2Vista').querySelector('h2'); if (t) { t.tabIndex = -1; t.focus({ preventScroll: false }); }
+        const t = $('r2Vista').querySelector('h2'); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'start' }); }
     }
 
     /** Resumen llano: usa `resumen` del servidor y, si falta un dato, lo calcula de las filas. */
@@ -154,6 +159,7 @@
                     h('td', { 'data-label': 'Estado' }, h('span', { class: 'lt-est', 'data-k': k }, txt)),
                     h('td', { class: 'lt-msg', 'data-label': 'Mensaje' }, x.mensaje || ''));
             }))));
+        const filasV = P.plegable({ titulo: `Detalle de las ${items.length} filas`, abierto: items.length <= 5 || !!(c.conflictos || c.invalidas || c.repetidas) }, tabla);
         let acc;
         if (hecho) {
             const n = c.validas;
@@ -164,7 +170,7 @@
             $('r2Vista').replaceChildren(h('h2', { class: 'lt-t' }, `Listo: ${n} Caiquén 212 registrados`),
                 h('p', { class: 'ayuda' }, frase(c, true) + '.'),
                 c.asig.length ? h('p', { class: 'ayuda' }, `Pon la serie asignada (${c.asig.length === 1 ? c.asig[0] : c.primera + '–' + c.ultima}) en una etiqueta del Caiquén 212: la etiqueta DYMO con QR se imprime al emparejar.`) : null,
-                tabla, acc);
+                filasV, acc);
             return;
         }
         const n = c.validas;
@@ -173,7 +179,7 @@
             h('button', { class: 'btn btn-primary', type: 'button', disabled: ocupado || n === 0, onclick: () => enviar(true) }, icon('check'), `Registrar ${n} Caiquén 212`));
         $('r2Vista').replaceChildren(h('h2', { class: 'lt-t' }, 'Vista previa'),
             h('p', { class: 'ayuda' }, 'Todavía no se guardó nada. El servidor vuelve a comprobar todo al registrar.'),
-            h('p', { class: 'r2-frase', role: 'status' }, frase(c, false)), tabla, acc);
+            h('p', { class: 'r2-frase', role: 'status' }, frase(c, false)), filasV, acc);
     }
 
     // ------------------------------------------------------------------ modos
@@ -192,7 +198,8 @@
             const inLote = $('r2Lote');
             try { inLote.value = localStorage.getItem(CLAVE_LOTE) || ''; } catch (e) { /* nada */ }
             inLote.addEventListener('change', () => { try { localStorage.setItem(CLAVE_LOTE, inLote.value.trim()); } catch (e) { /* nada */ } olvidaVista(); });
-            $('r2Fw').addEventListener('input', olvidaVista);
+            $('r2Fw').addEventListener('input', () => { olvidaVista(); pintaConf(); });
+            inLote.addEventListener('input', pintaConf);
             $('r2Gen').addEventListener('click', generar);
             $('r2N').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); generar(); } });
             $('r2Ta').addEventListener('input', () => { $('r2Ta').removeAttribute('aria-invalid'); olvidaVista(); ayuda(''); cuenta(); });
@@ -202,6 +209,7 @@
         },
         entrar() {
             try { $('r2Lote').value = localStorage.getItem(CLAVE_LOTE) || $('r2Lote').value; } catch (e) { /* nada */ }
+            pintaConf();
             siguiente();
         },
     });

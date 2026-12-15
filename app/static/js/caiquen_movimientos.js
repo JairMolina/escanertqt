@@ -15,6 +15,20 @@
 
     function campo(id, etq, el) { return h('div', { class: 'field' }, h('label', { for: id }, etq), el); }
 
+    function tabla(dia, evs) {
+        return h('div', { class: 'i-tabla m-tabla' }, h('table', { class: 'grid' },
+            h('caption', { class: 'sr-only' }, 'Movimientos del ' + dia),
+            h('thead', null, h('tr', null, ['ECUMATICS', 'Acción', 'Detalle', 'Operador', 'Fecha'].map((t) => h('th', { scope: 'col' }, t)))),
+            h('tbody', null, evs.map((e) => h('tr', null,
+                h('th', { scope: 'row', class: 'i-c-nom' }, e.nombre && e.accion !== 'ELIMINADA'
+                    ? h('button', { class: 'i-nom mono', type: 'button', title: 'Ver ficha e historial', onclick: () => P.abrir('consultar', e.nombre) }, P.ecu(e))
+                    : h('span', { class: 'mono' }, P.ecu(e) || '—')),
+                h('td', { 'data-l': 'Acción', class: 'm-acc' }, TXT[e.accion] || e.accion || '—'),
+                h('td', { 'data-l': 'Detalle', class: 'm-det' }, e.detalle || '—'),
+                h('td', { 'data-l': 'Operador' }, e.operador || '—'),
+                h('td', { 'data-l': 'Fecha', class: 'm-fecha' }, P.fecha(e.creado_en)))))));
+    }
+
     async function cargar() {
         const k = ++st.seq;
         ui.zona.setAttribute('aria-busy', 'true');
@@ -37,17 +51,14 @@
                 : h('div', { class: 'c-vacio' }, icon('clock'), h('b', null, 'Todavía no hay movimientos'), h('span', null, 'Aquí queda cada ECUMATICS recibida, programada, editada o eliminada.')));
             return;
         }
-        ui.zona.replaceChildren(h('div', { class: 'i-tabla m-tabla' }, h('table', { class: 'grid' },
-            h('caption', { class: 'sr-only' }, 'Movimientos de ECUMATICS'),
-            h('thead', null, h('tr', null, ['ECUMATICS', 'Acción', 'Detalle', 'Operador', 'Fecha'].map((t) => h('th', { scope: 'col' }, t)))),
-            h('tbody', null, st.items.map((e) => h('tr', null,
-                h('th', { scope: 'row', class: 'i-c-nom' }, e.nombre && e.accion !== 'ELIMINADA'
-                    ? h('button', { class: 'i-nom mono', type: 'button', title: 'Ver ficha e historial', onclick: () => P.abrir('consultar', e.nombre) }, P.ecu(e))
-                    : h('span', { class: 'mono' }, P.ecu(e) || '—')),
-                h('td', { 'data-l': 'Acción', class: 'm-acc' }, TXT[e.accion] || e.accion || '—'),
-                h('td', { 'data-l': 'Detalle', class: 'm-det' }, e.detalle || '—'),
-                h('td', { 'data-l': 'Operador' }, e.operador || '—'),
-                h('td', { 'data-l': 'Fecha', class: 'm-fecha' }, P.fecha(e.creado_en))))))));
+        // v1.4.139: un plegable por día. Abierto el más reciente; con filtros, todos (lo buscado queda a la vista)
+        const dias = [];
+        st.items.forEach((e) => {
+            const d = P.fecha(e.creado_en, false), u = dias[dias.length - 1];
+            if (u && u.d === d) u.evs.push(e); else dias.push({ d, evs: [e] });
+        });
+        ui.zona.replaceChildren(h('div', { class: 'm-dias' }, dias.map((x, i) =>
+            P.plegable({ titulo: x.d, resumen: x.evs.length === 1 ? '1 movimiento' : `${n(x.evs.length)} movimientos`, abierto: i === 0 || hayFiltros() }, tabla(x.d, x.evs)))));
         const desde = st.pag * POR_PAG + 1, hasta = desde + st.items.length - 1;
         ui.pagT.textContent = `${n(desde)}–${n(hasta)} de ${n(st.total)}`;
         ui.ant.disabled = st.pag === 0;

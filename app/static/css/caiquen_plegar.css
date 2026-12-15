@@ -1,0 +1,86 @@
+/* caiquen_plegar.css - Caiquén 1.4.139: secciones plegables y páginas cortas. Se carga después de las demás hojas del módulo. */
+
+/* ---------- plegable ---------- */
+.pl { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.pl > summary { display: flex; align-items: center; gap: 4px 12px; min-height: 48px; padding: 6px 14px; box-sizing: border-box; cursor: pointer; list-style: none; border-radius: 10px; }
+.pl > summary::-webkit-details-marker { display: none; }
+.pl > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .16s var(--tp-ease); }
+.pl[open] > summary::after { margin-top: 4px; transform: rotate(-135deg); }
+.pl > summary:hover { background: var(--surface-2); }
+.tp .pl .pl-t { flex: none; max-width: 70%; margin: 0; font-size: 16px; font-weight: 700; }
+.pl-r { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--muted); font-size: 14px; }
+.pl > summary > .pl-t:last-child { flex: 1 1 auto; max-width: none; }
+.pl-c { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 4px 14px 14px; }
+.rc-config .pl, .cqep-caja .pl, .rr .pl, .lt-der .pl { background: transparent; }
+@media (prefers-reduced-motion: reduce) { .pl > summary::after { transition: none; } }
+
+/* ---------- cámara apagada: franja baja; al iniciarla toma su tamaño ---------- */
+.marco-cam[data-cam="off"] #camHost { display: none; }
+.marco-cam[data-cam="off"] .apagada { position: static; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 14px; padding: 12px 16px; text-align: left; }
+.marco-cam[data-cam="off"] .ico-cam { grid-row: 1 / 3; width: 36px; height: 36px; margin: 0; }
+.marco-cam[data-cam="off"] .apagada .t { font-size: 16px; align-self: end; }
+.marco-cam[data-cam="off"] .apagada .s { max-width: none; font-size: 14px; align-self: start; }
+@media (max-width: 899.98px) { .vista .marco-cam .visor { aspect-ratio: 4 / 3; min-height: 220px; max-height: 46dvh; } }
+
+/* ---------- Recibir ---------- */
+.rc-config { gap: 12px; }
+#v-recibir212 #r2Filas .pl-c { padding: 0; }
+#v-recibir212 #r2Filas .rr-tabla { border: 0; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; }
+#r2Vista .lt-t { scroll-margin-top: 80px; }
+#r2Cantidad:has(#r2Filas:not([hidden])) > .ayuda { display: none; }   /* con las series en pantalla la ayuda ya no hace falta */
+/* «Revisar» siempre a la vista mientras se teclean las series */
+#v-recibir212 .rr-acc { position: sticky; z-index: 5; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px)); padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+#v-recibir212:has(#r2Vista:not(:empty)) .rr-acc { position: static; }
+.rr-acc .ayuda { flex: 1 1 200px; margin: 0; }
+.rr-acc .ayuda:empty { flex: 1 1 0; }
+.rr-acc .btn { min-height: 48px; }
+.lt-ta { min-height: 150px; }
+@media (max-width: 1023.98px) { .lt-tabla { max-height: 50dvh; } }
+@media (max-width: 639.98px) {
+  #v-recibir212 .rr-tabla { max-height: 46dvh; }
+  .rr-t tr { grid-template-columns: 2rem minmax(0, 1fr) auto; padding: 6px 12px; margin: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+  .rr-t td.rr-pos { grid-row: auto; }
+  .rr-t td:nth-child(3) { grid-column: 3; }
+}
+
+/* ---------- Emparejar ---------- */
+#v-emparejar { gap: 14px; }
+.cqep-caja, .cqep-sec, .cqep-pegar, .cqep-listo { max-width: 1100px; }
+.cqep-sec { margin-top: 12px; }
+.cqep-pegar { margin-top: 12px; }
+.cqep-sec .cqep-lista { max-height: 60dvh; overflow: auto; }
+.cqep-sec .cqep-busca, .cqep-caja .cqep-busca { margin-bottom: 0; }
+@media (min-width: 1200px) {   /* los dos pasos, uno junto al otro */
+  .cqep-caja { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; }
+  .cqep-caja > :not(.cqep-paso) { grid-column: 1 / -1; }
+  .cqep-paso { border-bottom: 0; padding-bottom: 0; }
+}
+@media (min-width: 641px) { .cqep-par:not(.cqep-suelto) { grid-template-columns: 70px minmax(180px, 1fr) auto minmax(0, 1.2fr) auto; } .cqep-par:not(.cqep-suelto) .cqep-btns { grid-column: 1 / -1; } }
+
+/* ---------- Dashboard ---------- */
+#dCuerpo { display: flex; flex-direction: column; gap: 14px; }
+.d-panel.pl { display: block; padding: 0; }
+@media (min-width: 1024px) { .d-rejilla > .d-act { grid-row: 1 / span 3; } }
+.d-ult .btn { align-self: flex-start; }
+
+/* ---------- Movimientos por día ---------- */
+.m-filtros { margin-bottom: 16px; }
+.m-dias { display: flex; flex-direction: column; gap: 10px; }
+.m-dias .pl-c { padding: 0; }
+.m-dias .m-tabla { border: 0; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; }
+@media (min-width: 768px) {
+  .m-dias table { table-layout: fixed; width: 100%; min-width: 760px; }
+  .m-dias th:nth-child(1) { width: 22%; } .m-dias th:nth-child(2) { width: 17%; } .m-dias th:nth-child(4) { width: 21%; } .m-dias th:nth-child(5) { width: 15%; }
+  .m-dias td { overflow-wrap: anywhere; }
+  .m-tabla .m-acc, .m-tabla .m-fecha { white-space: normal; }
+}
+@media (max-width: 767.98px) { .m-dias .pl-c { padding: 0 10px 4px; } .m-dias .m-tabla { border-top: 0; } }
+
+/* ---------- Inicio en el celular: tarjetas bajas ---------- */
+@media (max-width: 699.98px) {
+  .fl-intro, .fl-extra { display: none; }
+  .fl-pasos { gap: 8px; }
+  .fl-paso { gap: 6px; padding: 10px 12px; }
+  .fl-cifra b { font-size: 26px; }
+  .fl-cab .fl-n { width: 28px; height: 28px; }
+}

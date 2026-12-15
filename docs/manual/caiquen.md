@@ -52,7 +52,7 @@ En Programar escanea o teclea la ECUMATICS, escribe el firmware con el que la pr
 
 ### Paso 2. 2. Recibir ECUMATICS
 
-En Recibir ECUMATICS elige «Escanear una a una» (cámara, lector USB, celular vinculado o serie tecleada) o «Pegar lista» (un QR o serie de 1 a 4 dígitos por línea; se revisa y se registra completa). El QR es ECUMATICS seguido de la versión y la serie, por ejemplo ECUMATICS_V11_0001. Si escribes solo la serie (0004) se usa la versión de «Opciones avanzadas» (por defecto V11). El lote de recepción es opcional. Un QR de otro módulo se rechaza diciendo a cuál va; en la captura, SF-0002 es una Skudo Sigfox.
+En Recibir ECUMATICS elige «Escanear una a una» (cámara, lector USB, celular vinculado o serie tecleada) o «Pegar lista» (un QR o serie de 1 a 4 dígitos por línea; se revisa y se registra completa). El QR es ECUMATICS seguido de la versión y la serie, por ejemplo ECUMATICS_V11_0001. Si escribes solo la serie (0004) se usa la versión de «Lote y opciones avanzadas» (por defecto V11); ahí mismo está el lote de recepción, que es opcional. Un QR de otro módulo se rechaza diciendo a cuál va; en la captura, SF-0002 es una Skudo Sigfox.
 
 ![Recibir ECUMATICS: SF-0002 rechazado por ser Skudo Sigfox, lote de recepción Pruebas de campo](../../app/static/documentacion/capturas/caiquen/recibir.jpg)
 
@@ -60,11 +60,11 @@ En Recibir ECUMATICS elige «Escanear una a una» (cámara, lector USB, celular 
 
 ### Paso 3. 3. Recibir Caiquén 212
 
-En Recibir Caiquén 212, arriba ves «Siguiente serie asignada por TQT» (por ejemplo X00008). Elige «Por cantidad» (indica cuántos llegaron, teclea la serie de 5 dígitos de los que la traen y marca «No trae serie» en los demás) o «Pegar lista» (una serie por línea; escribe - en los que no la traen). Pulsa Revisar: la vista previa muestra la serie real de cada fila («12345 · la trae» o «X00008 · asignada por TQT») y un resumen como «5 traen serie · 3 recibirán X00008–X00010 · 0 en conflicto». Entonces pulsa «Registrar 8 Caiquén 212». Al terminar puedes copiar las series asignadas para ponerlas en el Caiquén 212.
+En Recibir Caiquén 212, arriba ves «Siguiente serie asignada por TQT» (por ejemplo X00008). Elige «Por cantidad» (indica cuántos llegaron, teclea la serie de 5 dígitos de los que la traen y marca «No trae serie» en los demás) o «Pegar lista» (una serie por línea; escribe - en los que no la traen). El lote y el firmware están en «Lote y firmware». Pulsa Revisar: la vista previa resume el resultado y «Detalle de las filas» muestra la serie real de cada fila («12345 · la trae» o «X00008 · asignada por TQT») y un resumen como «5 traen serie · 3 recibirán X00008–X00010 · 0 en conflicto». Entonces pulsa «Registrar 8 Caiquén 212». Al terminar puedes copiar las series asignadas para ponerlas en el Caiquén 212.
 
 ### Paso 4. 4. Emparejar
 
-En Emparejar, paso 1: escanea o escribe la ECUMATICS, o elígela de la lista de las que no tienen pareja (con búsqueda) y pulsa «Usar». Paso 2: teclea la serie de 5 dígitos del Caiquén 212, pulsa «No trae serie» para que TQT le asigne la siguiente (X00008), o pulsa «Emparejar» en la fila del Caiquén 212 que ya recibiste. Deja marcada «Imprimir la etiqueta al emparejar» y pulsa «Emparejar e imprimir etiqueta». Marca «Registrar la ECUMATICS si no existe» solo si es nueva. El mensaje «Listo: ECUMATICS_V11_0012 ↔ 12345. Escanea la siguiente» queda a la vista y la pareja nueva se resalta en la lista. Si la ECUMATICS no está programada se avisa, pero no se bloquea; si está de baja, no se empareja. «Deshacer» devuelve el Caiquén 212 a la lista «sin tarjeta» con su serie. Para muchas parejas, abre «Pegar lista de parejas».
+En Emparejar, paso 1: escanea o escribe la ECUMATICS, o abre «O elígela de la lista» (las que no tienen pareja, con búsqueda) y pulsa «Usar». Paso 2: teclea la serie de 5 dígitos del Caiquén 212, pulsa «No trae serie» para que TQT le asigne la siguiente (X00008), o pulsa «Emparejar» en la fila del Caiquén 212 que ya recibiste. Deja marcada «Imprimir la etiqueta al emparejar» y pulsa «Emparejar e imprimir etiqueta». En «Firmware y opciones» puedes poner el firmware del Caiquén 212 y marcar «Registrar la ECUMATICS si no existe», solo si es nueva. El mensaje «Listo: ECUMATICS_V11_0012 ↔ 12345. Escanea la siguiente» queda a la vista y la pareja nueva se resalta en «Parejas». «Caiquén 212 sin tarjeta», «Pegar lista de parejas» y «Parejas» están plegadas con su total: pulsa el título para abrirlas. Si la ECUMATICS no está programada se avisa, pero no se bloquea; si está de baja, no se empareja. «Deshacer» devuelve el Caiquén 212 a la lista «sin tarjeta» con su serie. Para muchas parejas, abre «Pegar lista de parejas».
 
 ### Paso 5. 5. Etiquetas, Inventario y Excel
 
@@ -108,7 +108,7 @@ Cada ECUMATICS es una «Tarjeta ECUMATICS» en Costos y Materiales. Su lista de 
 
 ## En el celular
 
-La barra inferior trae Inicio, Recibir, Emparejar, Inventario y Más; el resto de secciones está en «Más». Las filas de «Por cantidad» y las vistas previas se muestran como tarjetas, con botones de 44 px.
+La barra inferior trae Inicio, Recibir, Emparejar, Inventario y Más; el resto de secciones está en «Más». Las vistas previas se muestran como tarjetas, con botones de 44 px. Para no bajar tanto, las secciones largas se pliegan: pulsa su título para abrirlas o cerrarlas, y el dispositivo recuerda cómo las dejaste.
 
 ![Caiquén en un celular](../../app/static/documentacion/capturas/caiquen/celular.jpg)
 

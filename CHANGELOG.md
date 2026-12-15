@@ -1,5 +1,16 @@
 # Historial de versiones — Escáner TQT
 
+## 1.4.139 — 2026-12-15 · Caiquén: secciones desplegables y páginas cortas
+
+- Las secciones largas se pliegan con su título, que muestra un resumen (lote, firmware, totales). Lo que cada quien abre o cierra se recuerda en su dispositivo (`caiquen_plegar.js/.css`).
+- **Cámara**: apagada ocupa una franja baja en todo el módulo; al iniciarla toma su tamaño.
+- **Recibir ECUMATICS**: se pliegan «Lote y opciones avanzadas» y «Lecturas de esta sesión».
+- **Recibir Caiquén 212**: se pliega «Lote y firmware»; «Revisar» queda fijo abajo; al revisar, las series se pliegan y se ve el resultado. En el celular cada serie ocupa un renglón.
+- **Vistas previas** (212 y «Pegar lista»): el detalle va plegado y se abre solo si hay problemas o son 5 filas o menos.
+- **Emparejar**: se pliegan la lista de ECUMATICS, «Firmware y opciones», los 212 sin tarjeta y las parejas; en pantallas anchas los dos pasos van lado a lado. Si un aviso se refiere a una opción plegada, se abre sola.
+- **Dashboard, Consultar y Movimientos**: paneles e historial plegables; los movimientos se agrupan por día (con filtros se abren todos). Inicio más compacto en el celular.
+- Sin cambios de API, base de datos ni firmware.
+
 ## 1.4.138 — 2026-12-15 · Caiquén: menú «Flujo» sin amontonarse
 
 - Menú lateral (escritorio): cada paso lleva un solo marcador, su número, unido por una línea con el siguiente; antes mostraba icono + número + texto + contador en 216 px y los nombres se partían en dos renglones. Riel de 248 px y texto en un renglón.

@@ -1,6 +1,8 @@
 # Estado de Codex: TQT-Web
 
-2026-12-15 · **1.4.138 (rama `caiquen-menu-flujo-1.4.138`, sin desplegar; sobre main `e119406`)**: Caiquén, solo HTML/CSS: menú «Flujo» como pasos numerados en un renglón, contador rectangular, tarjetas de Inicio sin hueco. Evidencia: Chrome con BD aislada a 1900/1280/1024/375 px (oscuro y claro en 1280): sin renglones partidos, scroll horizontal ni errores JS; pruebas de Caiquén, versión, estáticos y manual: 83 OK. Suite completa no ejecutada.
+2026-12-15 · **1.4.139 (rama `caiquen-desplegables-1.4.139`, sin desplegar; sobre main `c62a950`)**: Caiquén, solo frontend: secciones plegables con estado recordado (`caiquen_plegar.js/.css`), cámara apagada en franja, «Revisar» fijo en Recibir 212, Movimientos por día. Evidencia: Chrome con BD aislada a 1366 y 375 px, flujos de recibir, pegar lista, 212, emparejar y consultar sin errores JS ni scroll horizontal; alto de Emparejar 3.2→1.4 pantallas (escritorio) y 4.7→2.0 (celular), Recibir 2.3→1.5 (celular). Pendiente: cámara real en celular, capturas de la guía y despliegue.
+
+2026-12-15 · **1.4.138 (en main `c62a950`; despliegue sin confirmar)**: Caiquén, solo HTML/CSS: menú «Flujo» como pasos numerados en un renglón, contador rectangular, tarjetas de Inicio sin hueco. Evidencia: Chrome con BD aislada a 1900/1280/1024/375 px (oscuro y claro en 1280): sin renglones partidos, scroll horizontal ni errores JS; pruebas de Caiquén, versión, estáticos y manual: 83 OK. Suite completa no ejecutada.
 
 ## 2026-12-14 — Integración y despliegue de la corrección R1
 

@@ -39,8 +39,9 @@
             h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Copiar ' + x.codigo, title: 'Copiar código', onclick: () => copiar(x.codigo) }, icon('paste')))));
         $('hVacio').hidden = hist.length > 0;
         $('bVaciar').hidden = hist.length === 0;
-        $('hCuenta').textContent = hist.length ? `(${hist.length})` : '';
+        $('hCuenta').textContent = String(hist.length);
     }
+    const pintaConf = () => { $('rConfR').textContent = `${$('loteSl').value.trim() || 'Sin lote'} · V${P.version()}`; };
     async function pintaHoy() {
         const d = await P.resumen();
         $('rHoyN').textContent = d && typeof d.hoy === 'number' ? String(d.hoy) : '–';
@@ -115,6 +116,9 @@
             $('rVersionCampo').replaceChildren(...P.versionCampo().campo.childNodes);
             const inLote = $('loteSl');
             try { inLote.value = localStorage.getItem(CLAVE_LOTE) || ''; } catch (e) { /* nada */ }
+            inLote.addEventListener('input', pintaConf);
+            document.addEventListener('caiquen:version', pintaConf);
+            pintaConf();
             inLote.addEventListener('change', () => { try { localStorage.setItem(CLAVE_LOTE, inLote.value.trim()); } catch (e) { /* nada */ } });
             $('bCopiar').addEventListener('click', () => { if (hist[0]) copiar(hist[0].codigo); });
             $('bVaciar').addEventListener('click', () => {

@@ -70,8 +70,7 @@
                     dato('Código leído', p.codigo_qr, true)),
                 P.soloLectura() ? null : h('div', { class: 'c-acc' },
                     h('button', { class: 'btn', type: 'button', onclick: () => P.abrir('programar', p.nombre) }, icon('programar'), 'Programar esta ECUMATICS'))),
-            h('section', { class: 'c-hist', 'aria-labelledby': 'cHistT' },
-                h('h2', { id: 'cHistT' }, 'Historial'),
+            P.plegable({ clave: 'cons-hist', clase: 'c-hist', id: 'cHistT', titulo: 'Historial', resumen: evs.length === 1 ? '1 evento' : `${evs.length} eventos` },
                 evs.length
                     ? h('ol', { class: 'c-linea' }, evs.map((e) => h('li', null,
                         h('span', { class: 'c-acc-n' }, ACCION[e.accion] || e.accion || 'Evento'),

@@ -61,7 +61,7 @@
         const tipo = cfg.tipo === 'parejas' ? 'parejas' : 'tarjetas', max = MAX[tipo];
         const url = tipo === 'parejas' ? '/api/caiquen/parejas/lote' : '/api/caiquen/pcb/lote';
         const id = 'cqLt' + (++uid);
-        let res = null, filtro = 'todas', ocupado = false, pendientes = [], revisado = '';
+        let res = null, filtro = 'todas', abierta = false, ocupado = false, pendientes = [], revisado = '';
 
         const ta = h('textarea', { class: 'input mono lt-ta', id, rows: '10', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'characters', 'aria-describedby': id + 'Ay ' + id + 'N' });
         const cuenta = h('p', { class: 'lt-cuenta mono', id: id + 'N', 'aria-live': 'polite' });
@@ -140,6 +140,7 @@
                 if (res.items.some((x) => ['AGREGADA', 'EMPAREJADA'].includes(x.resultado))) P.sonar.ok(); else P.sonar.dup();
             }
             filtro = res.confirmado && res.items.some((x) => !BIEN.has(x.resultado)) ? 'problemas' : 'todas';
+            abierta = res.items.length <= 5 || res.items.some((x) => !BIEN.has(x.resultado));   // corta o con problemas: se ve; si no, plegada
             pintaRes();
         }
         const revisar = () => { if (pintaCuenta().mal || !lineas().length) return; pendientes = []; pintaPend(); enviar(false); };
@@ -187,6 +188,8 @@
             const tabla = items.length
                 ? h('div', { class: 'lt-tabla' }, h('table', null, h('thead', null, h('tr', null, cols.map((c) => h('th', { scope: 'col' }, c)))), h('tbody', null, items.map(fila))))
                 : h('p', { class: 'lt-vacio' }, 'Ninguna línea en este filtro.');
+            const det = P.plegable({ titulo: `Detalle de las ${todos.length} líneas`, abierto: abierta }, filtros, tabla);
+            det.addEventListener('toggle', () => { abierta = det.open; });
             const acc = res.confirmado
                 ? h('div', { class: 'lt-acc' },
                     nProb ? h('button', { class: 'btn', type: 'button', onclick: () => copiar(todos.filter((x) => !BIEN.has(x.resultado)).map((x) => x.texto).join('\n'), 'Líneas con problemas copiadas') }, icon('paste'), 'Copiar líneas con problemas') : null,
@@ -197,7 +200,7 @@
             zonaRes.replaceChildren(...[   // replaceChildren no ignora null (pintaba «null»): se filtra
                 h('h2', { class: 'lt-t' }, res.confirmado ? 'Resultado' : 'Vista previa'),
                 res.confirmado ? null : h('p', { class: 'ayuda' }, 'Todavía no se guardó nada. El servidor vuelve a comprobar todo al registrar.'),
-                chips(res), filtros, tabla, acc].filter(Boolean));
+                chips(res), det, acc].filter(Boolean));
         }
 
         function pintaPend(msg) {
