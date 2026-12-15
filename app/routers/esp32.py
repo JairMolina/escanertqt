@@ -30,9 +30,12 @@ def base_programmer_release():
     path=base_programmer_file()
     try:
         manifest=json.loads(path.with_name('release.json').read_text(encoding='utf-8-sig'))
+        if not isinstance(manifest,dict):raise ValueError('Manifiesto inválido.')
+        if manifest.get('private_payload'):
+            return dict(available=False,reason='Paquete personal con instalador de terceros: no se publica en la web.')
         if path.stat().st_size!=manifest['bytes'] or hashlib.sha256(path.read_bytes()).hexdigest()!=manifest['sha256']:
             raise ValueError('El ejecutable no coincide con su publicación verificada.')
-        return dict(available=True,version=manifest['version'],bytes=manifest['bytes'],sha256=manifest['sha256'],url='/api/esp32/base-programmer/download')
+        return dict(available=True,version=manifest['version'],bytes=manifest['bytes'],sha256=manifest['sha256'],setup=bool(manifest.get('setup')),url='/api/esp32/base-programmer/download')
     except (OSError,KeyError,ValueError,TypeError):
         return dict(available=False,reason='El Programador de bases todavía no está publicado en este servidor.')
 
@@ -44,8 +47,10 @@ def base_programmer_status():
 
 @router.get('/base-programmer/download')
 def base_programmer_download():
-    if not base_programmer_release()['available']:raise HTTPException(503,'Programador no disponible o sin checksum verificado.')
-    return FileResponse(base_programmer_file(),media_type='application/octet-stream',filename='TQT_Programador_Bases.exe')
+    release=base_programmer_release()
+    if not release['available']:raise HTTPException(503,'Programador no disponible o sin checksum verificado.')
+    name='Instalar_TQT_Bases.exe' if release.get('setup') else 'TQT_Programador_Bases.exe'
+    return FileResponse(base_programmer_file(),media_type='application/octet-stream',filename=name)
 
 class R2Attempt(BaseModel):
     firmware_id: str = Field(min_length=1,max_length=32)

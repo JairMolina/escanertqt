@@ -8,6 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 from firmware.r1_base_generica import programar_stm32 as stm
+from station.base_programmer import setup_support
 
 
 class Cancelled(Exception): pass
@@ -85,7 +86,9 @@ def run(root,item,port,series,stop,log,log_dir):
     with tempfile.TemporaryDirectory(prefix='tqt_bases_') as tmp:
         directory=Path(tmp)
         if item['chip']=='STM32':
-            exe=stm.buscar_jlink(); mem=stm.leer_hex(path.read_text(encoding='ascii'))
+            exe=setup_support.find_jlink()
+            if not exe:raise ValueError('Falta J-Link. Pulsa Preparar laptop para instalarlo y vuelve a iniciar.')
+            exe=str(exe);mem=stm.leer_hex(path.read_text(encoding='ascii'))
             if not mem or min(mem)<stm.FLASH_BEGIN or max(mem)>=stm.FLASH_BEGIN+0x80000: raise ValueError('HEX fuera del STM32.')
             stm.SPEED=1000
             log('J-Link: '+exe+' · conecta UNA '+item['card']+' alimentada.')

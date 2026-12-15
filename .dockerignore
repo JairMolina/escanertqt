@@ -18,3 +18,5 @@ data
 station/base_programmer/build
 station/base_programmer/bases
 station/base_programmer/*.spec
+station/base_programmer/vendor
+station/base_programmer/private-dist

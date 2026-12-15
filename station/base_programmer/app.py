@@ -10,7 +10,7 @@ from pathlib import Path
 if not getattr(sys,'frozen',False): sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from station.base_programmer import core
 
-VERSION='1.0.0'
+VERSION='1.1.0'
 
 
 def resources():
@@ -44,10 +44,14 @@ def main():
         import tkinter
         data=core.catalog(resources())
         result=dict(ok=True,version=VERSION,bases=len(data['items']),esptool=esptool.__version__,
-                    tkinter=tkinter.Tcl().eval('info patchlevel'),hardware_writes=0)
+                    tkinter=tkinter.Tcl().eval('info patchlevel'),hardware_writes=0,setup=True)
         index=sys.argv.index('--self-test')
         if len(sys.argv)>index+1: Path(sys.argv[index+1]).write_text(json.dumps(result,indent=2),encoding='utf-8')
         elif sys.stdout: print(json.dumps(result))
+        return 0
+    if '--setup' in sys.argv or (getattr(sys,'frozen',False) and Path(sys.executable).stem.startswith('Instalar_TQT_Bases')):
+        from station.base_programmer import setup_ui
+        setup_ui.run(Path(sys.executable) if getattr(sys,'frozen',False) else None,VERSION)
         return 0
     import tkinter as tk
     from tkinter import ttk
@@ -146,6 +150,10 @@ def main():
         stop.set(); status.set('Terminando después de esta tarjeta. Mantén alimentación hasta confirmar el resultado.')
     start_button=ttk.Button(actions,text='Iniciar programación',style='Primary.TButton',command=start); start_button.pack(side='left')
     stop_button=ttk.Button(actions,text='Terminar sesión',command=stopping,state='disabled'); stop_button.pack(side='left',padx=10)
+    def setup_laptop():
+        from station.base_programmer import setup_ui
+        setup_ui.run(Path(sys.executable) if getattr(sys,'frozen',False) else None,VERSION,root)
+    setup_button=ttk.Button(actions,text='Preparar laptop',command=setup_laptop);setup_button.pack(side='right');widgets.append(setup_button)
     def pump():
         nonlocal busy
         while True:

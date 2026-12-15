@@ -1,6 +1,6 @@
-# Programador de bases TQT 1.0.0 — Windows
+# Programador de bases TQT 1.1.0 — Windows
 
-Un solo `TQT_Programador_Bases.exe`, sin instalar Python, Arduino ni esptool. Incluye las bases, sus SHA-256, esptool 5.1.0 y la interfaz. Para STM32 necesita el controlador y J-Link de SEGGER o el incluido con STM32CubeIDE ya instalado. No se redistribuye J-Link dentro del ejecutable. Para ESP32 necesita el controlador de su adaptador USB/serial.
+Un solo ejecutable, sin instalar Python, Arduino ni esptool. Incluye las bases, sus SHA-256, esptool 5.1.0 y la interfaz. El instalador 1.1.0 prepara los accesos y revisa J-Link. Existe una compilación normal con descarga oficial y una copia privada con el instalador original SEGGER incluido, solicitada para uso personal. La copia privada queda fuera de Git, Docker y de la descarga web. Para ESP32 necesita el controlador de su adaptador USB/serial. Detalles en [INSTALADOR_BASES.md](INSTALADOR_BASES.md).
 
 ## Operación
 

@@ -35,5 +35,23 @@ class BaseProgrammerDownloadTests(unittest.TestCase):
                 anonymous=iso.cliente_sin_sesion(app)
                 self.assertEqual(anonymous.get('/api/esp32/base-programmer/download').status_code,401)
 
+    def test_personal_payload_is_not_offered_on_website(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'test.exe';path.write_bytes(b'MZ test')
+            path.with_name('release.json').write_text(json.dumps(dict(private_payload=True)))
+            with patch.dict(os.environ,{'TQT_BASE_PROGRAMMER_FILE':str(path)}):
+                self.assertFalse(esp32.base_programmer_status()['available'])
+
+    def test_setup_download_opens_the_installer_by_filename(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'test.exe';raw=b'MZ setup test';path.write_bytes(raw)
+            path.with_name('release.json').write_text(json.dumps(dict(version='1.1.0',setup=True,private_payload=False,bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest())))
+            with patch.dict(os.environ,{'TQT_BASE_PROGRAMMER_FILE':str(path)}):
+                self.assertTrue(esp32.base_programmer_status()['setup'])
+                response=TestClient(app,base_url='https://testserver').get('/api/esp32/base-programmer/download')
+                self.assertEqual(response.status_code,200)
+                self.assertIn('Instalar_TQT_Bases.exe',response.headers['content-disposition'])
+                self.assertEqual(response.content,raw)
+
 
 if __name__=='__main__':unittest.main()
