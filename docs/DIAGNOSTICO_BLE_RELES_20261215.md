@@ -22,8 +22,16 @@ Los registros aportados y sus imágenes no se copiaron al repositorio ni se tran
 - Envío probado: Bleak `write_gatt_char(characteristic, b'PPON', response=True)`.
 - Característica de estado OTA (lectura): `d45a0005-6a76-4e41-9f38-a7043f0ec069`. Pertenece al servicio OTA `d45a0001-6a76-4e41-9f38-a7043f0ec069` y es distinta de la de comandos.
 
-## Límite y siguiente paso
+## Causa confirmada en LightBlue
 
-La ruta BLE y las salidas funcionan con el firmware instalado y el método de escritura probado. **Todavía no se identificó la diferencia exacta con los envíos desde LightBlue**: falta comprobar en esa app el UUID de escritura, el valor efectivamente enviado y el tipo de escritura. La imagen aportada mostraba la lectura del estado OTA, solicitada durante el diagnóstico; no demuestra dónde se escribieron los comandos fallidos. No atribuir el problema a una OTA en curso ni afirmar que se reprodujo un defecto del firmware. Tampoco se verificó movimiento de motor o recorrido de sensores, porque no había motor.
+Después de que el titular autorizó la conexión USB de su teléfono, se operó únicamente LightBlue mediante una proyección local de pantalla. **La pantalla original tenía seleccionada `d45a0004-6a76-4e41-9f38-a7043f0ec069`, datos OTA**, dentro del servicio `d45a0001-6a76-4e41-9f38-a7043f0ec069`; allí estaban los envíos anteriores `PPON` y `POFF`. No era la característica de relevadores. En `tqt_ota.cpp`, el manejador de datos descarta esos paquetes de cuatro bytes fuera de una transferencia autorizada. Esto explica el silencio sin pulsos y con OTA idle.
 
-Capacidad utilizada: ECC HW/FW para trazabilidad y revisión de fuentes/esquemas. Verificación real: descubrimiento y lecturas BLE, escritura no actuante y dos pulsos coordinados con confirmación física del titular. No se repitieron suites de software al no cambiar código.
+Se seleccionó el servicio `4fafc201-1fb5-459e-8fcc-c5c9c331914b` y la característica `beb5483e-36e1-4688-b7f5-ea07361b26a8`, que mostraba que no había escrituras recientes en LightBlue. Se eligió texto `UTF-8 String` y se preparó `PPON` (cuatro bytes ASCII). Después del aviso previo se pulsó **Write desde el propio teléfono**, sin usar Bleak para ese envío. LightBlue registró la escritura y el titular confirmó que la R2 activó los relevadores aproximadamente tres segundos. Se dejó la app en la característica correcta. No se reprogramó ni modificó la configuración de las tarjetas.
+
+En una observación posterior del historial ya correcto apareció `PPOF`, que no es un comando admitido; se indicó al titular que el cierre se escribe **POFF** (dos F). No se borraron entradas del historial ni se enviaron pulsos adicionales.
+
+## Límites
+
+El pulso desde LightBlue se verificó físicamente en la R2; la R1 se había verificado desde la laptop. No se ejecutó POFF desde el teléfono durante estas pruebas. No se verificó movimiento real de motor ni recorrido de sensores porque no había motor. La imagen inicial de estado OTA, solicitada durante el diagnóstico, no mostraba por sí sola dónde se escribían los comandos; la causa se confirmó al acceder a la pantalla de escritura del teléfono.
+
+Capacidades utilizadas: ECC HW/FW para trazabilidad y revisión de fuentes/esquemas, y Computer Use para comprobar y operar LightBlue en el teléfono autorizado. Verificación real: descubrimiento y lecturas BLE, escritura no actuante, dos pulsos desde laptop y un pulso desde teléfono coordinados con confirmación física del titular. No se repitieron suites de software al no cambiar código. Sin cambios ni despliegues en la web.

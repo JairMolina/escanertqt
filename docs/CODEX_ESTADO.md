@@ -2,6 +2,8 @@
 
 ## 2026-12-15 — Diagnóstico físico de relevadores por BLE (sin cambios de código)
 
+**Causa confirmada y envío corregido en LightBlue:** se estaban escribiendo PPON/POFF en `d45a0004…`, datos OTA. Desde el teléfono autorizado por USB se seleccionó `beb5483e…` bajo el servicio `4fafc201…`, texto UTF-8 de cuatro caracteres, y se pulsó Write para PPON. El titular confirmó el pulso físico de la R2 desde su celular. Se dejó la app en la pantalla correcta; sin cambios de firmware, eFuses o configuración de las tarjetas. También se observó un `PPOF` posterior en el historial y se aclaró que el cierre correcto es `POFF`. Evidencia y límites actualizados en `docs/DIAGNOSTICO_BLE_RELES_20261215.md`. La incertidumbre sobre LightBlue del párrafo siguiente corresponde a la fase inicial y ya quedó resuelta.
+
 Sobre `e119406` / web 1.4.137: el titular confirmó que R1 STM32 5.0 y R2 4.2 HW 3.0 sí activan relevadores al recibir un PPON por BLE desde esta laptop, usando la característica `beb5483e-36e1-4688-b7f5-ea07361b26a8`, ASCII de 4 bytes y respuesta GATT. Cada envío se coordinó después de confirmar tarjeta apoyada, alimentación estable y ausencia de motor. OTA idle antes/después; sin reprogramar ni modificar configuración. Los comandos seriales fallidos de la R1 eran `$SMSG=PPON/POFF`; al corregir a `$SMSG=ON/OFF`, el titular confirmó funcionamiento serial. Falta identificar la diferencia exacta con el envío desde LightBlue; no afirmar todavía un defecto del firmware ni de la app. Evidencia acotada y parámetros: `docs/DIAGNOSTICO_BLE_RELES_20261215.md`. Rama `diagnostico/ble-reles-20261215`. No se publicaron logs, imágenes ni MAC de las unidades.
 
 ## 2026-12-14 — Integración y despliegue de la corrección R1
