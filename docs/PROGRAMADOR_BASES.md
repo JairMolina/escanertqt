@@ -5,7 +5,7 @@ Un solo `TQT_Programador_Bases.exe`, sin instalar Python, Arduino ni esptool. In
 ## Operación
 
 1. Abrir el ejecutable y seleccionar **R1, R2 o R3**, el **HW impreso en la tarjeta** y la parte a grabar. R1 necesita ambas partes: STM32 y ESP32. El chip ESP32 no permite deducir el modelo de PCB ni su HW: esa selección corresponde al operador.
-2. ESP32: elegir el COM. Marcar «Preparar ESP32 como nuevo» reconoce que se borran la configuración y la identidad anteriores. STM32: conectar J-Link con alimentación estable; se conserva la EEPROM.
+2. ESP32: cerrar Termite u otro monitor que tenga ocupado el puerto y elegir el COM. Marcar «Preparar ESP32 como nuevo» reconoce que se borran la configuración y la identidad anteriores. STM32: conectar J-Link con alimentación estable; se conserva la EEPROM.
 3. Elegir si se trabajará en serie y pulsar **Iniciar programación**. ESP32 espera un mensaje ROM nuevo de **BOOT + RESET**, libera el puerto, lee la MAC y graba. STM32 detecta el UID y graba por SWD a 1 MHz. Una identidad ya verificada no se repite durante esa sesión.
 4. Esperar **BASE GRABADA Y VERIFICADA**. STM32 compara por lectura los bytes escritos y reinicia; esptool verifica los datos ESP32 con su hash. En ESP32 hay que **soltar BOOT y reiniciar manualmente** antes de usar Bluetooth. Cambiar de tarjeta para continuar.
 5. **Terminar sesión** deja finalizar la tarjeta actual y detiene la espera de la siguiente. Cerrar durante una grabación solicita lo mismo; no corta el proceso de escritura.

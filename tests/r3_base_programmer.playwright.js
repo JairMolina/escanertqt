@@ -1,11 +1,12 @@
 // Localhost, datos sintéticos y transporte simulado: ninguna escritura a hardware.
 async (page) => {
  const context=await page.context().browser().newContext({viewport:{width:1440,height:1000}});
- const p=await context.newPage(),errors=[],passed=[];let writes=0;
+ const p=await context.newPage(),errors=[],serverErrors=[],passed=[];let writes=0;
  const pcb={id:9040,tipo:'R3',version:'40',serie:'9040',nombre:'TQT-R3-V40-9040',firmware:null};
  const old={id:9030,tipo:'R3',version:'30',serie:'9030',nombre:'TQT-R3-V30-9030',firmware:'1.0'};
  const assert=(v,m)=>{if(!v)throw Error(m);};
  p.on('pageerror',e=>errors.push(e.message));
+ p.on('response',r=>{if(r.status()>=500)serverErrors.push({url:r.url(),status:r.status()});});
  await p.route('**/api/pcb?*',r=>r.fulfill({json:{items:new URL(r.request().url()).searchParams.get('tipo')==='R3'?[pcb,old]:[],total:2}}));
  await p.route('**/api/stm32/stations',r=>r.fulfill({json:[]}));
  await p.route('**/api/esp32/base-programmer',r=>r.fulfill({json:{available:true,version:'1.0.0'}}));
@@ -48,8 +49,8 @@ async (page) => {
   assert(await p.evaluate(()=>window.__r3Calls[1].recovery),'Recuperación sin nueva instalación');passed.push('recuperar resultado');
   await p.setViewportSize({width:390,height:844});
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Sin desborde móvil');passed.push('móvil 390');
-  assert(!errors.length,errors.join('\n'));assert(!writes,'Sin API de hardware real');
-  return {passed,errors,hardwareWrites:writes};
- } catch(e) { return {error:e.message,passed,errors,snapshot:await p.locator('body').innerText()}; }
+  assert(!errors.length,errors.join('\n'));assert(!serverErrors.length,JSON.stringify(serverErrors));assert(!writes,'Sin API de hardware real');
+  return {passed,errors,serverErrors,hardwareWrites:writes};
+ } catch(e) { return {error:e.message,passed,errors,serverErrors,snapshot:await p.locator('body').innerText()}; }
  finally {await context.close();}
 }
