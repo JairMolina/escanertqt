@@ -6,8 +6,8 @@
     const { h, icon, api } = T;
     const $ = (id) => document.getElementById(id);
     const POR_PAG = 50;
-    const ACCIONES = [['RECIBIDA', 'Recibida'], ['PROGRAMADA', 'Programada'], ['EDITADA', 'Editada'], ['ELIMINADA', 'Eliminada'], ['MASA', 'Cambio en masa']];
-    const TXT = Object.fromEntries(ACCIONES);
+    const TXT = P.ACCION;   // mapa único del módulo (caiquen.js)
+    const ACCIONES = Object.keys(TXT).map((k) => [k, TXT[k]]);   // todas las acciones del mapa (también las en minúscula); el servidor compara sin distinguir mayúsculas
     const st = { f: { accion: '', q: '', desde: '', hasta: '' }, pag: 0, items: [], total: 0, seq: 0 };
     let sec = null, ui = {}, viejo = false;
     const n = (v) => Number(v || 0).toLocaleString('es-MX');
@@ -34,12 +34,12 @@
             ui.zona.replaceChildren(hayFiltros()
                 ? h('div', { class: 'c-vacio' }, icon('search'), h('b', null, 'Ningún movimiento coincide'), h('span', null, 'Cambia las fechas o la búsqueda, o quita los filtros.'),
                     h('button', { class: 'btn', type: 'button', onclick: limpiar }, icon('x'), 'Quitar filtros'))
-                : h('div', { class: 'c-vacio' }, icon('clock'), h('b', null, 'Todavía no hay movimientos'), h('span', null, 'Aquí queda cada placa recibida, programada, editada o eliminada.')));
+                : h('div', { class: 'c-vacio' }, icon('clock'), h('b', null, 'Todavía no hay movimientos'), h('span', null, 'Aquí queda cada ECUMATICS recibida, programada, editada o eliminada.')));
             return;
         }
         ui.zona.replaceChildren(h('div', { class: 'i-tabla m-tabla' }, h('table', { class: 'grid' },
-            h('caption', { class: 'sr-only' }, 'Movimientos de placas Caiquén'),
-            h('thead', null, h('tr', null, ['Placa', 'Acción', 'Detalle', 'Operador', 'Fecha'].map((t) => h('th', { scope: 'col' }, t)))),
+            h('caption', { class: 'sr-only' }, 'Movimientos de ECUMATICS'),
+            h('thead', null, h('tr', null, ['ECUMATICS', 'Acción', 'Detalle', 'Operador', 'Fecha'].map((t) => h('th', { scope: 'col' }, t)))),
             h('tbody', null, st.items.map((e) => h('tr', null,
                 h('th', { scope: 'row', class: 'i-c-nom' }, e.nombre && e.accion !== 'ELIMINADA'
                     ? h('button', { class: 'i-nom mono', type: 'button', title: 'Ver ficha e historial', onclick: () => P.abrir('consultar', e.nombre) }, P.ecu(e))
@@ -66,7 +66,7 @@
             sec = el;
             ui.acc = h('select', { class: 'input', id: 'mAcc', onchange: () => { st.f.accion = ui.acc.value; filtrar(); } },
                 h('option', { value: '' }, 'Todas'), ACCIONES.map(([v, t]) => h('option', { value: v }, t)));
-            ui.q = h('input', { class: 'input', id: 'mQ', type: 'search', autocomplete: 'off', spellcheck: 'false', maxlength: '80', placeholder: 'Placa, detalle u operador' });
+            ui.q = h('input', { class: 'input', id: 'mQ', type: 'search', autocomplete: 'off', spellcheck: 'false', maxlength: '80', placeholder: 'ECUMATICS, detalle u operador' });
             ui.q.addEventListener('input', T.debounce(() => { st.f.q = ui.q.value.trim(); filtrar(); }, 300));
             const fechaCambio = () => {
                 if (ui.desde.value && ui.hasta.value && ui.desde.value > ui.hasta.value) { ui.hasta.setAttribute('aria-invalid', 'true'); T.toast('La fecha final es anterior a la inicial', { kind: 'warn' }); return; }

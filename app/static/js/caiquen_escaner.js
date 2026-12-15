@@ -1,6 +1,6 @@
 /* caiquen_escaner.js - «Botón de escaneo» de Caiquén (v1.4.30), igual que el de la consola de Escáner TQT (escritorio.js):
  * muestra un QR; el celular lo abre (/escaner?s=token), queda vinculado y cada lectura llega por WebSocket (ESCANEO_REMOTO)
- * con respaldo por HTTP. La lectura va a la pestaña abierta (CQ.escaneo): Recibir registra, Consultar busca y el resto
+ * con respaldo por HTTP. La lectura va a la pestaña abierta (CQ.escaneo): Recibir ECUMATICS registra, Emparejar elige, Consultar busca y el resto
  * abre Consultar. La respuesta vuelve al celular (/api/escaner/{token}/resultado). API compartida: /api/escaner/*. */
 (function () {
     'use strict';
@@ -8,7 +8,7 @@
     const { h, icon, api } = T;
     const $ = (id) => document.getElementById(id);
     const CLAVE = 'tqt.caiquen.escaner.sesion';
-    const TITULOS = { dashboard: 'Dashboard', recibir: 'Recibir', programar: 'Programar', consultar: 'Consultar', inventario: 'Inventario', lotes: 'Lotes', movimientos: 'Movimientos', excel: 'Excel' };
+    const TITULOS = { inicio: 'Inicio', programar: 'Programar', recibir: 'Recibir ECUMATICS', recibir212: 'Recibir Caiquén 212', emparejar: 'Emparejar', inventario: 'Inventario', dashboard: 'Dashboard', consultar: 'Consultar', lotes: 'Lotes de recepción', movimientos: 'Movimientos', materiales: 'Materiales', costos: 'Costos', excel: 'Excel' };
     const RS = { token: null, id: null, moviles: 0, ultN: 0, hoja: null, estado: null };
     const bEsc = $('bEsc');
 
@@ -41,11 +41,7 @@
         box.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
         return box;
     }
-    async function copiar(texto) {
-        let ok = false;
-        try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(texto); ok = true; } } catch (e) { ok = false; }
-        T.toast(ok ? 'Enlace copiado' : 'No se pudo copiar. Selecciona el enlace y cópialo.', { kind: ok ? 'ok' : 'warn' });
-    }
+    const copiar = (texto) => P.copiar(texto, 'Enlace copiado');
 
     async function abrir() {
         if (!window.qrcode) { T.toast('No se pudo cargar el generador de QR. Recarga la página.', { kind: 'bad' }); return; }
@@ -64,7 +60,7 @@
                 h('ol', null,
                     h('li', null, 'En el celular escanea este QR con la cámara (o en la app: ', h('b', null, 'Más opciones › Escáner para la consola'), ').'),
                     h('li', null, 'Inicia sesión si te lo pide. El celular queda como escáner de esta pantalla.'),
-                    h('li', null, 'Escanea la placa Caiquén: en Recibir se registra y en Consultar se abre su ficha. Desde otra pestaña se abre en Consultar.')),
+                    h('li', null, 'Escanea la ECUMATICS: en Recibir ECUMATICS se registra, en Emparejar se elige y en Consultar se abre su ficha.')),
                 local ? T.banner('warn', 'alert', h('b', null, 'Abriste Caiquén como "localhost". '), 'El celular no puede llegar a esa dirección: abre Caiquén con la IP de esta PC (por ejemplo https://192.168.x.x:8443/caiquen) y vuelve a generar el QR.') : null,
                 RS.estado,
                 h('details', null, h('summary', null, 'Enlace manual'), h('code', { class: 'mono tp-qr-url' }, url),
@@ -85,7 +81,7 @@
         if (d.n) { if (d.n <= RS.ultN) return; RS.ultN = d.n; }   // ya atendido (llegó por WebSocket y por el sondeo)
         let res = null;
         try { res = await P.escaneo(codigo); } catch (e) { console.error(e); }
-        if (!res) res = { ok: false, texto: 'Caiquén no pudo procesar el código.' };
+        if (!res) res = { ok: false, texto: 'Caiquén no pudo procesar el código' };
         T.toast(res.texto, { kind: res.ok ? 'ok' : 'warn' });
         if (RS.token) api(`/api/escaner/${RS.token}/resultado`, { method: 'POST', body: { n: d.n || 0, ok: !!res.ok, texto: String(res.texto || '').slice(0, 300) } });
     }

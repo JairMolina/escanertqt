@@ -5,12 +5,12 @@
     'use strict';
     const T = window.TQT, P = window.CQ;
     const { h, icon, api } = T;
-    const ACCION = { RECIBIDA: 'Recibida', PROGRAMADA: 'Programada', EDITADA: 'Editada', ELIMINADA: 'Eliminada', MASA: 'Cambio en masa', emparejada: 'Emparejada', desemparejada: 'Desemparejada', fw_caiquen: 'FW del Caiquén 212' };
+    const ACCION = P.ACCION;
     let sec = null, ui = {}, ultimo = '', seq = 0;
 
     function inicial() {
         ui.res.replaceChildren(h('div', { class: 'c-vacio' },
-            icon('consultar'), h('b', null, 'Busca una placa'),
+            icon('consultar'), h('b', null, 'Busca una ECUMATICS'),
             h('span', null, 'Escanea su QR o escribe el nombre o la serie para ver su ficha y su historial.')));
     }
 
@@ -29,11 +29,11 @@
         if (r.status === 404) {
             P.sonar.mal();
             ui.res.replaceChildren(h('div', { class: 'c-vacio' }, icon('alert'), h('b', null, `${P.ecumatics(codigo)} no está registrada`),
-                h('span', null, 'Revisa la serie o regístrala en Recibir si es una placa nueva.'),
-                P.soloLectura() ? null : h('button', { class: 'btn', type: 'button', onclick: () => P.abrir('recibir') }, icon('recibir'), 'Ir a Recibir')));
+                h('span', null, 'Revisa la serie o regístrala en Recibir ECUMATICS si es una ECUMATICS nueva.'),
+                P.soloLectura() ? null : h('button', { class: 'btn', type: 'button', onclick: () => P.abrir('recibir') }, icon('recibir'), 'Ir a Recibir ECUMATICS')));
             return { ok: false, texto: `${P.ecumatics(codigo)} no está registrada en Caiquén` };
         }
-        if (!r.ok) { P.sonar.mal(); ui.res.replaceChildren(P.error((r.error || 'No se pudo consultar la placa.') + ' Revisa la conexión.', () => buscar(ultimo))); return { ok: false, texto: r.error || 'No se pudo consultar la placa' }; }
+        if (!r.ok) { P.sonar.mal(); ui.res.replaceChildren(P.error((r.error || 'No se pudo consultar la ECUMATICS.') + ' Revisa la conexión.', () => buscar(ultimo))); return { ok: false, texto: r.error || 'No se pudo consultar la ECUMATICS' }; }
         P.sonar.ok();
         ficha(r.data.pcb, r.data.eventos || []);
         pareja(r.data.pcb.id, n);
@@ -69,7 +69,7 @@
                     p.nota ? dato('Nota', p.nota) : null,
                     dato('Código leído', p.codigo_qr, true)),
                 P.soloLectura() ? null : h('div', { class: 'c-acc' },
-                    h('button', { class: 'btn', type: 'button', onclick: () => P.abrir('programar', p.nombre) }, icon('programar'), 'Programar esta placa'))),
+                    h('button', { class: 'btn', type: 'button', onclick: () => P.abrir('programar', p.nombre) }, icon('programar'), 'Programar esta ECUMATICS'))),
             h('section', { class: 'c-hist', 'aria-labelledby': 'cHistT' },
                 h('h2', { id: 'cHistT' }, 'Historial'),
                 evs.length
@@ -77,7 +77,7 @@
                         h('span', { class: 'c-acc-n' }, ACCION[e.accion] || e.accion || 'Evento'),
                         e.detalle ? h('span', { class: 'c-det' }, e.detalle) : null,
                         h('span', { class: 'c-meta' }, P.fecha(e.creado_en) + (e.operador ? ' · ' + e.operador : '')))))
-                    : h('p', { class: 'hist-vacio' }, 'Esta placa todavía no tiene eventos registrados.')));
+                    : h('p', { class: 'hist-vacio' }, 'Esta ECUMATICS todavía no tiene eventos registrados.')));
     }
 
     P.registrar('consultar', {
@@ -87,18 +87,18 @@
             ui.res = h('div', { class: 'c-res', 'aria-live': 'polite' });
             const f = h('form', { class: 'p-buscar', novalidate: true, onsubmit: (e) => {
                 e.preventDefault();
-                if (!ui.cod.value.trim()) { ui.cod.focus(); T.toast('Escribe el código o la serie de la placa', { kind: 'warn' }); return; }
+                if (!ui.cod.value.trim()) { ui.cod.focus(); T.toast('Escribe el código o la serie de la ECUMATICS', { kind: 'warn' }); return; }
                 buscar(ui.cod.value);
-            } }, h('div', { class: 'field' }, h('label', { for: 'cCod' }, 'Placa'),
+            } }, h('div', { class: 'field' }, h('label', { for: 'cCod' }, 'ECUMATICS'),
                 h('div', { class: 'man-fila' }, ui.cod, h('button', { class: 'btn', type: 'submit' }, icon('search'), 'Consultar')),
-                h('p', { class: 'ayuda', id: 'cCodAy' }, 'QR (ECUMATICS_V11_0004) o solo la serie (se usa la versión elegida en Recibir, V11 por defecto).')));
+                h('p', { class: 'ayuda', id: 'cCodAy' }, 'QR (ECUMATICS_V11_0004) o solo la serie (se usa la versión de «Opciones avanzadas» en Recibir ECUMATICS, V11 por defecto).')));
             el.querySelector('#cLado').replaceChildren(f, ui.res);
             inicial();
             document.addEventListener('caiquen:cambio', () => { if (sec.hidden && ultimo && ui.res.querySelector('.c-ficha')) ui.stale = true; });   // se refresca al volver
         },
         entrar() {
             P.cam.unir(sec.querySelector('.cam-slot'), {
-                pista: 'Apunta al QR de la placa para ver su ficha.',
+                pista: 'Apunta al QR de la ECUMATICS para ver su ficha.',
                 onCode: (t) => { ui.cod.value = ''; buscar(t); },
                 onManual: () => ui.cod.focus(),
             });

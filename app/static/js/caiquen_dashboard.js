@@ -7,7 +7,7 @@
     const { h, icon } = T;
     const $ = (id) => document.getElementById(id);
     const n = (v) => Number(v || 0).toLocaleString('es-MX');
-    const ACCION = { RECIBIDA: 'Recibida', PROGRAMADA: 'Programada', EDITADA: 'Editada', ELIMINADA: 'Eliminada', MASA: 'Cambio en masa' };
+    const ACCION = P.ACCION;
     let sec = null, cuerpo = null, viejo = false;
 
     function diaCorto(ymd) {
@@ -34,7 +34,7 @@
                 h('ul', { class: 'd-leyenda' },
                     h('li', null, h('i', { class: 'd-sw r' }), `Recibidas (${n(totR)})`),
                     h('li', null, h('i', { class: 'd-sw p' }), `Programadas (${n(totP)})`))),
-            h('ol', { class: 'd-barras', 'aria-label': 'Placas por día' }, dias.map((d) => {
+            h('ol', { class: 'd-barras', 'aria-label': 'ECUMATICS por día' }, dias.map((d) => {
                 const txt = `${diaCorto(d.dia)}: ${n(d.recibidas)} recibidas, ${n(d.programadas)} programadas`;
                 return h('li', { tabindex: '0', title: txt, 'aria-label': txt },
                     h('span', { class: 'd-col', 'aria-hidden': 'true' }, barra(d.recibidas, 'r'), barra(d.programadas, 'p')),
@@ -53,7 +53,7 @@
             h('h2', { id }, titulo),
             filas.length
                 ? h('ul', { class: 'd-dist' }, filas.map((f) => h('li', null,
-                    h('button', { class: 'd-dist-b', type: 'button', 'aria-label': `${f.etq}: ${n(f.n)} placas. Ver en Inventario`, onclick: () => P.abrir('inventario', f.filtro) },
+                    h('button', { class: 'd-dist-b', type: 'button', 'aria-label': `${f.etq}: ${n(f.n)} ECUMATICS. Ver en Inventario`, onclick: () => P.abrir('inventario', f.filtro) },
                         h('span', { class: 'd-dist-l' + (f.mono ? ' mono' : '') }, f.etq),
                         h('span', { class: 'd-dist-v mono' }, n(f.n)),
                         h('span', { class: 'd-dist-pista', 'aria-hidden': 'true' }, h('span', { class: 'd-dist-bar', style: `width:${Math.max(2, Math.round((f.n / max) * 100))}%` }))))))
@@ -84,9 +84,9 @@
         if (!d) { $('dAct').textContent = ''; cuerpo.replaceChildren(P.error('No se pudo cargar el resumen. Revisa la conexión con el servidor.', cargar)); return; }
         $('dAct').textContent = 'Actualizado ' + new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
         if (!d.total) {
-            cuerpo.replaceChildren(h('div', { class: 'c-vacio' }, icon('box'), h('b', null, 'Aún no hay placas Caiquén'),
-                h('span', null, 'El dashboard se llena cuando se reciben placas por QR o se dan de alta a mano.'),
-                P.soloLectura() ? null : h('button', { class: 'btn btn-primary', type: 'button', onclick: () => P.abrir('recibir') }, icon('recibir'), 'Ir a Recibir')));
+            cuerpo.replaceChildren(h('div', { class: 'c-vacio' }, icon('box'), h('b', null, 'Aún no hay ECUMATICS'),
+                h('span', null, 'El dashboard se llena cuando se reciben ECUMATICS por QR o se dan de alta a mano.'),
+                P.soloLectura() ? null : h('button', { class: 'btn btn-primary', type: 'button', onclick: () => P.abrir('recibir') }, icon('recibir'), 'Ir a Recibir ECUMATICS')));
             return;
         }
         const pe = d.por_estado || {}, c212 = d.c212 || { total: 0, sin_tarjeta: 0 };
@@ -94,7 +94,7 @@
         const vers = (d.versiones || []).map((x) => ({ etq: P.hw(x.version), n: x.n, mono: true, filtro: { version: String(x.version) } }));
         cuerpo.replaceChildren(
             h('div', { class: 'd-tiles' },
-                tile('Placas en total', d.total, 'total', {}),
+                tile('ECUMATICS en total', d.total, 'total', {}),
                 tile('Recibidas hoy', d.hoy, 'hoy', null, 'desde las 00:00'),
                 tile('Sin programar', pe.RECIBIDA, 'RECIBIDA', { estado: 'RECIBIDA' }),
                 tile('Programadas', pe.PROGRAMADA, 'PROGRAMADA', { estado: 'PROGRAMADA' }),

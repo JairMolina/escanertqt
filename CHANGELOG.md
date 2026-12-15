@@ -1,11 +1,24 @@
 # Historial de versiones — Escáner TQT
 
-## v1.4.136 — 2026-12-14
+## v1.4.137 — 2026-12-14
 
 - Alta Bluetooth de la base genérica R1: la API admite la versión 5.0. Antes rechazaba la solicitud con `String should match pattern '^4\.0$'` antes de preparar el ticket.
 - La entrada valida el formato de versión; el servicio conserva la comprobación exacta de versión, hash aprobado, HW, MAC y arranque. La base de R2 sigue requiriendo 4.0.
 - Pruebas HTTP de preparación y confirmación del alta R1, versiones y hashes no aprobados, formato inválido y compatibilidad con el alta R2 4.0.
 - Instrucciones de la base R1: el nombre anunciado por BLE puede conservar el anterior por la configuración del STM32; el perfil genérico verificado por la web es independiente. Sin cambios en imágenes ni scripts de grabación.
+
+## 1.4.136 — 2026-12-14 · Caiquén: flujo guiado y auditoría
+
+Auditoría completa del módulo Caiquén con varios agentes (backend, frontend/UX, QA en navegador, pruebas, revisión escéptica) y rediseño para que siga el proceso real: 1 Programar ECUMATICS → 2 Recibir ECUMATICS (QR) → 3 Recibir Caiquén 212 → 4 Emparejar → 5 Etiquetas, inventario y Excel.
+- **Inicio**: nueva vista por defecto con los 5 pasos numerados, contador de pendientes por paso y glosario (ECUMATICS = tarjeta, Caiquén 212 = dispositivo, pareja = ambos). Menú ordenado por flujo (Flujo / Consulta) con contadores en Programar y Emparejar; móvil: Inicio · Recibir · Emparejar · Inventario · Más. Costos vuelve al menú.
+- **Recibir separado**: «Recibir ECUMATICS» (escanear una a una / pegar lista) y «Recibir Caiquén 212» (por cantidad / pegar lista). Se quitó el doble selector y el alta 212+tarjeta duplicada (vive solo en Emparejar). Versión de series en «Opciones avanzadas».
+- **Series asignadas por TQT con prefijo X** (X00001…), decisión del usuario para no chocar con las de fábrica de 5 dígitos (revierte el cambio a 00001… del mismo día). Las internas 0000N ya emitidas siguen válidas; el contador continúa después de ellas. `GET /api/caiquen/212/siguiente-serie`. La vista previa de los lotes muestra la serie real de cada fila y un resumen («2 traen serie · 3 recibirán X00001–X00003») antes de confirmar.
+- **Emparejar guiado**: paso 1 ECUMATICS (escanear/escribir o lista con búsqueda), paso 2 Caiquén 212 (serie tecleada con teclado numérico, «No trae serie» o lista de 212 sin tarjeta con botón por fila). Casilla «Registrar la ECUMATICS si no existe» (`alta_tarjeta` en `POST /parejas`), aviso si la tarjeta no está programada (BAJA se rechaza), mensaje persistente y pareja nueva resaltada.
+- **Arreglos de datos**: deshacer una pareja devuelve el Caiquén 212 a «sin tarjeta» con su serie, FW, origen y lote (antes se perdía); emparejar un 212 sin tarjeta hereda su FW y lote; «series agotadas» ya no salta en lotes sin series asignadas; «-» sobre una tarjeta ya emparejada es SIN_CAMBIO; las ECUMATICS en BAJA no cuentan como «sin pareja»; nueva columna `caiquen_parejas.lote`.
+- **API**: errores de validación 422 uniformes (antes 400 en `POST /parejas`); topes de lote a 1000; `/resumen` con `parejas_sin_imprimir`, `sin_firmware`, `sin_pareja`, `sueltos_212`; filtro de Movimientos sin distinguir mayúsculas; mensajes con «ECUMATICS» en vez de «placa».
+- **Excel**: hoja nueva «Parejas» (ECUMATICS, serie 212, origen, FW, lote, creada, impresa).
+- **Accesibilidad**: labels visibles, objetivos de 44 px, `aria-live`, foco al cambiar de paso, filas como tarjetas a 375 px.
+- Guía y manual reescritos con los 5 pasos. Pruebas nuevas: `tests/test_caiquen_flujo_1_4_136.py`.
 
 ## Caiquén · Recibir por lotes — 2026-12-14 (web; la versión de la app sigue en 1.4.135)
 

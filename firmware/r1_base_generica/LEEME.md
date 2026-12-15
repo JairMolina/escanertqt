@@ -51,5 +51,5 @@ Mientras no se hace el paso 2, el STM32 trae la identidad de relleno. Por eso la
 ## Cuidados
 
 - Ten **una sola R1 encendida** cerca al darla de alta. Si la R1 no tiene MAC registrada, la web se la asigna a la tarjeta elegida.
-- Para el alta hace falta la web **1.4.136 o posterior** (corrige la validación de entrada que en 1.4.135 solo aceptaba FW 4.0).
+- Para el alta hace falta la web **1.4.137 o posterior** (corrige la validación de entrada que solo aceptaba FW 4.0). La versión 1.4.136 publicada para Caiquén no incluye esta corrección.
 - Prueba primero con 1 o 2 tarjetas antes de la serie completa.
