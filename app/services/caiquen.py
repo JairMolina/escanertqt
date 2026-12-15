@@ -5,7 +5,7 @@ No escribe en `escaneos`, ni en el inventario TQT, ni usa log_evento. El QR se i
 """
 import re
 import sqlite3
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from app.database import db
 from app.database.inventario import normalizar_serie
@@ -103,7 +103,8 @@ def _asegurar() -> None:
                     "CREATE INDEX IF NOT EXISTS ix_caiquen_pcb_version ON caiquen_pcb(version)",
                     "CREATE INDEX IF NOT EXISTS ix_caiquen_pcb_firmware ON caiquen_pcb(firmware)",
                     "CREATE INDEX IF NOT EXISTS ix_caiquen_eventos_pcb ON caiquen_eventos(pcb_id, id)",
-                    "CREATE INDEX IF NOT EXISTS ix_caiquen_eventos_nombre ON caiquen_eventos(nombre)"):
+                    "CREATE INDEX IF NOT EXISTS ix_caiquen_eventos_nombre ON caiquen_eventos(nombre)",
+                    "CREATE INDEX IF NOT EXISTS ix_caiquen_eventos_accion ON caiquen_eventos(accion)"):
             c.execute(sql)
 
 
@@ -202,31 +203,114 @@ def _aplicar_firmware(c: sqlite3.Connection, fila: Dict[str, Any], firmware: Opt
 # ============================================================================
 # Operaciones
 # ============================================================================
-def escanear(codigo: str, lote: str = "", operador: Optional[str] = None) -> Dict[str, Any]:
-    """Alta idempotente: AGREGADA | REPETIDA | INVALIDA (nunca lanza por negocio)."""
+MAX_LINEAS_TARJETAS = 500
+MAX_LINEA = 120
+MAX_TEXTO_LOTE = 60000
+_AJENOS = (
+    (parse_sigfox, "es una placa Skudo Sigfox: regístrala en el módulo Skudo Sigfox."),
+    (parse_speedlocker, "es una placa SpeedLocker: regístrala en el módulo SpeedLocker."),
+    (parse_antijammer, "es una placa Skudo AntiJammer: regístrala en el módulo Skudo AntiJammer."),
+    (parse_tpms, "es una placa TPMS: regístrala en el módulo TPMS."),
+    (parse_tarjeta_code, "es una placa de Escáner TQT."),
+)
+
+
+def _parse_linea(codigo: str, version: Optional[str] = None) -> Optional[Dict[str, str]]:
+    """QR completo (su versión manda) o serie de 1 a 4 dígitos con `version`. Sin versión no se adivina."""
     p = parse_caiquen(codigo)
-    if not p and parse_sigfox(codigo):
-        return {"resultado": "INVALIDA", "mensaje": f"{parse_sigfox(codigo)['nombre']} es una placa Skudo Sigfox: regístrala en el módulo Skudo Sigfox.", "pcb": None}
-    if not p and parse_speedlocker(codigo):
-        return {"resultado": "INVALIDA", "mensaje": f"{parse_speedlocker(codigo)['nombre']} es una placa SpeedLocker: regístrala en el módulo SpeedLocker.", "pcb": None}
-    if not p and parse_antijammer(codigo):
-        return {"resultado": "INVALIDA", "mensaje": f"{parse_antijammer(codigo)['nombre']} es una placa Skudo AntiJammer: regístrala en el módulo Skudo AntiJammer.", "pcb": None}
-    if not p and parse_tpms(codigo):
-        return {"resultado": "INVALIDA", "mensaje": f"{parse_tpms(codigo)['nombre']} es una placa TPMS: regístrala en el módulo TPMS.", "pcb": None}
-    if not p and parse_tarjeta_code(codigo):
-        return {"resultado": "INVALIDA", "mensaje": f"{parse_tarjeta_code(codigo)['nombre']} es una placa de Escáner TQT.", "pcb": None}
+    if p:
+        return p
+    raw = (codigo or "").strip()
+    if version and _SOLO_SERIE.fullmatch(raw) and int(raw):
+        v, s = normalizar_version(version), raw.zfill(4)
+        return {"version": v, "serie": s, "nombre": nombre_canonico(v, s)}
+    return None
+
+
+def _motivo_invalido(codigo: str, version: Optional[str] = None) -> str:
+    """Mensaje para un código que no es de Caiquén (otro módulo o formato no reconocido)."""
+    raw = (codigo or "").strip()
+    for parser, texto in _AJENOS:
+        r = parser(codigo)
+        if r:
+            return f"{r['nombre']} {texto}"
+    if _SOLO_SERIE.fullmatch(raw) and not version:
+        return f"'{raw[:40]}' es solo la serie: indica la versión (p. ej. V11) o escribe el QR completo."
+    return f"'{(codigo or '')[:40]}' no es un QR de placa Caiquén (ej. ECUMATICS_V11_0001)."
+
+
+def _alta(c: sqlite3.Connection, p: Dict[str, str], codigo: str, lote: str, operador: Optional[str], detalle: str) -> Dict[str, Any]:
+    """Inserta la placa y su evento RECIBIDA con la conexión abierta (lo usan el escaneo y el lote)."""
+    cur = c.execute("INSERT INTO caiquen_pcb(nombre, version, serie, codigo_qr, lote, operador) VALUES (?,?,?,?,?,?)",
+                    (p["nombre"], p["version"], p["serie"], (codigo or "").strip()[:120], _texto(lote, 60), operador))
+    _evento(c, cur.lastrowid, p["nombre"], "RECIBIDA", detalle, operador)
+    return _fila(c, cur.lastrowid)
+
+
+def escanear(codigo: str, lote: str = "", operador: Optional[str] = None, version: Optional[str] = None) -> Dict[str, Any]:
+    """Alta idempotente: AGREGADA | REPETIDA | INVALIDA (nunca lanza por negocio)."""
+    p = _parse_linea(codigo, version)
     if not p:
-        return {"resultado": "INVALIDA", "mensaje": f"'{(codigo or '')[:40]}' no es un QR de placa Caiquén (ej. ECUMATICS_V11_0001).", "pcb": None}
+        return {"resultado": "INVALIDA", "mensaje": _motivo_invalido(codigo, version), "pcb": None}
     _asegurar()
     with db.transaction() as c:
         fila = c.execute("SELECT * FROM caiquen_pcb WHERE nombre = ?", (p["nombre"],)).fetchone()
         if fila:
             return {"resultado": "REPETIDA", "mensaje": f"{ecumatics(p['nombre'])} ya estaba registrada.", "pcb": _con_etiqueta(dict(fila))}
-        cur = c.execute("INSERT INTO caiquen_pcb(nombre, version, serie, codigo_qr, lote, operador) VALUES (?,?,?,?,?,?)",
-                        (p["nombre"], p["version"], p["serie"], (codigo or "").strip()[:120], _texto(lote, 60), operador))
-        _evento(c, cur.lastrowid, p["nombre"], "RECIBIDA", "Alta por QR", operador)
-        fila = _fila(c, cur.lastrowid)
+        fila = _alta(c, p, codigo, lote, operador, "Alta por QR")
     return {"resultado": "AGREGADA", "mensaje": f"{ecumatics(p['nombre'])} registrada.", "pcb": fila}
+
+
+def lineas_de_texto(texto: Optional[str], maximo: int) -> List[Tuple[int, str]]:
+    """Líneas no vacías y sin «#» (con su número de línea original). Acepta CRLF, BOM y saltos sueltos."""
+    t = (texto or "").replace("\ufeff", "")
+    if len(t) > MAX_TEXTO_LOTE:
+        raise Invalida(f"El texto pasa de {MAX_TEXTO_LOTE} caracteres. Pega menos líneas.")
+    out = [(n, raw.strip()) for n, raw in enumerate(t.splitlines(), start=1)]
+    out = [(n, s) for n, s in out if s and not s.startswith("#")]
+    if len(out) > maximo:
+        raise Invalida(f"Máximo {maximo} líneas por lote; pegaste {len(out)}.")
+    return out
+
+
+def lote_tarjetas(texto: Optional[str], version: Optional[str] = None, lote: str = "", confirmar: bool = False,
+                  operador: Optional[str] = None) -> Dict[str, Any]:
+    """Tarjetas ECUMATICS en lote. confirmar=false: vista previa sin escribir. true: registra las NUEVA en una transacción."""
+    lineas = lineas_de_texto(texto, MAX_LINEAS_TARJETAS)
+    if not lineas:
+        raise Invalida("Pega al menos una línea.")
+    _asegurar()
+    clave = {"NUEVA": "nuevas", "REPETIDA": "repetidas", "DUPLICADA_EN_LOTE": "duplicadas_en_lote",
+             "INVALIDA": "invalidas", "AGREGADA": "agregadas"}
+    res = {"lineas": len(lineas), **{v: 0 for v in clave.values()}}
+    items: List[Dict[str, Any]] = []
+    vistos: set = set()
+    ctx = db.transaction() if confirmar else db.get_db()
+    with ctx as c:
+        for n, s in lineas:
+            it = {"linea": n, "texto": ecu_txt(s), "etiqueta": "", "resultado": "", "mensaje": "", "pcb_id": None}
+            p = None if len(s) > MAX_LINEA else _parse_linea(s, version)
+            if len(s) > MAX_LINEA:
+                it.update(resultado="INVALIDA", mensaje=f"Línea de más de {MAX_LINEA} caracteres.")
+            elif not p:
+                it.update(resultado="INVALIDA", mensaje=ecu_txt(_motivo_invalido(s, version)))
+            else:
+                it["etiqueta"] = ecumatics(p["nombre"])
+                if p["nombre"] in vistos:
+                    it.update(resultado="DUPLICADA_EN_LOTE", mensaje=f"{it['etiqueta']} aparece antes en este lote.")
+                else:
+                    vistos.add(p["nombre"])
+                    fila = c.execute("SELECT id FROM caiquen_pcb WHERE nombre = ?", (p["nombre"],)).fetchone()
+                    if fila:
+                        it.update(resultado="REPETIDA", mensaje=f"{it['etiqueta']} ya estaba registrada.", pcb_id=fila["id"])
+                    elif confirmar:
+                        f = _alta(c, p, s if parse_caiquen(s) else "", lote, operador, "Alta por lote")
+                        it.update(resultado="AGREGADA", mensaje=f"{it['etiqueta']} registrada.", pcb_id=f["id"])
+                    else:
+                        it.update(resultado="NUEVA", mensaje=f"{it['etiqueta']} se registrará.")
+            res[clave[it["resultado"]]] += 1
+            items.append(it)
+    return {"confirmado": confirmar, "resumen": res, "items": items}
 
 
 def alta_manual(version: str, serie: str, lote: str = "", operador: Optional[str] = None) -> Dict[str, Any]:
@@ -276,24 +360,31 @@ def listar(lote: Optional[str] = None, limit: int = 500, q: Optional[str] = None
         # El ID refleja cuándo se capturó el QR, no su número de placa. Ordenar
         # por la serie numérica mantiene 1, 2, …, 20 tanto en la lista completa
         # como en cualquier combinación de filtros.
+        # v1.4.136: cada placa trae su Caiquén 212 (serie y firmware) si ya está emparejada.
+        from app.services import caiquen_parejas   # import tardío: caiquen_parejas importa este módulo
+        caiquen_parejas.asegurar()   # columna fw de la tabla de parejas
+        base = ("SELECT * FROM (SELECT b.*, (SELECT p.serie FROM caiquen_parejas p WHERE p.pcb_id = b.id) AS serie_212, "
+                "(SELECT p.fw FROM caiquen_parejas p WHERE p.pcb_id = b.id) AS fw_212 FROM caiquen_pcb b)")
         items = [_con_etiqueta(dict(r)) for r in c.execute(
-            f"SELECT * FROM caiquen_pcb{filtro} ORDER BY CAST(version AS REAL), CAST(serie AS INTEGER), id LIMIT ?",
+            f"{base}{filtro} ORDER BY CAST(version AS REAL), CAST(serie AS INTEGER), id LIMIT ?",
             (*args, limit))]
         total = c.execute(f"SELECT COUNT(*) FROM caiquen_pcb{filtro}", args).fetchone()[0]
     return {"items": items, "total": total}
 
 
-def _nombre_de_codigo(codigo: str) -> Optional[str]:
+def _nombre_de_codigo(codigo: str, version: Optional[str] = None) -> Optional[str]:
+    """Búsqueda: serie sola → con `version` (si se da) o V1 (VERSION_CAIQUEN, compatibilidad)."""
     raw = (codigo or "").strip()
     if _SOLO_SERIE.fullmatch(raw):
-        return nombre_canonico(VERSION_CAIQUEN, raw.zfill(4)) if int(raw) else None
+        v = normalizar_version(version) if version else VERSION_CAIQUEN
+        return nombre_canonico(v, raw.zfill(4)) if int(raw) else None
     p = parse_caiquen(raw)
     return p["nombre"] if p else None
 
 
-def por_codigo(codigo: str) -> Dict[str, Any]:
+def por_codigo(codigo: str, version: Optional[str] = None) -> Dict[str, Any]:
     """QR, 'CQ-V1-0001' o solo la serie ('1' => V1, VERSION_CAIQUEN) -> {pcb, eventos}."""
-    nombre = _nombre_de_codigo(codigo)
+    nombre = _nombre_de_codigo(codigo, version)
     if not nombre:
         raise NoEncontrada(f"'{(codigo or '')[:40]}' no corresponde a una placa Caiquén.")
     _asegurar()
@@ -433,8 +524,12 @@ def masa(ids: List[int], accion: str, valor: Optional[str] = None, operador: Opt
 
 def resumen() -> Dict[str, Any]:
     _asegurar()
+    from app.services import caiquen_parejas   # import tardío: caiquen_parejas importa este módulo
+    caiquen_parejas.asegurar()
     with db.get_db() as c:
         total = c.execute("SELECT COUNT(*) FROM caiquen_pcb").fetchone()[0]
+        c212_emp = c.execute("SELECT COUNT(*) FROM caiquen_parejas").fetchone()[0]
+        c212_sin = c.execute("SELECT COUNT(*) FROM caiquen_212_sueltos").fetchone()[0]
         por_estado = {e: 0 for e in ESTADOS}
         for r in c.execute("SELECT estado, COUNT(*) FROM caiquen_pcb GROUP BY estado"):
             por_estado[r[0]] = r[1]
@@ -448,7 +543,8 @@ def resumen() -> Dict[str, Any]:
         actividad = _actividad(c, 14)
         ultimos = [_evento_visible(dict(r)) for r in c.execute(f"SELECT {_COLS_EVENTO} FROM caiquen_eventos ORDER BY id DESC LIMIT 8")]
     return {"total": total, "por_estado": por_estado, "versiones": versiones, "firmwares": firmwares,
-            "lotes": lotes, "hoy": hoy, "actividad": actividad, "ultimos": ultimos}
+            "lotes": lotes, "hoy": hoy, "actividad": actividad, "ultimos": ultimos,
+            "c212": {"total": c212_emp + c212_sin, "emparejados": c212_emp, "sin_tarjeta": c212_sin}}
 
 
 # ============================================================================

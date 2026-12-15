@@ -91,7 +91,7 @@
                 buscar(ui.cod.value);
             } }, h('div', { class: 'field' }, h('label', { for: 'cCod' }, 'Placa'),
                 h('div', { class: 'man-fila' }, ui.cod, h('button', { class: 'btn', type: 'submit' }, icon('search'), 'Consultar')),
-                h('p', { class: 'ayuda', id: 'cCodAy' }, 'QR (ECUMATICS_V11_0004) o solo la serie de una V1.')));
+                h('p', { class: 'ayuda', id: 'cCodAy' }, 'QR (ECUMATICS_V11_0004) o solo la serie (se usa la versión elegida en Recibir, V11 por defecto).')));
             el.querySelector('#cLado').replaceChildren(f, ui.res);
             inicial();
             document.addEventListener('caiquen:cambio', () => { if (sec.hidden && ultimo && ui.res.querySelector('.c-ficha')) ui.stale = true; });   // se refresca al volver

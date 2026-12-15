@@ -39,7 +39,7 @@
       ],
       "captura": {
         "src": "capturas/caiquen/inventario.jpg", "ancho": 1440, "alto": 900,
-        "alt": "Inventario de Caiquén con sus placas CQ-V1"
+        "alt": "Inventario de Caiquén con sus placas ECUMATICS_V1_…"
       }
     },
     {
@@ -49,7 +49,7 @@
       "pasos": [
         {
           "titulo": "Lee el QR",
-          "texto": "El QR de la placa es ECUMATICS seguido de la versión de hardware y la serie, por ejemplo ECUMATICS_V11_0001 (hardware V11, serie 0001). Internamente se registra como CQ-V11-0001, pero el Inventario muestra el código ECUMATICS tal como está impreso. Si el QR está dañado, escribe el código completo impreso (ECUMATICS_V11_0004): si escribes solo la serie (0004) se toma como hardware V1. Un QR de otro módulo se rechaza: en la captura, SF-0002 es una placa Skudo Sigfox.",
+          "texto": "El QR de la placa es ECUMATICS seguido de la versión de hardware y la serie, por ejemplo ECUMATICS_V11_0001 (hardware V11, serie 0001). Todo el módulo muestra ese código tal como está impreso, también en las altas manuales y en las placas con QR anterior. Si el QR está dañado, escribe el código completo impreso (ECUMATICS_V11_0004). Si escribes solo la serie (0004), se usa la versión elegida en «Versión de las series sueltas» de Recibir (por defecto V11). Un QR de otro módulo se rechaza: en la captura, SF-0002 es una placa Skudo Sigfox.",
           "captura": {
             "src": "capturas/caiquen/recibir.jpg", "ancho": 1440, "alto": 900,
             "alt": "Recibir de Caiquén: SF-0002 rechazado por ser Skudo Sigfox, lote Pruebas de campo",
@@ -60,7 +60,7 @@
               {"n": 4, "x": 15.5, "y": 63, "w": 45, "h": 7, "texto": "Iniciar cámara"}
             ]
           },
-          "nota": "Las placas registradas antes con nombre CQ (CQ-V1-0001) se conservan y se siguen consultando por ese nombre, por su serie o por el QR CQ-0001 de entonces."
+          "nota": "Las placas registradas antes con el formato anterior se conservan: se siguen consultando por su serie o por el QR de entonces (CQ-0001 o CAIQUEN-0001), y se ven como ECUMATICS_V1_0001."
         },
         {
           "titulo": "Programar",
@@ -72,7 +72,7 @@
           "texto": "La ficha muestra hardware, firmware, serie, lote, fechas, operador, nota y el código leído; abajo, el historial.",
           "captura": {
             "src": "capturas/caiquen/consultar.jpg", "ancho": 1440, "alto": 900,
-            "alt": "Ficha de CQ-V1-0009 dada de baja por una placa dañada, con su historial",
+            "alt": "Ficha de ECUMATICS_V1_0009 dada de baja por una placa dañada, con su historial",
             "marcas": [
               {"n": 1, "x": 62.5, "y": 10.5, "w": 36.5, "h": 6, "texto": "Placa o serie"},
               {"n": 2, "x": 62.5, "y": 23, "w": 36.5, "h": 46, "texto": "Ficha"},
@@ -88,11 +88,25 @@
       ]
     },
     {
+      "id": "lotes-recibir",
+      "tipo": "texto",
+      "titulo": "Recibir por lotes",
+      "parrafos": [
+        "En Recibir, el control «Qué recibes» elige entre «Tarjetas ECUMATICS» y «Caiquén 212». El control «Cómo» elige entre «Una por una», que registra cada lectura al momento, y «Pegar lote», que te deja pegar una lista, revisarla y registrarla completa.",
+        "Tarjetas ECUMATICS. Cada línea es un QR completo (ECUMATICS_V11_0001) o una serie de 1 a 4 dígitos. Una serie suelta usa la versión elegida en «Versión de las series sueltas» (por defecto V11). Un QR completo siempre usa la versión que trae. Con «Una por una», cada lectura usa esa misma versión.",
+        "Caiquén 212. Cada línea es la tarjeta seguida de la serie de 5 dígitos del Caiquén 212, separadas por espacio, tabulador, coma o punto y coma: por ejemplo, «ECUMATICS_V11_0004 12345». Una serie de 4 o 6 dígitos no se rellena con ceros: la línea sale inválida. Si la tarjeta no está dada de alta, «Tarjeta nueva» la registra en el mismo envío. Con «Una por una», escaneas la tarjeta, escribes la serie y pulsas Enter.",
+        "Caiquén 212 sin serie. Pulsa «No trae serie» (o marca «Las líneas sin serie son Caiquén sin serie» en Pegar lote) y el 212 recibe una serie interna X00001, X00002… en orden. Esa serie no se reutiliza: cada número se entrega una sola vez. Pon la etiqueta con ese SN X en el Caiquén.",
+        "Revisar antes de registrar. «Revisar» muestra cada línea con su resultado: nueva, repetida, duplicada dentro del mismo lote, en conflicto (una tarjeta ya tiene otra serie, o una serie ya está con otra tarjeta) o inválida. Solo se registran las válidas, y el servidor vuelve a validar al confirmar. Un lote ya registrado no se duplica: sus líneas salen como repetidas.",
+        "Etiquetas. Con «Imprimir etiquetas» se envían a la DYMO al registrar. Si la DYMO no está disponible, las parejas quedan guardadas y las etiquetas aparecen como pendientes, para imprimirlas después con «Imprimir pendientes».",
+        "Límites. Cada envío admite hasta 500 líneas de tarjetas o 200 de Caiquén 212, y hasta 120 caracteres por línea. Las líneas vacías o que empiezan con # se ignoran."
+      ]
+    },
+    {
       "id": "costos",
       "tipo": "texto",
       "titulo": "Costos",
       "parrafos": [
-        "Cada placa es una «Tarjeta Caiquén». Su lista de materiales (transceptor CAN, PCB, conector de diagnóstico…) da el costo por QR. Ver la guía Costos y Materiales."
+        "Cada placa es una «Tarjeta ECUMATICS». Su lista de materiales (transceptor CAN, PCB, conector de diagnóstico…) da el costo por QR. Ver la guía Costos y Materiales."
       ],
       "captura": {
         "src": "capturas/caiquen/costos.jpg", "ancho": 1440, "alto": 900,
@@ -117,12 +131,13 @@
       "titulo": "Ficha técnica",
       "filas": [
         ["Rutas", "/caiquen (consola) · /caiquen/acceso (inicio de sesión)"],
-        ["Formato del QR", "ECUMATICS_V11_0001 → CQ-V11-0001 (también tolera guion, espacios y minúsculas). Siguen aceptándose los formatos anteriores CQ-0001 y CAIQUEN-0001. Solo la serie (4) → CQ-V1-0004."],
-        ["Inventario", "Muestra el QR ECUMATICS leído; las placas dadas de alta a mano o con QR anterior muestran su nombre CQ. Orden: versión de hardware y serie, de menor a mayor. La búsqueda revisa nombre, código QR, serie, firmware y nota."],
+        ["Formato del QR", "ECUMATICS_V11_0001 (también tolera guion, espacios y minúsculas). Siguen aceptándose los formatos anteriores CQ-0001 y CAIQUEN-0001. Solo la serie (4 dígitos) → se usa la versión elegida en Recibir (por defecto V11)."],
+        ["Nombre interno", "Solo en la base de datos se guarda un nombre interno (CQ-V11-0001). No aparece en pantalla, en el Excel ni en los mensajes."],
+        ["Inventario", "Muestra el código ECUMATICS leído de cada placa, también en las altas manuales y en las placas con QR anterior. Orden: versión de hardware y serie, de menor a mayor. La búsqueda revisa el código ECUMATICS, el código QR, la serie, el firmware y la nota."],
         ["No válidos", "QR de Skudo Sigfox, SpeedLocker, Skudo AntiJammer, TPMS o Escáner TQT: se rechazan diciendo a qué módulo van."],
         ["Estados", "RECIBIDA → PROGRAMADA (al guardar firmware) · FALLA · BAJA"],
         ["Exportación", "Excel con hojas Placas y Movimientos"],
-        ["Tarjetas en Costos/Materiales", "Una: Tarjeta Caiquén"]
+        ["Tarjetas en Costos/Materiales", "Una: Tarjeta ECUMATICS"]
       ]
     },
     {
@@ -132,7 +147,8 @@
       "items": [
         {"p": "No veo Caiquén en el portal o me manda a /inicio.", "r": "Tu cuenta no tiene asignado el módulo. Pide a un administrador que lo active en «Cuentas y módulos»."},
         {"p": "Leí una placa y dice que es de Skudo Sigfox u otro módulo.", "r": "El QR no es de Caiquén. Regístrala en el módulo que indica el mensaje."},
-        {"p": "El QR real de mi placa no se reconoce.", "r": "Escribe el código completo impreso (ECUMATICS_V11_0004) o da la placa de alta a mano con su versión y serie, y avisa al equipo."}
+        {"p": "El QR real de mi placa no se reconoce.", "r": "Escribe el código completo impreso (ECUMATICS_V11_0004) o da la placa de alta a mano con su versión y serie, y avisa al equipo."},
+        {"p": "La serie de mi Caiquén 212 se marca como inválida.", "r": "La serie debe tener exactamente 5 dígitos. Con 4 o 6 dígitos la línea no se registra: corrígela. Si el 212 no trae serie, usa «No trae serie» para recibir una serie interna X."}
       ]
     }
   ],

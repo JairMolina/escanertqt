@@ -89,7 +89,7 @@
                 P.soloLectura() ? null : h('button', { class: 'btn btn-primary', type: 'button', onclick: () => P.abrir('recibir') }, icon('recibir'), 'Ir a Recibir')));
             return;
         }
-        const pe = d.por_estado || {};
+        const pe = d.por_estado || {}, c212 = d.c212 || { total: 0, sin_tarjeta: 0 };
         const fws = (d.firmwares || []).map((x) => ({ etq: x.firmware || 'Sin firmware', n: x.n, mono: !!x.firmware, filtro: { firmware: x.firmware || '__sin' } })).sort((a, b) => b.n - a.n);
         const vers = (d.versiones || []).map((x) => ({ etq: P.hw(x.version), n: x.n, mono: true, filtro: { version: String(x.version) } }));
         cuerpo.replaceChildren(
@@ -99,7 +99,9 @@
                 tile('Sin programar', pe.RECIBIDA, 'RECIBIDA', { estado: 'RECIBIDA' }),
                 tile('Programadas', pe.PROGRAMADA, 'PROGRAMADA', { estado: 'PROGRAMADA' }),
                 tile('Con falla', pe.FALLA, 'FALLA', { estado: 'FALLA' }),
-                tile('De baja', pe.BAJA, 'BAJA', { estado: 'BAJA' })),
+                tile('De baja', pe.BAJA, 'BAJA', { estado: 'BAJA' }),
+                tile('Caiquén 212', c212.total, 'c212', { vista: '212' }, 'con y sin tarjeta'),
+                tile('212 sin tarjeta', c212.sin_tarjeta, 'c212s', { vista: '212', sub: 'sin' }, 'por emparejar')),
             h('div', { class: 'd-rejilla' },
                 Array.isArray(d.actividad) && d.actividad.length ? actividad(d.actividad) : h('section', { class: 'd-panel d-act' }, h('h2', null, 'Actividad de 14 días'), h('p', { class: 'hist-vacio' }, 'El servidor todavía no envía la actividad diaria.')),
                 ultimos(d.ultimos || []),

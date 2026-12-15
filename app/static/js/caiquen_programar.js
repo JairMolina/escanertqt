@@ -147,7 +147,7 @@
         } },
         h('div', { class: 'field' }, h('label', { for: 'pCod' }, 'Placa'),
             h('div', { class: 'man-fila' }, ui.cod, h('button', { class: 'btn', type: 'submit' }, icon('search'), 'Buscar')),
-            h('p', { class: 'ayuda', id: 'pCodAy' }, 'QR (ECUMATICS_V11_0004) o solo la serie de una V1.')));
+            h('p', { class: 'ayuda', id: 'pCodAy' }, 'QR (ECUMATICS_V11_0004) o solo la serie (se usa la versión elegida en Recibir, V11 por defecto).')));
 
         const fGuardar = h('form', { class: 'p-fw', id: 'pForm', novalidate: true, onsubmit: (e) => { e.preventDefault(); guardar(); } },
             h('div', { class: 'field' }, h('label', { for: 'pFw' }, 'Firmware'), ui.fw,

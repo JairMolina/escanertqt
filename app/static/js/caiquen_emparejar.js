@@ -1,7 +1,7 @@
 /* caiquen_emparejar.js - Emparejar (v1.4.124): una tarjeta ECUMATICS (placa de Caiquén) + un «Caiquén 212» de B-Electronics
  * (solo se teclea su número de serie de 5 dígitos). Al emparejar se imprime una etiqueta DYMO con QR.
  * API: GET/POST /api/caiquen/parejas · DELETE /parejas/{id} · GET /parejas/{id}/etiqueta.svg · POST /parejas/{id}/imprimir
- *      · PUT /parejas/{id}/fw (v1.4.129, firmware del Caiquén 212) · GET /api/caiquen/etiquetas/estado */
+ *      · PUT /parejas/{id}/fw (v1.4.129, firmware del Caiquén 212) · POST /parejas/lote (Pegar lote, caiquen_lote.js) · GET /api/caiquen/etiquetas/estado */
 (function () {
     'use strict';
     const T = window.TQT, P = window.CQ;
@@ -20,7 +20,8 @@
         const suelta = ((datos && datos.sin_pareja) || []).find((x) => String(x.nombre).toLowerCase() === bajo || String(x.etiqueta || '').toLowerCase() === bajo);
         const par = !suelta && datos && datos.parejas.find((x) => x.pcb && (String(x.pcb.nombre).toLowerCase() === bajo || String(x.pcb.etiqueta || '').toLowerCase() === bajo));
         if (par) { const t = `${P.ecu(par.pcb)} ya está con el Caiquén 212 ${par.serie}. Deshaz esa pareja primero.`; $('cqEpMsg').textContent = t; P.sonar.dup(); return { ok: false, texto: t }; }
-        sel = suelta ? { pcb: '#' + suelta.id, nombre: P.ecu(suelta) } : { pcb: c, nombre: P.ecumatics(c) };
+        const cod = P.normal(c);   // serie suelta → versión elegida; CQ legado se ve como ECUMATICS
+        sel = suelta ? { pcb: '#' + suelta.id, nombre: P.ecu(suelta) } : { pcb: cod, nombre: P.ecumatics(cod) };
         $('cqEpMsg').textContent = '';
         P.sonar.ok(); pintaSel();
         $('cqEpSerie').focus();
@@ -127,8 +128,29 @@
         });
     }
 
+    /** v1.4.136: Caiquén 212 recibidos sin tarjeta (rango de Recibir); se quitan aquí al emparejarlos. */
+    async function quitarSuelto(x) {
+        const r = await api('/api/caiquen/212/sueltos/' + x.id, { method: 'DELETE' });
+        if (!r.ok) { T.toast((r.error || 'No se pudo quitar el Caiquén') + '. Inténtalo otra vez.', { kind: 'bad' }); return; }
+        T.toast(`Caiquén ${x.serie} quitado de la lista sin tarjeta`, { kind: 'ok' });
+        P.cambio(); cargar();
+    }
+    function pintaSueltos() {
+        const ro = P.soloLectura(), su = (datos && datos.sueltos_212) || [];
+        $('cqEpSueN').textContent = su.length ? `(${su.length})` : '';
+        $('cqEpSueltos').replaceChildren(su.length
+            ? h('ul', { class: 'cqep-lista' }, su.map((x) => h('li', { class: 'cqep-par' },
+                h('span', { class: 'cqep-serie mono', title: 'Número de serie del Caiquén 212' }, x.serie),
+                h('span', { class: 'cqep-fw mono' }, 'FW ' + (x.fw || 'sin dato')),
+                h('span', { class: 'cqep-meta' }, `${x.lote || 'sin lote'} · ${P.fecha(x.creado_en)}`),
+                ro ? null : h('span', { class: 'cqep-btns' },
+                    h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => quitarSuelto(x), 'aria-label': `Quitar el Caiquén ${x.serie} de la lista sin tarjeta` }, icon('unlink'), 'Quitar')))))
+            : h('p', { class: 'cqep-nada' }, 'Ninguno: todos los Caiquén recibidos tienen tarjeta.'));
+    }
+
     function pintar() {
         if (!datos) return;
+        pintaSueltos();
         const ro = P.soloLectura();
         const q = busca.trim().toLowerCase();
         const lista = datos.parejas.filter((p) => !q || `${p.serie} ${p.fw || ''} ${p.pcb.nombre} ${p.pcb.etiqueta || ''} ${p.creado_por || ''}`.toLowerCase().includes(q));
@@ -190,6 +212,10 @@
             $('cqEpOk').addEventListener('click', emparejar);
             $('cqEpBusca').addEventListener('input', (e) => { busca = e.target.value; pintar(); });
             document.addEventListener('caiquen:cambio', () => { if (sec.hidden) viejo = true; });
+            // Pegar lote de parejas (caiquen_lote.js): se monta al abrir el desplegable
+            const det = sec.querySelector('.cqep-pegar');
+            det.addEventListener('toggle', () => { if (det.open && !$('cqEpLote').firstChild) $('cqEpLote').appendChild(P.lote.crear({ tipo: 'parejas' }).el); });
+            document.addEventListener('caiquen:cambio', () => { if (!sec.hidden) cargar(); });
             pintaSel(); cargar();
         },
         entrar() {
