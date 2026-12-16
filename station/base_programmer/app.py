@@ -9,8 +9,9 @@ from pathlib import Path
 
 if not getattr(sys,'frozen',False): sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from station.base_programmer import core
+from station.base_programmer import detection,live
 
-VERSION='1.1.1'
+VERSION='1.2.0'
 
 
 def resources():
@@ -61,7 +62,7 @@ def main():
         root=tk.Tk(); root.withdraw()
         messagebox.showinfo('Programador de bases TQT','El programador ya está abierto. Usa esa ventana para continuar.')
         root.destroy();return 0
-    root=tk.Tk(); root.title('TQT · Programador de bases '+VERSION); root.geometry('900x790'); root.minsize(760,700)
+    root=tk.Tk(); root.title('TQT · Programador de bases '+VERSION); root.geometry('900x830'); root.minsize(760,740)
     root.configure(bg='#0b1223')
     style=ttk.Style(root); style.theme_use('clam')
     style.configure('.',background='#0b1223',foreground='#e6eaf2',font=('Segoe UI',11))
@@ -71,16 +72,18 @@ def main():
     style.configure('Primary.TButton',background='#e4ad36',foreground='#101725',font=('Segoe UI',11,'bold'))
     style.map('Primary.TButton',background=[('disabled','#536079'),('active','#f0bf57')])
     style.configure('TCheckbutton',padding=(0,5))
+    style.map('TCheckbutton',background=[('disabled','#0b1223'),('active','#0b1223')],foreground=[('disabled','#718098')])
     style.configure('Title.TLabel',font=('Segoe UI',23,'bold'))
     style.configure('Muted.TLabel',foreground='#acb9cc')
-    frame=ttk.Frame(root,padding=28); frame.pack(fill='both',expand=True)
+    style.configure('TProgressbar',background='#e4ad36',troughcolor='#17223a',bordercolor='#263550',lightcolor='#e4ad36',darkcolor='#e4ad36')
+    frame=ttk.Frame(root,padding=22); frame.pack(fill='both',expand=True)
     ttk.Label(frame,text='Programador de bases TQT',style='Title.TLabel').pack(anchor='w')
-    ttk.Label(frame,text='Prepara las tarjetas aquí. Asigna su identidad y actualiza el firmware desde la web.',style='Muted.TLabel',wraplength=810).pack(anchor='w',pady=(7,22))
+    ttk.Label(frame,text='Conecta la tarjeta. Detectamos su puerto y consultamos su identidad antes de preparar la base.',style='Muted.TLabel',wraplength=810).pack(anchor='w',pady=(5,10))
     try: data=core.catalog(resources())
     except Exception as exc:
         ttk.Label(frame,text='No se puede cargar el catálogo: '+str(exc),wraplength=780).pack(); root.mainloop(); return 1
     row=ttk.Frame(frame); row.pack(fill='x')
-    card=tk.StringVar(value='R1'); hw=tk.StringVar(); part=tk.StringVar(); port=tk.StringVar()
+    card=tk.StringVar(); hw=tk.StringVar(); part=tk.StringVar(); port=tk.StringVar()
     widgets=[]
     def combo(parent,label,var,values,width):
         field=ttk.Frame(parent); field.pack(side='left',fill='x',expand=True,padx=(0,14))
@@ -93,32 +96,40 @@ def main():
     conn=ttk.Frame(frame); conn.pack(fill='x')
     port_box=combo(conn,'Puerto USB del ESP32',port,[],22)
     def ports():
-        choices=[p.device for p in list_ports.comports()]; port_box['values']=choices
-        if port.get() not in choices: port.set(choices[0] if len(choices)==1 else '')
-    refresh=ttk.Button(conn,text='Actualizar puertos',command=ports); refresh.pack(side='left',pady=(23,0)); widgets.append(refresh)
+        found=list(list_ports.comports());choices=[p.device for p in found];port_box['values']=choices
+        if port.get() not in choices:port.set(detection.port_choice(found))
+    refresh=ttk.Button(conn,text='Actualizar puertos',command=lambda:detect()); refresh.pack(side='left',pady=(23,0)); widgets.append(refresh)
     ttk.Label(frame,text='J-Link: se detecta la instalación de SEGGER o STM32CubeIDE. ESP32: usa BOOT + RESET después de iniciar.',style='Muted.TLabel',wraplength=810).pack(anchor='w',pady=(13,8))
+    detect_row=ttk.Frame(frame);detect_row.pack(fill='x',pady=(0,6))
+    detect_text=tk.StringVar(value='Buscando conexiones…')
+    ttk.Label(detect_row,textvariable=detect_text,wraplength=595,style='Muted.TLabel').pack(side='left',fill='x',expand=True)
     series=tk.BooleanVar(value=True); erase=tk.BooleanVar(value=False)
-    series_box=ttk.Checkbutton(frame,text='Programar en serie: continuar con la siguiente tarjeta',variable=series); series_box.pack(anchor='w'); widgets.append(series_box)
+    series_box=ttk.Checkbutton(frame,text='Programar en serie con el mismo modelo y HW',variable=series); series_box.pack(anchor='w'); widgets.append(series_box)
     erase_box=ttk.Checkbutton(frame,text='Preparar ESP32 como nuevo: borrar configuración e identidad anteriores',variable=erase); erase_box.pack(anchor='w'); widgets.append(erase_box)
     status=tk.StringVar(value='Listo · las bases y sus hashes están verificados.')
     ttk.Label(frame,textvariable=status,wraplength=810,font=('Segoe UI',11,'bold')).pack(anchor='w',pady=(13,9))
+    phase=tk.StringVar(value='Listo para identificar la tarjeta')
+    ttk.Label(frame,textvariable=phase,style='Muted.TLabel').pack(anchor='w')
+    bar=ttk.Progressbar(frame,mode='determinate',maximum=100,value=0);bar.pack(fill='x',pady=(4,9))
     actions=ttk.Frame(frame); actions.pack(fill='x',pady=(0,13))
-    events=queue.Queue(); stop=threading.Event(); busy=False; closing=False
+    events=queue.Queue(); stop=threading.Event(); busy=False; closing=False;detecting=False;detect_stop=threading.Event()
     logs=tk.Text(frame,bg='#070d19',fg='#d4dfed',insertbackground='#ffffff',relief='flat',font=('Consolas',10),wrap='word',height=11,padx=14,pady=12)
     logs.pack(fill='both',expand=True)
     logs.configure(state='disabled')
     def selected():
-        return next(i for i in data['items'] if (i['card'],i['hw'],i['chip'])==(card.get(),hw.get(),part.get().split(' · ')[0]))
+        return next((i for i in data['items'] if (i['card'],i['hw'],i['chip'])==(card.get(),hw.get(),part.get().split(' · ')[0])),None)
     def changed(_=None):
+        if _ is not None:detect_text.set('Selección manual: comprueba el modelo y HW impresos en la tarjeta.')
         values=sorted({i['hw'] for i in data['items'] if i['card']==card.get()})
         hw_box['values']=values
-        if hw.get() not in values: hw.set('3.0' if '3.0' in values else values[0])
+        if hw.get() not in values: hw.set(values[0] if len(values)==1 else '')
         chips=[i['chip'] for i in data['items'] if (i['card'],i['hw'])==(card.get(),hw.get())]
         options=[c+(' · J-Link' if c=='STM32' else ' · USB') for c in chips]
         part_box['values']=options
-        if part.get() not in options: part.set(options[0])
-        item=selected(); info.set('FW base · '+item['card']+' · HW '+item['hw']+' · '+item['chip']+'\n'+item['next_step'])
-        is_esp=item['chip']=='ESP32'; port_box.configure(state='readonly' if is_esp else 'disabled'); erase_box.configure(state='normal' if is_esp else 'disabled')
+        if part.get() not in options:part.set(next((o for o in options if o.startswith('ESP32') and port.get()),options[0] if options else ''))
+        item=selected()
+        info.set('FW base · '+item['card']+' · HW '+item['hw']+' · '+item['chip']+'\n'+item['next_step'] if item else 'Si no hay identidad disponible, selecciona tarjeta y HW impresos en la PCB.')
+        is_esp=not item or item['chip']=='ESP32';port_box.configure(state='readonly' if is_esp else 'disabled');erase_box.configure(state='normal' if item and item['chip']=='ESP32' else 'disabled')
     for box in (card_box,hw_box,part_box): box.bind('<<ComboboxSelected>>',changed)
     def log(text): events.put(('log',str(text)))
     def work(item,com,mode,folder):
@@ -134,6 +145,8 @@ def main():
     def start():
         nonlocal busy
         item=selected()
+        if not item:status.set('Falta identificar tarjeta, HW o micro. Pulsa Detectar o completa los campos.');return
+        if detecting:status.set('Espera a que termine la consulta de identidad.');return
         if item['chip']=='ESP32' and not erase.get(): status.set('Marca la preparación como nuevo: la base ESP32 borra su configuración anterior.'); return
         if item['chip']=='ESP32' and not port.get(): status.set('Selecciona el puerto COM del ESP32.'); return
         try: core.image(resources(),item)
@@ -144,6 +157,7 @@ def main():
         for widget in widgets: widget.configure(state='disabled')
         start_button.configure(state='disabled'); stop_button.configure(state='normal')
         status.set('Sesión activa · '+item['card']+' HW '+item['hw']+' · '+item['chip'])
+        phase.set('Preparando la sesión');bar.configure(mode='indeterminate');bar.start(12)
         log('Diagnóstico local: '+str(folder))
         threading.Thread(target=work,args=(dict(item),port.get(),series.get(),folder),daemon=True).start()
     def stopping():
@@ -154,15 +168,55 @@ def main():
         from station.base_programmer import setup_ui
         setup_ui.run(Path(sys.executable) if getattr(sys,'frozen',False) else None,VERSION,root)
     setup_button=ttk.Button(actions,text='Preparar laptop',command=setup_laptop);setup_button.pack(side='right');widgets.append(setup_button)
+    def detect():
+        nonlocal detecting
+        if busy or detecting:return
+        ports();card.set('');hw.set('');part.set('');changed()
+        if not port.get():
+            detect_text.set('Sin puerto único: conecta el USB o elige el COM y pulsa Detectar. Para J-Link, selecciona tarjeta/HW.');return
+        detecting=True;detect_stop.clear();detect_button.configure(state='disabled');start_button.configure(state='disabled')
+        for control in (card_box,hw_box,part_box,port_box,refresh):control.configure(state='disabled')
+        detect_text.set('Consultando INFO en '+port.get()+'… Si acaba de arrancar, espera unos segundos.')
+        def query(com):
+            try:found=detection.probe(com,data['items'],detect_stop);events.put(('detected',(found,'')))
+            except Exception as exc:events.put(('detected',(None,str(exc))))
+        threading.Thread(target=query,args=(port.get(),),daemon=True).start()
+    detect_button=ttk.Button(detect_row,text='Detectar tarjeta',command=detect);detect_button.pack(side='right',padx=(8,0));widgets.append(detect_button)
+    port_box.bind('<<ComboboxSelected>>',lambda _:detect())
+    known_ports=tuple(p.device for p in list_ports.comports())
+    def watch_ports():
+        nonlocal known_ports
+        if not busy and not detecting:
+            current=tuple(p.device for p in list_ports.comports())
+            if current!=known_ports:known_ports=current;detect()
+        root.after(1800,watch_ports)
     def pump():
-        nonlocal busy
+        nonlocal busy,detecting
         while True:
             try: kind,text=events.get_nowait()
             except queue.Empty: break
             if kind=='log':
                 logs.configure(state='normal'); logs.insert('end',text+'\n'); logs.see('end'); logs.configure(state='disabled')
+                current=live.progress(text)
+                if current:
+                    label,value=current;phase.set(label);bar.stop()
+                    bar.configure(mode='indeterminate' if value is None else 'determinate',value=value or 0)
+                    if value is None and busy:bar.start(12)
+            elif kind=='detected':
+                detecting=False;detect_button.configure(state='normal');start_button.configure(state='normal')
+                for control in (card_box,hw_box,part_box,port_box):control.configure(state='readonly')
+                refresh.configure(state='normal')
+                found,error=text
+                if found:
+                    card.set(found['card']);hw.set(found['hw']);part.set('ESP32 · USB');changed()
+                    detect_text.set('Identificada por firmware: '+found['card']+' · HW '+found['hw']+' · ESP32 · '+port.get())
+                    phase.set('Tarjeta identificada · lista para preparar la base')
+                else:detect_text.set(('No se pudo abrir el puerto: '+error+'. Cierra otros monitores.' if error else 'Sin respuesta INFO: si está en BOOT, sal de BOOT y reinicia para detectar; si está vacía, selecciona tarjeta/HW manualmente.'))
             else:
-                busy=False; status.set(text)
+                busy=False; status.set(text);bar.stop()
+                if 'No se confirmó' in text:phase.set('No se confirmó la grabación');bar.configure(mode='determinate',value=0)
+                elif phase.get()=='Base verificada':bar.configure(mode='determinate',value=100)
+                else:phase.set(text);bar.configure(mode='determinate',value=0)
                 if closing: root.destroy(); return
                 for widget in widgets: widget.configure(state='readonly' if isinstance(widget,ttk.Combobox) else 'normal')
                 changed(); start_button.configure(state='normal'); stop_button.configure(state='disabled')
@@ -170,9 +224,9 @@ def main():
     def close():
         nonlocal closing
         if busy: closing=True; stopping()
-        else: root.destroy()
+        else:detect_stop.set();root.destroy()
     root.protocol('WM_DELETE_WINDOW',close)
-    changed(); ports(); root.after(150,pump); root.mainloop(); return 0
+    changed(); ports(); root.after(150,pump);root.after(350,detect);root.after(1800,watch_ports);root.mainloop(); return 0
 
 
 if __name__=='__main__':

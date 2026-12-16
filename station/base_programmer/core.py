@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from firmware.r1_base_generica import programar_stm32 as stm
 from station.base_programmer import setup_support
+from station.base_programmer import live
 
 
 class Cancelled(Exception): pass
@@ -61,7 +62,7 @@ def worker_command(log_path,args):
     return [sys.executable,*entry,'--esp-worker',str(log_path),*args]
 
 
-def esptool(port,path,log_dir,read_mac=False):
+def esptool(port,path,log_dir,read_mac=False,log=lambda text:None):
     if not re.fullmatch(r'COM[1-9]\d*',port): raise ValueError('Elige un puerto COM válido.')
     target=Path(log_dir)/('esp-mac.log' if read_mac else 'esp-flash.log')
     # Separate workers reconnect at ROM baud. A read-only MAC probe must not
@@ -70,13 +71,11 @@ def esptool(port,path,log_dir,read_mac=False):
     args=['--chip','esp32','--port',port,'--baud',baud,'--before','no-reset','--after','no-reset']
     args+=['--no-stub','read-mac'] if read_mac else ['write-flash','--erase-all','0x0',str(path)]
     try:
-        result=subprocess.run(worker_command(target,args),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
-                              stderr=subprocess.DEVNULL,timeout=30 if read_mac else 240,
-                              creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        result=live.run(worker_command(target,args),target,30 if read_mac else 240,log)
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError('ESP32 excedió el tiempo máximo. Revisa alimentación y BOOT; el resultado no está verificado.') from exc
     trace=target.read_text(encoding='utf-8',errors='replace') if target.exists() else ''
-    if result.returncode: raise RuntimeError('ESP32 no verificado:\n'+trace[-3000:])
+    if result: raise RuntimeError('ESP32 no verificado:\n'+trace[-3000:])
     if read_mac:
         found=re.search(r'MAC:\s*((?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2})',trace)
         if not found: raise RuntimeError('No se pudo identificar la MAC antes de grabar.')
@@ -100,7 +99,7 @@ def run(root,item,port,series,stop,log,log_dir):
             image(root,item)  # verificar nuevamente justo antes de cada tarjeta
             if item['chip']=='ESP32':
                 wait_download(port,stop,log)
-                uid=esptool(port,path,log_dir,read_mac=True)
+                uid=esptool(port,path,log_dir,read_mac=True,log=log)
             else:
                 uid=stm.leer_uid(exe,directory)
                 if not uid or uid==previous:
@@ -112,8 +111,9 @@ def run(root,item,port,series,stop,log,log_dir):
             if stop.is_set(): raise Cancelled()
             log('Grabando FW base · '+item['card']+' HW '+item['hw']+' · '+item['chip']+' · '+uid)
             if item['chip']=='ESP32':
-                trace=esptool(port,path,log_dir); log(trace[-1400:])
+                esptool(port,path,log_dir,log=log)
             else:
+                log('J-Link: grabando y verificando por lectura…')
                 stm.grabar(exe,directory,path.name,mem,source_root=path.parent)
             done.add(uid); count+=1
             log('✓ BASE GRABADA Y VERIFICADA · '+uid+' · '+str(count)+' en esta sesión.')

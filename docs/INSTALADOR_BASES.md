@@ -1,8 +1,18 @@
-# Instalador TQT 1.1.1 para Windows x64
+# Instalador TQT 1.2.0 para Windows x64
 
-Abrir `Instalar_TQT_Bases_1.1.1.exe` y pulsar **Instalar TQT y preparar J-Link**. Incluye Python, esptool y 11 bases; el operador no instala Python. Copia el programa, comprueba su SHA-256 y crea accesos en Inicio y, opcionalmente, en el escritorio. Después se abre el programador y se eligen tarjeta, HW y micro.
+Abrir `Instalar_TQT_Bases_1.2.0.exe` y pulsar **Instalar TQT y preparar J-Link**. Incluye Python, esptool y 11 bases; el operador no instala Python. Copia el programa, comprueba su SHA-256 y crea accesos en Inicio y, opcionalmente, en el escritorio. Después se abre el programador y consulta la identidad de la tarjeta por USB; completa tarjeta/HW/micro cuando la respuesta es compatible.
 
-La instalación TQT se realiza por usuario en `%LOCALAPPDATA%\TQT\ProgramadorBases\apps\1.1.1`. Conserva la versión anterior y actualiza el acceso directo. No reemplaza otra compilación diferente de la misma versión. **Preparar laptop** permite volver al asistente desde el programa. Esa opción se deshabilita mientras se programa una tarjeta.
+La instalación TQT se realiza por usuario en `%LOCALAPPDATA%\TQT\ProgramadorBases\apps\1.2.0`. Conserva la versión anterior y actualiza el acceso directo. No reemplaza otra compilación diferente de la misma versión. **Preparar laptop** permite volver al asistente desde el programa. Esa opción se deshabilita mientras se programa una tarjeta.
+
+## Progreso y detección 1.2.0
+
+La salida del trabajador se lee incrementalmente durante su ejecución. Se conservan los registros locales y se eliminan secuencias ANSI de la vista; soporta actualizaciones con retorno de carro y UTF-8 entre fragmentos. La barra muestra el porcentaje de escritura reportado por esptool, alternando actividad durante conexión/borrado/verificación. Un hash parcial no se presenta como éxito global. STM32 conserva su grabación/lectura originales y muestra actividad, sin porcentaje estimado.
+
+Al abrir y cambiar los puertos en reposo, prefiere un único adaptador USB; con varios no adivina. Consulta únicamente `INFO\n` a 115200 con DTR/RTS desactivados, según los manejadores originales de R1 ESP32 5.0, R2 4.2 y R3 2.0. No envía comandos de relevadores, reset, escritura, borrado ni eFuses. La consulta termina y cierra el puerto antes de habilitar la programación. Un puerto ocupado indica cerrar el otro monitor. No se consulta mientras se programa.
+
+Solo una respuesta `TQT_INFO` completa, de R1/R2/R3 con HW y variante ESP32 presentes en el catálogo, permite completar los campos. Nombre/perfil de tarjetas contradictorios se rechazan. Se lee el HW declarado por el firmware; no certifica eléctricamente el PCB. Una tarjeta vacía, en BOOT o sin ese comando requiere selección manual según su serigrafía. J-Link/STM32 tampoco identifica el modelo TQT/HW por el UID del micro. El modo serie conserva el modelo/HW elegidos.
+
+Se verifican con proceso real de prueba la entrega de salida antes de terminar (el hijo espera una confirmación del receptor), timeout sin éxito, fragmentos ANSI/UTF-8, selección de puertos, identidades y liberación serial simulada. La GUI se revisa con dependencias simuladas y título QA SIN HARDWARE; esas simulaciones no se incluyen en el instalador. No equivalen a una programación física. El titular confirmó que la grabación ESP32 con 1.1.1 funcionó.
 
 ## Corrección serial 1.1.1
 

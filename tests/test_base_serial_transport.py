@@ -50,21 +50,21 @@ class EspSerialTransportTests(unittest.TestCase):
             except self.tool.FatalError as exc:print(str(exc));return 1
         return 0
 
-    def process(self,command,**options):
+    def process(self,command,target,timeout,emit):
         index=command.index('--esp-worker')
-        return SimpleNamespace(returncode=self.cli(command[index+2:],Path(command[index+1])))
+        return self.cli(command[index+2:],Path(command[index+1]))
 
     def test_previous_mac_baud_reproduces_failure_before_flash(self):
         args=['--chip','esp32','--port','COM3','--baud','460800','--before','no-reset','--after','no-reset','--no-stub','read-mac']
         self.assertEqual(self.cli(args,self.folder/'old-mac.log'),0)
         self.assertEqual(self.baud,460800)
-        with patch.object(core.subprocess,'run',side_effect=self.process):
+        with patch.object(core.live,'run',side_effect=self.process):
             with self.assertRaisesRegex(RuntimeError,'No serial data received'):
                 core.esptool('COM3',self.image,self.folder)
         self.assertEqual(self.writes,0)
 
     def test_identification_then_flash_reconnects_without_manual_reset(self):
-        with patch.object(core.subprocess,'run',side_effect=self.process):
+        with patch.object(core.live,'run',side_effect=self.process):
             self.assertEqual(core.esptool('COM3',self.image,self.folder,read_mac=True),'02:00:00:00:00:64')
             self.assertEqual(self.baud,115200,'La identificación debe conservar el baud ROM entre procesos')
             self.assertEqual(self.writes,0,'Identificar nunca debe borrar ni escribir flash')
