@@ -1,6 +1,14 @@
 # Estado de Codex: TQT-Web
 
-## 2026-12-18 — 1.4.141, etiquetas libres en Impresora (sin desplegar en producción)
+## 2026-12-18 — 1.4.142, copias en la DYMO compartida (sin desplegar en producción)
+
+Rama `dymo-copias-1.4.142`, base `cb0efc2` (main 1.4.141). Commit de referencia: el que lleva el título `v1.4.142`.
+
+El titular reportó que al pedir varias copias solo salía una. La cola entregaba `copias: N` correctamente en un solo trabajo; la impresión ocurre en el agente de la Raspberry (no está en este repo y no se revisó su código). Corrección en `app/services/dymo_remoto.py`: una fila por copia con `grupo` = id de la primera; `trabajo()` y `trabajos()` las juntan, así que la web conserva su contrato. El agente siempre recibe `copias: 1` con un id distinto por copia.
+
+Evidencia: pruebas aisladas de la cola (orden, falla a la mitad, cancelar, vencer y migración desde 1.4.141) y Chrome con una Raspberry simulada (35 OK). Suite completa: 1299 pruebas con 2 sin pasar, una prueba nueva mal escrita (corregida) y `test_export_ruta_no_escribe_fuera_ni_nombres_reservados` (ruta de red de Windows); repetidas a solas, ambas OK. Docker local migrado en 1.4.142, healthy, 328 trabajos conservados. Pendiente: confirmar en papel con 2 o más copias después de desplegar.
+
+## 2026-12-18 — 1.4.141, etiquetas libres en Impresora (desplegada; reporte del titular: `cb0efc2`, healthy)
 
 Rama `impresora-etiquetas-libres-1.4.141`, base `f4c6f6f` (main 1.4.140). Commit de referencia: el que lleva el título `v1.4.141`.
 

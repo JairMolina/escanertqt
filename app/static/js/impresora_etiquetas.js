@@ -382,10 +382,11 @@
             const r = await api(API + '/imprimir', { method: 'POST', timeout: 30000, body: { diseno: S.d, copias, nombre: S.nombre.trim(), id: S.id } });
             if (!r.ok) throw new Error(r.error);
             msg('info', 'Enviada. Esperando a la impresora…');
-            for (const fin = Date.now() + 90000; Date.now() < fin;) {
+            for (let fin = Date.now() + 90000, hechas = 0; Date.now() < fin;) {
                 await new Promise((ok) => setTimeout(ok, 1500));
                 const q = await api('/api/activos/lote/estado?trabajos=' + r.data.trabajo_id), t = q.ok && q.data.trabajos[0];
                 if (t && t.estado === 'error') throw new Error('No se confirmó la impresión: ' + t.detalle);
+                if (t && t.hechas > hechas) { hechas = t.hechas; fin = Date.now() + 90000; if (hechas < copias) msg('info', `Imprimiendo: ${hechas} de ${copias} copias…`); }
                 if (t && t.estado === 'impresa') { msg('ok', copias === 1 ? 'Etiqueta impresa.' : `${copias} etiquetas impresas.`); return; }
             }
             msg('warn', 'La impresora aún no confirma. Revísala antes de volver a enviar: la etiqueta puede haber salido.');

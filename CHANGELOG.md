@@ -1,5 +1,11 @@
 # Historial de versiones — Escáner TQT
 
+## 1.4.142 — 2026-12-18 · DYMO compartida: salen todas las copias
+
+- Al pedir varias copias en la DYMO compartida solo salía una: la Raspberry imprime una etiqueta por trabajo y no atiende el número de copias. Ahora el servidor le entrega cada copia como un trabajo propio. Aplica a todas las etiquetas (libres, tarjetas, R3, cable, AntiJammer y Caiquén); no hay que tocar la Raspberry.
+- La pantalla sigue viendo un solo envío: «impresa» hasta que salen todas, con avance en Etiquetas libres. Si una copia falla o no se confirma, las que faltan se cancelan y se indica cuántas se confirmaron.
+- Columna nueva `dymo_trabajos.grupo`, que se agrega sola conservando la cola.
+
 ## 1.4.141 — 2026-12-18 · Impresora: etiquetas libres
 
 - Nueva pestaña **Etiquetas libres** en Impresora (`/impresora/etiquetas`), en cinco pasos: medida, contenido, editar y colocar, guardar, imprimir.

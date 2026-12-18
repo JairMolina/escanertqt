@@ -3,9 +3,13 @@
 El agente solo hace conexiones salientes: latido, long-poll de `siguiente`, descarga del SVG y resultado. Un trabajo se
 entrega UNA vez; si el agente lo vuelve a pedir (se reinició) recibe el mismo id y no lo reimprime. Lo que no se toma en
 PENDIENTE_TTL se cancela (evita que salgan etiquetas viejas cuando la Raspberry vuelve) y lo tomado sin resultado en
-ENVIADA_TTL queda «desconocido» (nunca se reimprime solo)."""
+ENVIADA_TTL queda «desconocido» (nunca se reimprime solo).
 
-import hashlib, json, secrets, time
+v1.4.142: la Raspberry imprime una sola etiqueta por trabajo aunque reciba copias > 1, así que cada copia es una fila propia
+(copias = 1) y todas comparten `grupo` = id de la primera. La web solo conoce ese id: trabajo()/trabajos() juntan las copias. Si una
+falla o queda sin confirmar, las que aún no salen se cancelan."""
+
+import hashlib, json, secrets, sqlite3, time
 from app.database import db
 
 TIPOS = ("tarjeta", "aprobada", "cable", "r3", "r3_aprobada", "activo", "antijammer", "caiquen", "libre")   # v1.4.14: «activo» lo encola el módulo Impresora
@@ -27,6 +31,14 @@ def init():
             CREATE INDEX IF NOT EXISTS dymo_trabajos_estado ON dymo_trabajos(estado, creado);
             """
         )
+        if "grupo" not in [r["name"] for r in c.execute("PRAGMA table_info(dymo_trabajos)")]:
+            try:
+                c.execute("ALTER TABLE dymo_trabajos ADD COLUMN grupo TEXT")
+            except sqlite3.OperationalError as e:   # otra petición la agregó al mismo tiempo
+                if "duplicate column" not in str(e):
+                    raise
+            c.execute("UPDATE dymo_trabajos SET grupo=id WHERE grupo IS NULL")
+        c.execute("CREATE INDEX IF NOT EXISTS dymo_trabajos_grupo ON dymo_trabajos(grupo)")
 
 
 def _h(token):
@@ -52,10 +64,28 @@ def agente_auth(token):
 
 
 def _vencer(c, now):
-    c.execute("UPDATE dymo_trabajos SET estado='cancelada',detalle='La DYMO compartida no lo tomó a tiempo; no se imprimió.',actualizado=? "
-              "WHERE estado='pendiente' AND creado<?", (now, now - PENDIENTE_TTL))
     c.execute("UPDATE dymo_trabajos SET estado='desconocido',detalle='La Raspberry no confirmó la impresión.',actualizado=? "
               "WHERE estado='enviada' AND actualizado<?", (now, now - ENVIADA_TTL))
+    c.execute("UPDATE dymo_trabajos SET estado='cancelada',detalle='Se detuvo porque falló una copia anterior.',actualizado=? WHERE estado='pendiente' "
+              "AND EXISTS(SELECT 1 FROM dymo_trabajos h WHERE h.grupo=dymo_trabajos.grupo AND h.estado IN ('error','desconocido'))", (now,))
+    # mientras sigan saliendo copias del mismo envío, las que faltan no vencen
+    c.execute("UPDATE dymo_trabajos SET estado='cancelada',detalle='La DYMO compartida no lo tomó a tiempo; no se imprimió.',actualizado=? "
+              "WHERE estado='pendiente' AND creado<? AND NOT EXISTS(SELECT 1 FROM dymo_trabajos h WHERE h.grupo=dymo_trabajos.grupo AND h.actualizado>=?)",
+              (now, now - PENDIENTE_TTL, now - PENDIENTE_TTL))
+
+
+def _juntar(filas):
+    """Las copias de un envío como un solo trabajo: {estado, detalle, copias, hechas}."""
+    n, hechas = len(filas), sum(1 for f in filas if f["estado"] == "impresa")
+    out = {"estado": "impresa", "detalle": filas[0]["detalle"], "copias": filas[0]["copias"] if n == 1 else n, "hechas": hechas}
+    estados = {f["estado"] for f in filas}
+    if estados & {"pendiente", "enviada"}:
+        return dict(out, estado="pendiente" if estados == {"pendiente"} else "enviada", detalle=None)
+    for e in ("error", "desconocido", "cancelada"):
+        if e in estados:
+            det = next(f["detalle"] for f in filas if f["estado"] == e) or ""
+            return dict(out, estado=e, detalle=det if n == 1 else f"{det} Copias confirmadas: {hechas} de {n}.".strip())
+    return out
 
 
 def latido(aid, estado):
@@ -87,26 +117,27 @@ def encolar(tipo, params, copias, descripcion, operador):
         raise ValueError("Tipo de etiqueta inválido.")
     if not estado()["disponible"]:
         raise ValueError("La DYMO compartida no está en línea o la impresora no está lista; no se envió la etiqueta.")
-    jid, now = secrets.token_hex(12), time.time()
-    with db.get_db() as c:
-        c.execute("INSERT INTO dymo_trabajos(id,tipo,params,copias,descripcion,operador,estado,creado,actualizado) VALUES(?,?,?,?,?,?,?,?,?)",
-                  (jid, tipo, json.dumps(params), copias, descripcion[:120], operador, "pendiente", now, now))
-    return trabajo(jid)
+    ids, now = [secrets.token_hex(12) for _ in range(max(1, int(copias)))], time.time()
+    with db.transaction() as c:
+        c.executemany("INSERT INTO dymo_trabajos(id,grupo,tipo,params,copias,descripcion,operador,estado,creado,actualizado) VALUES(?,?,?,?,1,?,?,?,?,?)",
+                      [(i, ids[0], tipo, json.dumps(params), descripcion[:120], operador, "pendiente", now, now) for i in ids])
+    return trabajo(ids[0])
 
 
 def trabajo(jid):
     init()
     with db.get_db() as c:
         _vencer(c, time.time())
-        r = c.execute("SELECT id,tipo,copias,descripcion,operador,estado,creado,actualizado,detalle FROM dymo_trabajos WHERE id=?", (jid,)).fetchone()
+        filas = c.execute("SELECT id,tipo,copias,descripcion,operador,estado,creado,actualizado,detalle FROM dymo_trabajos WHERE grupo=? ORDER BY rowid", (jid,)).fetchall()
+        r = filas[0] if filas else None
         pos = c.execute("SELECT COUNT(*) n FROM dymo_trabajos WHERE estado='pendiente' AND creado<(SELECT creado FROM dymo_trabajos WHERE id=?)", (jid,)).fetchone()["n"] if r else 0
     if not r:
         raise ValueError("Trabajo de impresión no encontrado.")
-    return dict(r, delante=pos)
+    return dict(r, **_juntar(filas), actualizado=max(f["actualizado"] for f in filas), delante=pos)
 
 
 def trabajos(ids):
-    """v1.4.16: estado de varios trabajos de una vez (para el avance de un lote). {id: {estado, detalle, delante}}; los ids
+    """v1.4.16: estado de varios trabajos de una vez (para el avance de un lote). {id: {estado, detalle, copias, hechas, delante}}; los ids
     que no existen no aparecen."""
     ids = list(dict.fromkeys(ids))[:500]
     if not ids:
@@ -115,15 +146,20 @@ def trabajos(ids):
     with db.get_db() as c:
         _vencer(c, time.time())
         marcas = ",".join("?" * len(ids))
-        filas = c.execute(f"SELECT id,estado,detalle,creado FROM dymo_trabajos WHERE id IN ({marcas})", ids).fetchall()
+        grupos = {}
+        for r in c.execute(f"SELECT grupo,estado,detalle,copias,creado FROM dymo_trabajos WHERE grupo IN ({marcas}) ORDER BY rowid", ids):
+            grupos.setdefault(r["grupo"], []).append(r)
         pend = [r["creado"] for r in c.execute("SELECT creado FROM dymo_trabajos WHERE estado='pendiente'")]
-    return {r["id"]: {"estado": r["estado"], "detalle": r["detalle"] or "",
-                      "delante": sum(1 for x in pend if x < r["creado"]) if r["estado"] == "pendiente" else 0} for r in filas}
+    out = {}
+    for g, filas in grupos.items():
+        j = _juntar(filas)
+        out[g] = dict(j, detalle=j["detalle"] or "", delante=sum(1 for x in pend if x < filas[0]["creado"]) if j["estado"] == "pendiente" else 0)
+    return out
 
 
 def cancelar(jid):
     with db.get_db() as c:
-        n = c.execute("UPDATE dymo_trabajos SET estado='cancelada',detalle='Cancelada por el operador.',actualizado=? WHERE id=? AND estado='pendiente'",
+        n = c.execute("UPDATE dymo_trabajos SET estado='cancelada',detalle='Cancelada por el operador.',actualizado=? WHERE grupo=? AND estado='pendiente'",
                       (time.time(), jid)).rowcount
     if not n:
         raise ValueError("Solo se cancela una etiqueta que aún no se envió a la impresora.")
@@ -136,9 +172,9 @@ def tomar(aid):
     now = time.time()
     with db.transaction() as c:
         _vencer(c, now)
-        r = c.execute("SELECT * FROM dymo_trabajos WHERE estado='enviada' AND agente=? ORDER BY creado LIMIT 1", (aid,)).fetchone()
+        r = c.execute("SELECT * FROM dymo_trabajos WHERE estado='enviada' AND agente=? ORDER BY creado,rowid LIMIT 1", (aid,)).fetchone()
         if not r:
-            r = c.execute("SELECT * FROM dymo_trabajos WHERE estado='pendiente' ORDER BY creado LIMIT 1").fetchone()
+            r = c.execute("SELECT * FROM dymo_trabajos WHERE estado='pendiente' ORDER BY creado,rowid LIMIT 1").fetchone()
             if not r:
                 return None
             c.execute("UPDATE dymo_trabajos SET estado='enviada',agente=?,actualizado=? WHERE id=?", (aid, now, r["id"]))

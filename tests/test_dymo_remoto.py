@@ -53,7 +53,7 @@ class TestDymoRemoto(unittest.TestCase):
         j = self.op.post("/api/dymo/remoto/trabajos", json={"tipo": "tarjeta", "tarjeta_id": t["id"], "copias": 2}).json()
         self.assertEqual(j["estado"], "pendiente")
         s = self.pi.get("/api/dymo/remoto/agente/siguiente?espera=0", headers=self.H).json()
-        self.assertEqual((s["id"], s["copias"], s["ancho_mm"], s["alto_mm"]), (j["id"], 2, 57.0, 32.0))
+        self.assertEqual((s["id"], s["copias"], s["ancho_mm"], s["alto_mm"]), (j["id"], 1, 57.0, 32.0))   # v1.4.142: cada copia es un trabajo
         svg = self.pi.get(s["svg_url"], headers=self.H)
         self.assertEqual(svg.status_code, 200); ET.fromstring(svg.text.encode())
         self.assertNotIn('stroke-width="0.2"', svg.text)   # sin contorno de vista previa
@@ -62,11 +62,69 @@ class TestDymoRemoto(unittest.TestCase):
         self.assertEqual(self.pi.get("/api/dymo/remoto/agente/siguiente?espera=0", headers=self.H).json()["id"], j["id"])
         r = self.pi.post(f"/api/dymo/remoto/agente/trabajos/{j['id']}/resultado", json={"estado": "impresa", "cups_id": "TQT_DYMO-7"}, headers=self.H)
         self.assertEqual(r.status_code, 200)
+        a = self.op.get(f"/api/dymo/remoto/trabajos/{j['id']}").json()
+        self.assertEqual((a["estado"], a["hechas"], a["copias"]), ("enviada", 1, 2))   # falta una: aún no está «impresa»
+        s2 = self.pi.get("/api/dymo/remoto/agente/siguiente?espera=0", headers=self.H).json()
+        self.assertNotEqual(s2["id"], j["id"])
+        self.assertEqual(self.pi.get(s2["svg_url"], headers=self.H).text, svg.text)
+        self.pi.post(f"/api/dymo/remoto/agente/trabajos/{s2['id']}/resultado", json={"estado": "impresa"}, headers=self.H)
         self.assertEqual(self.op.get(f"/api/dymo/remoto/trabajos/{j['id']}").json()["estado"], "impresa")
         self.assertEqual(self.pi.get("/api/dymo/remoto/agente/siguiente?espera=0", headers=self.H).status_code, 204)
         # resultado repetido: idempotente, no cambia el estado final
         self.pi.post(f"/api/dymo/remoto/agente/trabajos/{j['id']}/resultado", json={"estado": "error"}, headers=self.H)
         self.assertEqual(svc.trabajo(j["id"])["estado"], "impresa")
+
+    def imprime(self, estado="impresa"):
+        s = svc.tomar(self.ag["id"])
+        if s:
+            svc.resultado(self.ag["id"], s["id"], estado, "Sin papel" if estado == "error" else "", "")
+        return s
+
+    def test_copias_salen_todas_seguidas_y_en_orden(self):
+        self.latido()
+        a = svc.encolar("cable", {"numero": "0001"}, 5, "Cable 0001", OP)
+        svc.encolar("cable", {"numero": "0002"}, 1, "Cable 0002", OP)
+        salidas = [self.imprime() for _ in range(6)]
+        self.assertEqual([s["params"]["numero"] for s in salidas], ["0001"] * 5 + ["0002"])
+        self.assertEqual(len({s["id"] for s in salidas}), 6)
+        self.assertEqual({s["copias"] for s in salidas}, {1})
+        self.assertIsNone(self.imprime())
+        t = svc.trabajos([a["id"]])[a["id"]]
+        self.assertEqual((t["estado"], t["hechas"], t["copias"]), ("impresa", 5, 5))
+
+    def test_copias_si_una_falla_no_siguen_las_demas(self):
+        self.latido()
+        for malo in ("error", "desconocido"):
+            a = svc.encolar("cable", {"numero": "0001"}, 4, "Cable 0001", OP)
+            self.imprime(); self.imprime(malo)
+            self.assertIsNone(self.imprime())
+            t = svc.trabajo(a["id"])
+            self.assertEqual((t["estado"], t["hechas"]), (malo, 1))
+            self.assertIn("1 de 4", t["detalle"])
+
+    def test_copias_cancelar_y_vencer(self):
+        self.latido()
+        a = svc.encolar("cable", {"numero": "0001"}, 3, "Cable 0001", OP)
+        self.imprime(); svc.cancelar(a["id"])
+        self.assertIsNone(self.imprime())
+        self.assertEqual(svc.trabajo(a["id"])["estado"], "cancelada")
+        b = svc.encolar("cable", {"numero": "0002"}, 3, "Cable 0002", OP)
+        viejo = time.time() - svc.PENDIENTE_TTL - 5
+        with db.get_db() as c:
+            c.execute("UPDATE dymo_trabajos SET creado=?, actualizado=? WHERE grupo=?", (viejo, viejo, b["id"]))
+            c.execute("UPDATE dymo_trabajos SET estado='impresa', actualizado=? WHERE id=?", (time.time(), b["id"]))
+        self.assertIsNotNone(self.imprime())   # el envío sigue avanzando: las copias que faltan no vencen
+
+    def test_migra_la_cola_anterior(self):
+        """Una base de 1.4.141 (sin `grupo`) conserva sus trabajos y se pueden consultar."""
+        with db.get_db() as c:
+            c.execute("DROP INDEX IF EXISTS dymo_trabajos_grupo")
+            c.execute("ALTER TABLE dymo_trabajos DROP COLUMN grupo")
+            c.execute("INSERT INTO dymo_trabajos(id,tipo,params,copias,descripcion,operador,estado,creado,actualizado)"
+                      " VALUES('viejo','cable','{}',3,'x','y','impresa',1,1)")
+        svc.init()
+        t = svc.trabajo("viejo")
+        self.assertEqual((t["estado"], t["copias"]), ("impresa", 3))
 
     def test_otro_agente_no_toca_trabajo_ajeno(self):
         self.latido()

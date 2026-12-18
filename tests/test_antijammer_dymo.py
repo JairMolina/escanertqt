@@ -110,7 +110,8 @@ class TestAntijammerDymo(unittest.TestCase):
         self.assertEqual(len(d["errores"]), 1)
         j = dymo_remoto.tomar(ag["id"])
         self.assertEqual((j["tipo"], j["copias"], j["params"]),
-                         ("antijammer", 2, {"nombre": "SJ-V1-8053", "qr": "https://testserver/antijammer?pcb=SJ-V1-8053"}))
+                         ("antijammer", 1, {"nombre": "SJ-V1-8053", "qr": "https://testserver/antijammer?pcb=SJ-V1-8053"}))
+        self.assertEqual(dymo_remoto.trabajo(d["trabajos"][0]["trabajo"])["copias"], 2)   # v1.4.142: un trabajo por copia
         cab = {"Authorization": "Bearer " + ag["token"]}
         s = self.c.get(f"/api/dymo/remoto/agente/trabajos/{j['id']}/svg", headers=cab)
         self.assertEqual(s.status_code, 200, s.text)

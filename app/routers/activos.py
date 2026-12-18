@@ -177,7 +177,8 @@ def estado_lote(trabajos: str = Query(..., max_length=20000, description="ids se
         est = ESTADO_TRABAJO.get(t["estado"], "error") if t else "error"
         detalle = (t["detalle"] if t else "El trabajo no existe en la cola.") or (f"Estado en la cola: {t['estado']}." if est == "error" else "")
         resumen[est] += 1
-        out.append({"trabajo_id": jid, "estado": est, "detalle": detalle, "delante": t["delante"] if t else 0})
+        out.append({"trabajo_id": jid, "estado": est, "detalle": detalle, "delante": t["delante"] if t else 0,
+                    "copias": t["copias"] if t else 0, "hechas": t["hechas"] if t else 0})
     resumen["total"] = len(out)
     return {"trabajos": out, "resumen": resumen, "terminado": resumen["pendiente"] + resumen["imprimiendo"] == 0}
 

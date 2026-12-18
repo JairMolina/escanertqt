@@ -113,7 +113,9 @@ class TestEtiquetasLibres(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         pi = cliente_sin_sesion(app)
         j = pi.get("/api/dymo/remoto/agente/siguiente?espera=0", headers=cab).json()
-        self.assertEqual((j["id"], j["tipo"], j["copias"], j["ancho_mm"], j["alto_mm"]), (r.json()["trabajo_id"], "libre", 3, 57.0, 32.0))
+        self.assertEqual((j["id"], j["tipo"], j["copias"], j["ancho_mm"], j["alto_mm"]), (r.json()["trabajo_id"], "libre", 1, 57.0, 32.0))
+        with db.get_db() as c:
+            self.assertEqual(c.execute("SELECT COUNT(*) n FROM dymo_trabajos WHERE grupo=?", (j["id"],)).fetchone()["n"], 3)   # una por copia
         svg = pi.get(j["svg_url"], headers=cab)
         self.assertEqual(svg.status_code, 200)
         self.assertIn("Hola", svg.text)

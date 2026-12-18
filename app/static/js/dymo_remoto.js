@@ -23,9 +23,10 @@
     async function imprimir(pedido, onEstado) {
         const cb = typeof onEstado === 'function' ? onEstado : () => {};
         let j = await req(API + '/trabajos', Object.assign({}, pedido, { copias: Math.max(1, Math.min(20, pedido.copias || 1)) }));
-        const fin = Date.now() + 120000;
+        let fin = Date.now() + 120000, hechas = 0;
         while (!FINALES.includes(j.estado)) {
             cb(j);
+            if (j.hechas > hechas) { hechas = j.hechas; fin = Date.now() + 120000; }   // con varias copias, el plazo corre desde la última que salió
             if (Date.now() > fin) throw new Error('La DYMO compartida no confirmó a tiempo; revisa la impresora antes de reintentar (puede haber salido).');
             await dormir(1500);
             try { j = await req(API + '/trabajos/' + j.id); } catch (e) { /* reintenta en el siguiente ciclo */ }
