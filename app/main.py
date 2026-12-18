@@ -24,7 +24,7 @@ from app.database import db
 from app.routers import admin, api, auth, correo_excel, escaner_remoto, ws, excel_dymo, inventario, inventario_tqtr
 from app.services import admin_auth, usuarios
 from app.routers import stm32, validacion
-from app.routers import test_station, pruebas_auto, esp32, dymo_remoto, plataforma, activos, tpms, antijammer, speedlocker, sigfox, caiquen, costeo, plataforma_admin
+from app.routers import test_station, pruebas_auto, esp32, dymo_remoto, plataforma, activos, etiquetas_libres, tpms, antijammer, speedlocker, sigfox, caiquen, costeo, plataforma_admin
 from app.ssl_cert import ensure_ssl_certificates
 from app import modulos as modulos_cat
 
@@ -187,7 +187,7 @@ RUTAS_PUBLICAS = {"/robots.txt", "/.well-known/security.txt", "/inicio", "/impre
 PREFIJOS_PUBLICOS = ("/static/css/", "/static/fonts/", "/static/icons/", "/static/js/login.js", "/static/js/inicio.js", "/static/js/centro_admin.js", "/static/js/descarga_bd.js", "/static/documentacion/")
 
 
-PAGINAS_CONSULTOR = {"/consultar", "/escaner", "/favicon.ico", "/api/health", "/impresora", "/tpms", "/antijammer", "/speedlocker", "/sigfox", "/caiquen", "/documentacion", "/documentacion/manual"}   # v1.4.14: Impresora en solo lectura; v1.4.27: TPMS (solo escaneo); v1.4.31: AntiJammer; v1.4.32: SpeedLocker; v1.4.33: Skudo Sigfox
+PAGINAS_CONSULTOR = {"/consultar", "/escaner", "/favicon.ico", "/api/health", "/impresora", "/impresora/etiquetas", "/tpms", "/antijammer", "/speedlocker", "/sigfox", "/caiquen", "/documentacion", "/documentacion/manual"}   # v1.4.14: Impresora en solo lectura; v1.4.27: TPMS (solo escaneo); v1.4.31: AntiJammer; v1.4.32: SpeedLocker; v1.4.33: Skudo Sigfox
 ROL_NOMBRE = {"general": "General", "consultor": "Consultor"}
 # Páginas (y sus copias bajo /static) → zona que se nombra en el aviso "sin acceso" (v1.3.42)
 ZONA_PAGINA = {"/": "recibir", "/static/index.html": "recibir", "/emparejar": "emparejar", "/static/emparejar.html": "emparejar",
@@ -369,6 +369,7 @@ app.include_router(test_station.agent_router)
 app.include_router(pruebas_auto.router)   # v1.4.51: luna Pruebas automáticas
 app.include_router(dymo_remoto.router)   # v1.4.2: DYMO compartida (Raspberry)
 app.include_router(plataforma.router)   # v1.4.12: cuentas por módulo desde el portal
+app.include_router(etiquetas_libres.router)   # v1.4.141: Impresora, etiquetas libres
 app.include_router(activos.router)      # v1.4.14: módulo Impresora (activos con etiqueta DYMO + QR)
 app.include_router(tpms.router)         # v1.4.27: módulo TPMS
 app.include_router(antijammer.router)   # v1.4.31: módulo Skudo AntiJammer
@@ -465,6 +466,12 @@ async def serve_sigfox_acceso(request: Request):
 async def serve_sigfox():
     """v1.4.33: consola del módulo Skudo Sigfox (clon de SpeedLocker)."""
     return _serve_file(settings.STATIC_DIR / "sigfox.html")
+
+
+@app.get("/impresora/etiquetas", include_in_schema=False)
+async def serve_impresora_etiquetas():
+    """v1.4.141: editor de etiquetas libres (medida, contenido y posición) del módulo Impresora."""
+    return _serve_file(settings.STATIC_DIR / "impresora_etiquetas.html")
 
 
 @app.get("/impresora", include_in_schema=False)

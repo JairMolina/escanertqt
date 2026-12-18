@@ -96,6 +96,9 @@ def _svg(tipo, params):
     if tipo == "caiquen":   # v1.4.124: pareja Caiquén 212 + tarjeta ECUMATICS (params = {serie, etiqueta})
         from app.services import caiquen_etiqueta
         return caiquen_etiqueta.svg(caiquen_etiqueta.datos_de(params), FORMATO)
+    if tipo == "libre":   # v1.4.141: etiqueta libre de Impresora (params = {diseno}, validado al encolar)
+        from app.services import etiquetas_libres
+        return etiquetas_libres.en_rollo(params["diseno"], FORMATO)
     if tipo == "cable":
         return DymoService.generate_cable_svg(params["numero"], FORMATO, params.get("r3", ""))
     return DymoService.generate_r3_svg(params["nombres"], FORMATO, aprobada=tipo == "r3_aprobada")

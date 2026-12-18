@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0A1020">
+    <meta name="color-scheme" content="dark light">
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/svg+xml" href="/static/icons/favicon.svg">
+    <title>Etiquetas libres · Impresora · Plataforma I+D</title>
+    <script>
+        (function () {
+            var t = 'dark';
+            try { var g = localStorage.getItem('tqt.tema'); t = g === 'light' || g === 'dark' ? g : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); } catch (e) { /* sin almacenamiento */ }
+            document.documentElement.dataset.theme = t;
+        })();
+    </script>
+    <link rel="stylesheet" href="/static/css/app.css?v=1411">
+    <link rel="stylesheet" href="/static/css/impresora.css?v=1418">
+    <link rel="stylesheet" href="/static/css/impresora_etiquetas.css?v=1441">
+</head>
+<body>
+<a class="salto" href="#lienzoCol">Saltar a la etiqueta</a>
+<div class="im im-el">
+    <header class="cab">
+        <a class="ir-modulos" href="/inicio" aria-label="Volver al portal de módulos" title="Volver al portal de módulos"><i class="svg-slot" data-i="flechaIzq"></i><span>Módulos</span></a>
+        <div class="marca">
+            <span class="sello" aria-hidden="true">
+                <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h22l6 6v18H6z"/><path d="M13 17h14M13 23h9"/></svg>
+            </span>
+            <div class="tit"><span class="kick">I+D · Plataforma</span><b>Impresora</b></div>
+        </div>
+        <span class="espacio"></span>
+        <button class="est-imp" type="button" id="bEstImp" data-e="?" title="Estado de la impresora compartida. Toca para volver a comprobar.">
+            <i class="punto" aria-hidden="true"></i><span class="t1">Impresora</span><span class="t2" id="estImpT">comprobando…</span>
+        </button>
+        <button class="iconbtn" type="button" id="bTema" aria-label="Cambiar entre tema claro y oscuro" title="Tema claro / oscuro"></button>
+    </header>
+    <nav class="secciones" aria-label="Secciones de Impresora">
+        <a href="/impresora">Activos</a>
+        <a href="/impresora/etiquetas" aria-current="page">Etiquetas libres</a>
+    </nav>
+
+    <main class="el" id="editor">
+        <h1 class="sr-only">Etiquetas libres</h1>
+
+        <div class="el-izq">
+            <section class="paso" aria-labelledby="p1" data-edita>
+                <h2 id="p1"><i>1</i>Medida</h2>
+                <div class="field"><label for="medida">Tamaño de la etiqueta</label>
+                    <select class="input" id="medida">
+                        <option value="57x32">57 × 32 mm · rollo de la oficina</option>
+                        <option value="32x57">32 × 57 mm · vertical</option>
+                        <option value="89x28">89 × 28 mm · rollo 30252</option>
+                        <option value="otra">Otra medida…</option>
+                    </select></div>
+                <div class="dos">
+                    <div class="field"><label for="ancho">Ancho (mm)</label><input class="input mono" id="ancho" type="number" inputmode="decimal" min="15" max="105" step="0.5"></div>
+                    <div class="field"><label for="alto">Alto (mm)</label><input class="input mono" id="alto" type="number" inputmode="decimal" min="10" max="105" step="0.5"></div>
+                </div>
+                <p class="hint" id="medidaMsg" role="status"></p>
+            </section>
+
+            <section class="paso" aria-labelledby="p2">
+                <h2 id="p2"><i>2</i>Contenido</h2>
+                <div class="agrega" data-edita>
+                    <button class="btn" type="button" data-agrega="texto"><i class="svg-slot" data-i="edit"></i>Texto</button>
+                    <button class="btn" type="button" data-agrega="qr"><i class="svg-slot" data-i="qr"></i>QR</button>
+                    <button class="btn" type="button" data-agrega="linea"><i class="svg-slot" data-i="minus"></i>Línea</button>
+                    <button class="btn" type="button" data-agrega="marco"><i class="svg-slot" data-i="box"></i>Marco</button>
+                </div>
+                <ul class="capas" id="capas" role="list" aria-label="Elementos de la etiqueta"></ul>
+            </section>
+        </div>
+
+        <section class="el-centro" id="lienzoCol" aria-label="Vista de la etiqueta" tabindex="-1">
+            <div class="herr" data-edita>
+                <button class="iconbtn" type="button" id="bDeshacer" aria-label="Deshacer" title="Deshacer (Ctrl+Z)"><i class="svg-slot" data-i="undo"></i></button>
+                <button class="iconbtn espejo" type="button" id="bRehacer" aria-label="Rehacer" title="Rehacer (Ctrl+Y)"><i class="svg-slot" data-i="undo"></i></button>
+                <span class="mono cota" id="cota"></span>
+                <button class="btn btn-sm btn-ghost" type="button" id="bNueva"><i class="svg-slot" data-i="plus"></i>Nueva</button>
+            </div>
+            <div class="mesa" id="mesa"><svg id="lienzo" role="group" aria-label="Etiqueta: arrastra los elementos para moverlos" tabindex="0"></svg></div>
+            <p class="hint centro" data-edita>Arrastra para mover y usa las esquinas para cambiar el tamaño. Flechas: 0.5 mm. La línea punteada marca la zona segura.</p>
+            <ul class="avisos" id="avisos" role="status" aria-live="polite"></ul>
+        </section>
+
+        <div class="el-der">
+            <section class="paso" aria-labelledby="p3" data-edita>
+                <h2 id="p3"><i>3</i>Editar y colocar</h2>
+                <p class="hint" id="sinSel">Toca un elemento de la etiqueta para editar su contenido y su posición.</p>
+                <div id="prop" hidden>
+                    <div class="field" id="wTexto"><label for="eTexto" id="lTexto">Texto</label><textarea class="input" id="eTexto" rows="3" maxlength="500" spellcheck="false"></textarea></div>
+                    <div id="wLetra">
+                        <label class="chk-l"><input type="checkbox" id="eAuto"><span>Ajustar la letra al cuadro</span></label>
+                        <div class="dos">
+                            <div class="field"><label for="ePt">Tamaño (pt)</label><input class="input mono" id="ePt" type="number" inputmode="decimal" min="5" max="144" step="0.5"></div>
+                            <label class="chk-l abajo"><input type="checkbox" id="eNegrita"><span>Negrita</span></label>
+                        </div>
+                        <div class="field"><span class="lbl" id="lAlinea">Alineación del texto</span>
+                            <div class="seg" role="group" aria-labelledby="lAlinea" id="eAlinea"><button type="button" data-v="izq">Izquierda</button><button type="button" data-v="centro">Centro</button><button type="button" data-v="der">Derecha</button></div></div>
+                        <div class="field"><span class="lbl" id="lRota">Giro</span>
+                            <div class="seg" role="group" aria-labelledby="lRota" id="eRota"><button type="button" data-v="0">0°</button><button type="button" data-v="90">90°</button><button type="button" data-v="180">180°</button><button type="button" data-v="270">270°</button></div></div>
+                    </div>
+                    <div class="field" id="wGrosor"><label for="eGrosor">Grosor del marco (mm)</label><input class="input mono" id="eGrosor" type="number" inputmode="decimal" min="0.2" max="5" step="0.1"></div>
+                    <fieldset class="pos"><legend class="lbl">Posición y tamaño (mm)</legend>
+                        <div class="cuatro">
+                            <div class="field"><label for="eX">Izquierda</label><input class="input mono" id="eX" type="number" inputmode="decimal" step="0.5"></div>
+                            <div class="field"><label for="eY">Arriba</label><input class="input mono" id="eY" type="number" inputmode="decimal" step="0.5"></div>
+                            <div class="field"><label for="eW">Ancho</label><input class="input mono" id="eW" type="number" inputmode="decimal" min="0.2" step="0.5"></div>
+                            <div class="field"><label for="eH">Alto</label><input class="input mono" id="eH" type="number" inputmode="decimal" min="0.2" step="0.5"></div>
+                        </div>
+                    </fieldset>
+                    <div class="acc2">
+                        <button class="btn btn-sm" type="button" data-acc="centrarX">Centrar a lo ancho</button>
+                        <button class="btn btn-sm" type="button" data-acc="centrarY">Centrar a lo alto</button>
+                        <button class="btn btn-sm" type="button" data-acc="duplicar">Duplicar</button>
+                        <button class="btn btn-sm btn-danger" type="button" data-acc="quitar">Quitar</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="paso" aria-labelledby="p4">
+                <h2 id="p4"><i>4</i>Guardar</h2>
+                <div data-edita>
+                    <div class="field"><label for="nombre">Nombre de la etiqueta</label><input class="input" id="nombre" type="text" maxlength="80" autocomplete="off" placeholder="Ej. Caja de refacciones"></div>
+                    <div class="acc2"><button class="btn btn-sec" type="button" id="bGuardar"><span>Guardar</span></button>
+                        <button class="btn" type="button" id="bCopia" hidden>Guardar copia</button></div>
+                    <p class="hint" id="guardaMsg" role="status"></p>
+                </div>
+                <h3 class="silk-m">Guardadas</h3>
+                <ul class="guardadas" id="guardadas" role="list" aria-label="Etiquetas guardadas"></ul>
+            </section>
+
+            <section class="paso" aria-labelledby="p5" data-edita>
+                <h2 id="p5"><i>5</i>Imprimir</h2>
+                <div class="dos impr">
+                    <div class="field"><label for="via">Impresora</label>
+                        <select class="input" id="via"><option value="compartida">DYMO compartida</option><option value="connect">DYMO por USB (este equipo)</option><option value="navegador">Diálogo del navegador</option></select></div>
+                    <div class="field"><label for="copias">Copias</label><input class="input mono" id="copias" type="number" inputmode="numeric" min="1" max="20" step="1" value="1"></div>
+                </div>
+                <button class="btn-imprimir" type="button" id="bImprimir"><i class="svg-slot" data-i="printer"></i><span class="b-t">Imprimir etiqueta</span><span class="b-s" id="bImpSub"></span></button>
+                <p class="f-msg" id="impMsg" role="status" aria-live="polite" hidden></p>
+            </section>
+        </div>
+    </main>
+</div>
+
+<dialog class="hoja hoja-conf" id="dConf" aria-labelledby="cfTit">
+    <header class="h-cab"><h2 id="cfTit"></h2></header>
+    <div class="h-cuerpo"><p id="cfTxt"></p></div>
+    <footer class="h-pie"><button class="btn btn-ghost" type="button" id="cfNo">Cancelar</button><button class="btn btn-primary" type="button" id="cfSi"></button></footer>
+</dialog>
+
+<script src="/static/js/common.js?v=1417"></script>
+<script src="/static/js/impresora_etiqueta_core.js?v=1441"></script>
+<script src="/static/js/impresora_etiquetas.js?v=1441"></script>
+</body>
+</html>

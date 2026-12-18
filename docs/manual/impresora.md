@@ -4,7 +4,7 @@
 
 *Activos con etiqueta DYMO y QR* · Ruta: `/impresora` · Lectura: 6 min
 
-Libro de activos de la empresa: cada equipo recibe un número ACT 0000 y una etiqueta DYMO con su QR. Al escanear la etiqueta se abre la ficha del equipo con sus datos, características e historial.
+Libro de activos de la empresa: cada equipo recibe un número ACT 0000 y una etiqueta DYMO con su QR. Al escanear la etiqueta se abre la ficha del equipo con sus datos, características e historial. En «Etiquetas libres» diseñas e imprimes etiquetas con el texto, la medida y la posición que quieras.
 
 **Quién puede hacer qué**
 
@@ -139,6 +139,28 @@ Eliminar borra los activos para siempre, con su historial. Para confirmar, escri
 2. Tu contraseña
 3. Eliminar
 
+## Etiquetas libres
+
+### Paso 1. Medida
+
+Abre la pestaña «Etiquetas libres» y elige el tamaño: 57 × 32 mm es el rollo de la oficina. Con «Otra medida…» escribes el ancho (15 a 105 mm) y el alto (10 a 105 mm).
+
+### Paso 2. Contenido
+
+Agrega textos, códigos QR, líneas y marcos. Toca un elemento de la lista o de la etiqueta para elegirlo.
+
+### Paso 3. Editar y colocar
+
+Escribe el contenido y arrastra el elemento a su lugar; las esquinas cambian su tamaño. También puedes escribir la posición y el tamaño en milímetros, girarlo, alinearlo o centrarlo. Las flechas del teclado lo mueven 0.5 mm y Ctrl+Z deshace.
+
+### Paso 4. Guardar
+
+Ponle nombre y pulsa «Guardar»: queda disponible para todas las cuentas del módulo. «Guardar copia» crea otra a partir de la que tienes abierta.
+
+### Paso 5. Imprimir
+
+Elige la impresora y las copias (hasta 20). La DYMO compartida usa el rollo de 57 × 32 mm: una etiqueta más pequeña sale centrada a su tamaño real. Las más grandes se imprimen con una DYMO por USB (rollo 30252) o desde el navegador, con escala 100 % y sin márgenes.
+
 ## El celular como lector
 
 ### Paso 1. Vincular celular
@@ -157,7 +179,7 @@ Eliminar borra los activos para siempre, con su historial. Para confirmar, escri
 
 | Campo | Detalle |
 | --- | --- |
-| Rutas | /impresora (libro) · /impresora/acceso (inicio de sesión) |
+| Rutas | /impresora (libro) · /impresora/etiquetas (etiquetas libres) · /impresora/acceso (inicio de sesión) |
 | Código | ACT 0000, consecutivo; el siguiente número aparece junto al título del libro |
 | Etiqueta | DYMO 30334 con el código ACT y su QR |
 | Formas de imprimir | DYMO compartida (oficina) · DYMO Connect (USB) · archivo .dymo · navegador (SVG) |
@@ -169,6 +191,10 @@ Eliminar borra los activos para siempre, con su historial. Para confirmar, escri
 **Dice «Impresora sin conexión».**
 
 La DYMO compartida de la oficina no responde. Usa «Otras vías» (DYMO Connect, .dymo o navegador) o vuelve a comprobar más tarde.
+
+**Mi etiqueta libre no se puede enviar a la DYMO compartida.**
+
+Su medida no cabe en el rollo de 57 × 32 mm. Cambia la medida o elige la DYMO por USB o el navegador. Si el aviso habla de un QR pequeño, agranda su cuadro.
 
 **El celular no abre el QR de «Vincular celular».**
 

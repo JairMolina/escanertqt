@@ -1,5 +1,16 @@
 # Historial de versiones — Escáner TQT
 
+## 1.4.141 — 2026-12-18 · Impresora: etiquetas libres
+
+- Nueva pestaña **Etiquetas libres** en Impresora (`/impresora/etiquetas`), en cinco pasos: medida, contenido, editar y colocar, guardar, imprimir.
+- **Medida**: 57 × 32 mm (rollo de la oficina), vertical 32 × 57, 89 × 28 (rollo 30252) u otra, de 15 a 105 mm de ancho y de 10 a 105 mm de alto.
+- **Contenido**: textos, QR, líneas y marcos. Se mueven con ratón, dedo o flechas, se cambian de tamaño por las esquinas o escribiendo los milímetros; giro, alineación, letra automática o fija, deshacer y rehacer. Avisa si un texto no cabe, si algo queda cerca del borde o si un QR es demasiado pequeño.
+- **Guardar**: diseños compartidos, con contador de impresiones; el borrador se recuerda en cada dispositivo.
+- **Imprimir**: DYMO compartida (a tamaño real, centrada o girada en el rollo de 57 × 32; si no cabe se explica), DYMO por USB con DYMO Connect o el diálogo del navegador.
+- La cuenta de consulta puede ver las etiquetas guardadas, sin editar ni imprimir.
+- Tabla nueva `etiquetas_libres`, que se crea sola. El agente de la Raspberry no cambia. Celular: el título «Impresora» ya no queda tapado por el estado.
+- El agente de la estación Windows sube a 1.4.141 solo en su número de versión, para ir junto con la web.
+
 ## 1.4.140 — 2026-12-15 · R1: estado coherente de STM32 y ESP32
 
 - El panel reconoce la OTA verificada del STM32 posterior a una grabación J-Link. Antes podía mostrar el firmware J-Link antiguo mientras la lista ya usaba la versión registrada por OTA.

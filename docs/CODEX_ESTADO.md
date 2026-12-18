@@ -1,5 +1,15 @@
 # Estado de Codex: TQT-Web
 
+## 2026-12-18 — 1.4.141, etiquetas libres en Impresora (sin desplegar en producción)
+
+Rama `impresora-etiquetas-libres-1.4.141`, base `f4c6f6f` (main 1.4.140). Commit de referencia: el que lleva el título `v1.4.141`.
+
+Página `/impresora/etiquetas` (`impresora_etiquetas.html/.js/.css`) y API `/api/etiquetas-libres` (`app/routers/` y `app/services/etiquetas_libres.py`, tabla `etiquetas_libres`). El dibujo existe dos veces a propósito: en Python (lo que se imprime) y en `impresora_etiqueta_core.js` (lo que se ve); una prueba compara ambos, así que se cambian juntos. Tipo «libre» en la cola `dymo_remoto`: la Raspberry sigue recibiendo un SVG de 57 × 32 mm.
+
+Evidencia: suite completa de 1295 pruebas con una sola falla, de latencia (`test_concurrency` test_02: p95 616 ms, límite 500) mientras Chrome corría a la vez; repetida a solas pasa 3 de 3; Chrome con base aislada a 1440, 1024 y 375 px: 35 comprobaciones OK (arrastre con ratón y dedo, medidas, guardar, consultor, cola con una Raspberry simulada), sin errores JS ni scroll horizontal. Docker local reconstruido antes del commit.
+
+Pendiente: imprimir en papel con la DYMO real (compartida y USB con DYMO Connect; aquí se simularon) y revisar tamaño y márgenes; desplegar en la Orange Pi cuando se pida.
+
 ## 2026-12-15 — 1.4.140, estados R1 STM32 + ESP32 (desplegada)
 
 **DESPLEGADA Y VERIFICADA: `d36c0b4`, main + etiqueta `v1.4.140`.** El titular confirmó haber terminado las actualizaciones y no tener pruebas en ejecución, y autorizó expresamente desplegar. Respaldo de código anterior con SHA-256 verificado; avance fast-forward desde `6f47167`; recreado únicamente `tqt` con el Compose existente de Orange Pi. Contenedor healthy, salud interna/pública OK, activo público y configuración cargada 1.4.140; seis archivos funcionales montados coinciden con los blobs del commit. Cero errores recientes de servicio y Cloudflared conserva su inicio. Sin consulta/copia de la DB de producción ni acciones sobre hardware. Evidencia: `docs/DESPLIEGUE_1.4.140_20261215.md`. Pendiente únicamente comprobar la presentación de la unidad física del titular después de Ctrl+F5; no se afirma una lectura autenticada de esa unidad durante el despliegue. Los párrafos siguientes registran la preparación previa.

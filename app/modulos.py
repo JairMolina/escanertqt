@@ -55,7 +55,7 @@ PUBLICOS = {DOCUMENTACION}   # v1.4.39: cualquiera puede verlo, con o sin cuenta
 # v1.4.14: cada ruta pertenece a un módulo. Las compartidas (celular escáner, WebSocket, sesión, estilos) bastan con
 # tener CUALQUIER módulo; lo demás que no es de otro módulo es de Escáner TQT (la app original).
 _RUTAS_MODULO = (
-    (IMPRESORA, ("/impresora", "/static/impresora.html", "/api/activos", "/static/js/impresora", "/static/css/impresora")),
+    (IMPRESORA, ("/impresora", "/static/impresora.html", "/static/impresora_etiquetas.html", "/api/activos", "/api/etiquetas-libres", "/static/js/impresora", "/static/css/impresora")),
     (TPMS, ("/tpms", "/api/tpms", "/static/tpms.html", "/static/js/tpms", "/static/css/tpms")),   # v1.4.27
     (ANTIJAMMER, ("/antijammer", "/api/antijammer", "/static/antijammer", "/static/js/antijammer",
                   "/static/css/antijammer")),   # v1.4.31
