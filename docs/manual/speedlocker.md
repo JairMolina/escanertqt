@@ -14,7 +14,7 @@ Banco de las placas SpeedLocker: se registran por su QR (SL-0024), se anota su f
 
 ## ¿Qué es?
 
-SpeedLocker es el módulo de las placas del limitador de velocidad. Su consola es la misma que la de TPMS: Dashboard, Recibir, Programar, Consultar, Inventario, Lotes, Movimientos, Materiales, Costos y Excel, con barra inferior y «Más» en el celular y el «Botón de escaneo» para usar el celular como lector. El uso de cada pestaña está explicado en la guía de TPMS; aquí solo va lo propio de SpeedLocker.
+SpeedLocker es el módulo de las placas del limitador de velocidad. Su consola es la misma que la de TPMS: Dashboard, Recibir, Programar, Salida, Consultar, Inventario, Lotes, Movimientos, Materiales, Costos y Excel, con barra inferior y «Más» en el celular y el «Botón de escaneo» para usar el celular como lector. El uso de cada pestaña está explicado en la guía de TPMS; aquí solo va lo propio de SpeedLocker.
 
 Las placas SpeedLocker tienen tablas propias (no se mezclan con TPMS, AntiJammer ni Escáner TQT). Sin sesión, /speedlocker te lleva a su pantalla de acceso, /speedlocker/acceso.
 
@@ -68,7 +68,7 @@ Si escribes solo números, SpeedLocker busca SL-V2-. En la captura, «24» se bu
 1. Solo la serie
 2. Se busca como SL-V2-0024
 
-> **Nota:** El texto de ayuda de Recibir dice «se toma como SpeedLocker V1», pero la aplicación usa V2 (lo que ves en la captura).
+> **Nota:** El texto de ayuda de Recibir dice «se toma como SpeedLocker V2»: es la versión de las placas actuales.
 
 ### Paso 2. Ficha de una placa
 
@@ -90,6 +90,24 @@ Costos y Materiales: en SpeedLocker cada placa es una tarjeta «SpeedLocker». M
 1. Buscar y filtros
 2. Placas SL-V2-…
 
+## Salida: finalizar y entregar a almacén
+
+### Paso 1. Marca la placa como finalizada
+
+Cuando la placa ya está programada y soldada, abre «Salida», elige «Finalizar» y escanea su QR o el de su etiqueta, o escribe la serie. Cada placa que leas queda finalizada sin pedir confirmación.
+
+### Paso 2. Entrégala a almacén
+
+Al llevarla a almacén, elige «Entregar a almacén» y escanéala otra vez. Solo se entregan placas finalizadas; si falta un paso, la aplicación lo dice.
+
+### Paso 3. Varias a la vez
+
+En Inventario filtra por estado o lote, selecciona las placas y usa «Cambiar estado». Si una no cumple el orden, no cambia ninguna.
+
+### Paso 4. Corrige un error
+
+En Inventario pulsa «Editar» y elige el estado anterior. Se borran las fechas de los pasos posteriores y el cambio queda en Movimientos.
+
 ## Etiquetas DYMO
 
 ### Paso 1. Elige los números
@@ -98,7 +116,7 @@ Abre «Etiquetas DYMO». Escribe un número o un código (24, 0024 o SL-0024), a
 
 ### Paso 2. Revisa la vista previa
 
-Cada etiqueta lleva solo «SpeedLocker» y su número. Quita las que no quieras o usa «Vaciar lista».
+Cada etiqueta lleva «SpeedLocker», su número y un QR que abre la ficha de la placa con el firmware que trae. Quita las que no quieras o usa «Vaciar lista».
 
 ### Paso 3. Imprime
 
@@ -112,9 +130,9 @@ Elige la DYMO compartida, DYMO Connect o el navegador, indica las copias (hasta 
 | Formato del QR | SL-0024 → SL-V2-0024. También acepta SPEEDLOCKER-0024, prefijo PCB, guion bajo o espacio, minúsculas y versión explícita (SL-V2-0024, SL_V2_1_0024 → V2.1). |
 | Versión por omisión | V2 (las placas son hardware V2.0 y el QR no trae versión). Solo la serie (24) → SL-V2-0024. |
 | No válidos | Versión 0 o serie 0000. QR de Caiquén, Skudo Sigfox, Skudo AntiJammer, TPMS o Escáner TQT: se rechazan diciendo a qué módulo van. |
-| Estados | RECIBIDA → PROGRAMADA (al guardar firmware) · FALLA · BAJA |
+| Estados | RECIBIDA → PROGRAMADA (al guardar firmware) → FINALIZADA (soldada) → ENTREGADA (en almacén) · FALLA · BAJA |
 | Exportación | SpeedLocker_placas_AAAAMMDD.xlsx con hojas Placas y Movimientos (últimos 2000) |
-| Etiqueta | DYMO 30334 (57 × 32 mm): «SpeedLocker» y el número de 4 dígitos (0001 a 9999), sin QR |
+| Etiqueta | DYMO 30334 (57 × 32 mm): «SpeedLocker», el número de 4 dígitos (0001 a 9999) y un QR con la dirección de la ficha |
 | Tarjetas en Costos/Materiales | Una: SpeedLocker |
 
 ## Problemas frecuentes

@@ -6,7 +6,7 @@
     const { h, icon, api } = T;
     const $ = (id) => document.getElementById(id);
     const POR_PAG = 50;
-    const ACCIONES = [['RECIBIDA', 'Recibida'], ['PROGRAMADA', 'Programada'], ['EDITADA', 'Editada'], ['ELIMINADA', 'Eliminada'], ['MASA', 'Cambio en masa']];
+    const ACCIONES = [['RECIBIDA', 'Recibida'], ['PROGRAMADA', 'Programada'], ['FINALIZADA', 'Finalizada'], ['ENTREGADA', 'Entregada'], ['EDITADA', 'Editada'], ['ELIMINADA', 'Eliminada'], ['MASA', 'Cambio en masa']];
     const TXT = Object.fromEntries(ACCIONES);
     const st = { f: { accion: '', q: '', desde: '', hasta: '' }, pag: 0, items: [], total: 0, seq: 0 };
     let sec = null, ui = {}, viejo = false;
@@ -34,7 +34,7 @@
             ui.zona.replaceChildren(hayFiltros()
                 ? h('div', { class: 'c-vacio' }, icon('search'), h('b', null, 'Ningún movimiento coincide'), h('span', null, 'Cambia las fechas o la búsqueda, o quita los filtros.'),
                     h('button', { class: 'btn', type: 'button', onclick: limpiar }, icon('x'), 'Quitar filtros'))
-                : h('div', { class: 'c-vacio' }, icon('clock'), h('b', null, 'Todavía no hay movimientos'), h('span', null, 'Aquí queda cada placa recibida, programada, editada o eliminada.')));
+                : h('div', { class: 'c-vacio' }, icon('clock'), h('b', null, 'Todavía no hay movimientos'), h('span', null, 'Aquí queda cada placa recibida, programada, finalizada, entregada, editada o eliminada.')));
             return;
         }
         ui.zona.replaceChildren(h('div', { class: 'i-tabla m-tabla' }, h('table', { class: 'grid' },

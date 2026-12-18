@@ -232,9 +232,22 @@ _SPEEDLOCKER_REGEX = re.compile(r"^(?:PCB[\s_\-]*)?(?:SL|SPEED[\s_\-]*LOCKER)(?:
                                 re.I | re.A)
 
 
+# v1.4.144: el QR de la etiqueta DYMO es la dirección de la ficha (…/speedlocker?pcb=SL-V2-0024, con o sin esquema/host).
+_SPEEDLOCKER_URL_REGEX = re.compile(r"(?:^|/)speedlocker/?\?(?:[^#\s]*&)?pcb=([^&#\s]+)", re.I)
+
+
+def pcb_de_url_speedlocker(texto: Optional[str]) -> Optional[str]:
+    """Valor de `pcb` en la URL del QR de la etiqueta SpeedLocker; None si no es esa URL."""
+    from urllib.parse import unquote_plus
+    m = _SPEEDLOCKER_URL_REGEX.search((texto or "").strip())
+    return unquote_plus(m.group(1)).strip() if m else None
+
+
 def parse_speedlocker(texto: Optional[str]) -> Optional[Dict[str, str]]:
-    """QR de placa SpeedLocker → {version, serie, nombre:'SL-V2-0024'} o None. Sin versión en el QR = V2 (hardware V2.0)."""
+    """QR de placa SpeedLocker → {version, serie, nombre:'SL-V2-0024'} o None. Sin versión en el QR = V2 (hardware V2.0).
+    Acepta también la URL del QR de la etiqueta DYMO (…/speedlocker?pcb=SL-V2-0024)."""
     raw = (texto or "").strip()
+    raw = pcb_de_url_speedlocker(raw) or raw
     if parse_sigfox(raw) or parse_caiquen(raw):   # v1.4.33 Sigfox / v1.4.37 Caiquén: no son SpeedLocker
         return None
     m = _SPEEDLOCKER_REGEX.match(raw)

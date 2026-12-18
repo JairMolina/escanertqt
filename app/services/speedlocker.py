@@ -11,7 +11,9 @@ from app.database import db
 from app.database.inventario import normalizar_serie
 from app.database.models import VERSION_SPEEDLOCKER, parse_antijammer, parse_caiquen, parse_sigfox, parse_speedlocker, parse_tarjeta_code, parse_tpms
 
-ESTADOS = ("RECIBIDA", "PROGRAMADA", "FALLA", "BAJA")
+ESTADOS = ("RECIBIDA", "PROGRAMADA", "FINALIZADA", "ENTREGADA", "FALLA", "BAJA")
+# v1.4.144: salida. FINALIZADA = programada y soldada; ENTREGADA = llevada a almacén. Se avanza en orden (ver `_validar_salida`).
+DETALLE_SALIDA = {"FINALIZADA": "Soldada y terminada", "ENTREGADA": "Entregada a almacén"}
 ACCIONES_MASA = ("firmware", "version", "lote", "estado", "eliminar")
 SIN_FIRMWARE = "__sin"
 _AHORA = "datetime('now','localtime')"
@@ -46,6 +48,8 @@ _COLUMNAS_NUEVAS = {   # ALTER TABLE ADD COLUMN solo admite valores por omisión
     "estado": "TEXT NOT NULL DEFAULT 'RECIBIDA'",
     "nota": "TEXT NOT NULL DEFAULT ''",
     "programada_en": "TEXT",
+    "finalizada_en": "TEXT",   # v1.4.144
+    "entregada_en": "TEXT",
     "actualizado_en": "TEXT",
 }
 
@@ -152,6 +156,28 @@ def _nombre_ocupado(c: sqlite3.Connection, nombre: str, excluir: Iterable[int] =
     return c.execute(sql, (nombre, *excl)).fetchone() is not None
 
 
+def _validar_salida(fila: Dict[str, Any], nuevo: str) -> None:
+    """PROGRAMADA -> FINALIZADA -> ENTREGADA, sin saltos. Volver atrás (corregir un error) sí se permite."""
+    actual, nombre = fila["estado"], fila["nombre"]
+    if nuevo == "FINALIZADA":
+        if actual not in ("PROGRAMADA", "FINALIZADA", "ENTREGADA"):
+            raise Invalida(f"{nombre} está en {actual.lower()}: debe estar programada para poder finalizarla.")
+        if not fila["firmware"]:
+            raise Invalida(f"{nombre} no tiene firmware registrado: guárdalo en Programar antes de finalizarla.")
+    elif nuevo == "ENTREGADA" and actual not in ("FINALIZADA", "ENTREGADA"):
+        raise Invalida(f"{nombre} está en {actual.lower()}: debe estar finalizada para poder entregarla.")
+
+
+def _fechas_de_estado(nuevo: Optional[str]) -> str:
+    """Fechas que acompañan al cambio de estado: se pone la del paso y se borran las de los pasos posteriores.
+    FALLA y BAJA conservan las que hubiera."""
+    pon = lambda col: f", {col} = COALESCE({col}, {_AHORA})"   # noqa: E731
+    return {"RECIBIDA": ", finalizada_en = NULL, entregada_en = NULL",
+            "PROGRAMADA": pon("programada_en") + ", finalizada_en = NULL, entregada_en = NULL",
+            "FINALIZADA": pon("finalizada_en") + ", entregada_en = NULL",
+            "ENTREGADA": pon("entregada_en")}.get(nuevo or "", "")
+
+
 def _aplicar_firmware(c: sqlite3.Connection, fila: Dict[str, Any], firmware: Optional[str]) -> None:
     """Con firmware y RECIBIDA => PROGRAMADA; sin firmware y PROGRAMADA => RECIBIDA."""
     estado = fila["estado"]
@@ -163,6 +189,8 @@ def _aplicar_firmware(c: sqlite3.Connection, fila: Dict[str, Any], firmware: Opt
         c.execute(f"UPDATE speedlocker_pcb SET firmware = ?, programada_en = COALESCE(programada_en, {_AHORA}), "
                   f"actualizado_en = {_AHORA} WHERE id = ?", (firmware, fila["id"]))
         return
+    if estado in DETALLE_SALIDA:
+        raise Invalida(f"{fila['nombre']} está {estado.lower()}: regrésala a programada antes de quitarle el firmware.")
     if estado == "PROGRAMADA":
         c.execute(f"UPDATE speedlocker_pcb SET firmware = NULL, estado = 'RECIBIDA', programada_en = NULL, "
                   f"actualizado_en = {_AHORA} WHERE id = ?", (fila["id"],))
@@ -299,14 +327,21 @@ def editar(pcb_id: int, cambios: Dict[str, Any], operador: Optional[str] = None)
             if _nombre_ocupado(c, nombre, [pcb_id]):
                 raise Duplicada(f"{nombre} ya está registrada.")
             nuevo["nombre"] = nombre
+        avanza = nuevo.get("estado") in DETALLE_SALIDA and fila["estado"] != "ENTREGADA"
+        if "estado" in nuevo:
+            _validar_salida(fila, nuevo["estado"])
         sets = ", ".join(f"{k} = ?" for k in nuevo)
-        extra = ", programada_en = COALESCE(programada_en, " + _AHORA + ")" if nuevo.get("estado") == "PROGRAMADA" else ""
+        extra = _fechas_de_estado(nuevo.get("estado"))
         try:
             c.execute(f"UPDATE speedlocker_pcb SET {sets}{extra}, actualizado_en = {_AHORA} WHERE id = ?", (*nuevo.values(), pcb_id))
         except sqlite3.IntegrityError:
             raise Duplicada(f"{nuevo.get('nombre', fila['nombre'])} ya está registrada.")
-        detalle = "; ".join(f"{k}: {fila[k]!s} -> {v}" for k, v in nuevo.items() if k != "nombre")
-        _evento(c, pcb_id, nuevo.get("nombre", fila["nombre"]), "EDITADA", detalle, operador)
+        detalle = "; ".join(f"{k}: {fila[k]!s} -> {v}" for k, v in nuevo.items() if k != "nombre" and not (avanza and k == "estado"))
+        nombre = nuevo.get("nombre", fila["nombre"])
+        if avanza:
+            _evento(c, pcb_id, nombre, nuevo["estado"], DETALLE_SALIDA[nuevo["estado"]], operador)
+        if detalle:
+            _evento(c, pcb_id, nombre, "EDITADA", detalle, operador)
         return _fila(c, pcb_id)
 
 
@@ -356,8 +391,16 @@ def masa(ids: List[int], accion: str, valor: Optional[str] = None, operador: Opt
                 elif accion == "lote":
                     c.execute(f"UPDATE speedlocker_pcb SET lote = ?, actualizado_en = {_AHORA} WHERE id = ?", (valor, f["id"]))
                 elif accion == "estado":
-                    extra = f", programada_en = COALESCE(programada_en, {_AHORA})" if valor == "PROGRAMADA" else ""
-                    c.execute(f"UPDATE speedlocker_pcb SET estado = ?{extra}, actualizado_en = {_AHORA} WHERE id = ?", (valor, f["id"]))
+                    if valor in DETALLE_SALIDA:
+                        if f["estado"] == valor:
+                            continue   # ya estaba: sin evento repetido
+                        if f["estado"] == "ENTREGADA":   # en masa no se regresa sin querer una placa ya entregada
+                            raise Invalida(f"{f['nombre']} ya fue entregada. Quítala de la selección o corrígela con Editar.")
+                        _validar_salida(f, valor)
+                    c.execute(f"UPDATE speedlocker_pcb SET estado = ?{_fechas_de_estado(valor)}, actualizado_en = {_AHORA} WHERE id = ?", (valor, f["id"]))
+                    if valor in DETALLE_SALIDA:
+                        _evento(c, f["id"], f["nombre"], valor, DETALLE_SALIDA[valor], operador)
+                        continue
                 else:
                     c.execute("DELETE FROM speedlocker_pcb WHERE id = ?", (f["id"],))
                 nombre = nombre_canonico(valor, f["serie"]) if accion == "version" else f["nombre"]
@@ -445,6 +488,7 @@ def lotes() -> Dict[str, Any]:
         items = [dict(r) for r in c.execute(
             "SELECT lote, COUNT(*) AS placas, "
             "SUM(estado = 'RECIBIDA') AS recibidas, SUM(estado = 'PROGRAMADA') AS programadas, "
+            "SUM(estado = 'FINALIZADA') AS finalizadas, SUM(estado = 'ENTREGADA') AS entregadas, "
             "SUM(estado = 'FALLA') AS falla, SUM(estado = 'BAJA') AS baja, "
             "MIN(recibida_en) AS primera, MAX(recibida_en) AS ultima "
             "FROM speedlocker_pcb GROUP BY lote ORDER BY MAX(recibida_en) DESC")]
@@ -465,7 +509,8 @@ def renombrar_lote(de: str, a: str, operador: Optional[str] = None) -> Dict[str,
 
 
 COLUMNAS_XLSX = [("Nombre", 18), ("Hardware", 10), ("Serie", 8), ("Firmware", 16), ("Estado", 12), ("Lote", 20),
-                 ("Nota", 30), ("Operador", 26), ("Recibida", 20), ("Programada", 20)]
+                 ("Nota", 30), ("Operador", 26), ("Recibida", 20), ("Programada", 20),
+                 ("Finalizada", 20), ("Entregada", 20)]
 COLUMNAS_MOV = [("Fecha", 20), ("Placa", 18), ("Acción", 12), ("Detalle", 40), ("Operador", 26)]
 
 
@@ -483,7 +528,8 @@ def exportar_xlsx(q: Optional[str] = None, estado: Optional[str] = None, version
     ws = wb.active
     ws.title = "Placas"
     hojas = [(ws, COLUMNAS_XLSX, [[p["nombre"], f"V{p['version']}", p["serie"], p["firmware"] or "", p["estado"], p["lote"],
-                                  p["nota"], p["operador"] or "", p["recibida_en"], p["programada_en"] or ""] for p in placas]),
+                                  p["nota"], p["operador"] or "", p["recibida_en"], p["programada_en"] or "",
+                                  p["finalizada_en"] or "", p["entregada_en"] or ""] for p in placas]),
              (wb.create_sheet("Movimientos"), COLUMNAS_MOV,
               [[e["creado_en"], e["nombre"], e["accion"], e["detalle"], e["operador"] or ""] for e in movs])]
     for hoja, columnas, filas in hojas:

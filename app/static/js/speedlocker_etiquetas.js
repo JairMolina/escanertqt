@@ -1,5 +1,5 @@
-/* speedlocker_etiquetas.js - Etiquetas DYMO de SpeedLocker (consola SpeedLocker): cada etiqueta 57x32 mm lleva solo «SpeedLocker» y el
- * número de 4 dígitos de la placa (sin QR). Se elige por número/código, rango o lote; vista previa e impresión por DYMO compartida
+/* speedlocker_etiquetas.js - Etiquetas DYMO de SpeedLocker (consola SpeedLocker): cada etiqueta 57x32 mm lleva «SpeedLocker», el
+ * número de 4 dígitos de la placa y (v1.4.144) un QR que abre su ficha, donde se ve el firmware actual. Se elige por número/código, rango o lote; vista previa e impresión por DYMO compartida
  * (cola de la Raspberry, con seguimiento), DYMO Connect local o diálogo del navegador.
  * API: GET /api/speedlocker/etiquetas/estado · /vista?numeros= · /{numero}/xml · /trabajos?ids= · POST /imprimir {numeros, copias}
  *      GET /api/speedlocker/pcb?q=&lote=&limit= (sugerencias y lote) */
@@ -37,7 +37,8 @@
     // ------------------------------------------------------------------ números
     /** Texto → número de 4 dígitos. «24», «0024», «SL-0024», «SL-V2-0024». */
     function numeroDe(texto) {
-        const t = String(texto || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 300);
+        let t = String(texto || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 300);
+        if (T.pcbSpeedlocker) t = T.pcbSpeedlocker(t);   // QR de otra etiqueta
         if (!t) return { error: 'Escribe o escanea un número.' };
         if (/^[0-9]+$/.test(t)) {
             if (t.length > 4) return { error: `${t} tiene más de 4 dígitos.` };
@@ -304,7 +305,7 @@
             ui.lote = h('select', { class: 'input', id: 'etLote' });
             ui.bLote = h('button', { class: 'btn', type: 'button', onclick: agregaLote }, icon('layers'), 'Agregar lote');
             ui.cuenta = h('p', { class: 'et-cuenta', role: 'status', 'aria-live': 'polite' });
-            ui.vacio = h('p', { class: 'et-vacio' }, 'Escribe un número y pulsa Enter, agrega un rango o un lote completo, o escanea la placa. Cada etiqueta lleva solo «SpeedLocker» y su número.');
+            ui.vacio = h('p', { class: 'et-vacio' }, 'Escribe un número y pulsa Enter, agrega un rango o un lote completo, o escanea la placa. Cada etiqueta lleva «SpeedLocker», su número y un QR.');
             ui.grilla = h('div', { class: 'et-grilla' });
             ui.reint = h('button', { class: 'btn', type: 'button', hidden: true, onclick: reintentaVista }, icon('refresh'), 'Reintentar vista previa');
             ui.via = h('select', { class: 'input', id: 'etVia' },
@@ -321,7 +322,7 @@
                 h('div', { class: 'field et-f-cop' }, h('label', { for: 'etCop' }, 'Copias (1 a ' + MAX_COP + ')'), ui.copias),
                 ui.bImp);
             $('etCuerpo').replaceChildren(h('div', { class: 'et-caja' },
-                h('p', { class: 'x-intro' }, 'Etiqueta DYMO 30334 (57 x 32 mm): solo dice «SpeedLocker» y el número de la placa, sin QR.'),
+                h('p', { class: 'x-intro' }, 'Etiqueta DYMO 30334 (57 x 32 mm): «SpeedLocker», el número de la placa y un QR que abre su ficha con el firmware que trae.'),
                 h('div', { class: 'et-elige' },
                     h('div', { class: 'field et-f-q' }, h('label', { for: 'etQ' }, 'Número o código'), h('div', { class: 'et-fila' }, h('div', { class: 'et-q' }, ui.q, ui.sug), ui.bAgregar)),
                     h('div', { class: 'field' }, h('span', { class: 'et-lbl' }, 'Rango de números'),

@@ -49,6 +49,22 @@ main:focus, .vista h1:focus { outline: none; }
 .historial .meta.mono { font-family: var(--font-mono); }
 @media (max-width: 420px) { .p-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+/* ---------- Salida (v1.4.144) ---------- */
+.s-pasos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.s-pasos legend { padding: 0; margin-bottom: 8px; font-weight: 600; font-size: 15px; }
+.s-paso { height: 100%; box-sizing: border-box; }
+.s-paso span { min-width: 0; }
+.s-cola { margin-top: 4px; }
+.s-cola b { color: var(--text); font-size: 18px; font-variant-numeric: tabular-nums; }
+#v-salida .p-buscar { display: flex; flex-direction: column; gap: 12px; }
+#v-salida .p-buscar .btn { min-height: 52px; }
+.s-aviso { padding: 12px 14px; border: 1px solid var(--line-2); border-left-width: 4px; border-radius: var(--tp-rad); background: var(--surface); }
+.s-aviso[data-k="ok"] { border-left-color: var(--ok); }
+.s-aviso[data-k="warn"] { border-left-color: var(--warn); }
+.s-aviso[data-k="bad"] { border-left-color: var(--bad); }
+#v-salida .lista li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+@media (max-width: 420px) { .s-pasos { grid-template-columns: minmax(0, 1fr); } }
+
 /* ---------- Consultar ---------- */
 .c-res { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .c-vacio { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line-2); border-radius: 10px; font-size: 15px; line-height: 1.4; }
@@ -57,6 +73,8 @@ main:focus, .vista h1:focus { outline: none; }
 .c-vacio .btn { margin-top: 6px; }
 .c-ficha { display: flex; flex-direction: column; gap: 16px; padding: 18px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; border-left: 4px solid var(--line-2); }
 .c-ficha[data-estado="PROGRAMADA"] { border-left-color: var(--ok); }
+.c-ficha[data-estado="FINALIZADA"] { border-left-color: var(--final); }
+.c-ficha[data-estado="ENTREGADA"] { border-left-color: var(--ok); }
 .c-ficha[data-estado="RECIBIDA"] { border-left-color: var(--accent); }
 .c-ficha[data-estado="FALLA"] { border-left-color: var(--bad); }
 .c-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }

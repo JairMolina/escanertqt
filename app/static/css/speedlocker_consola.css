@@ -45,14 +45,15 @@
 
 /* ---------- Dashboard ---------- */
 .d-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-@media (min-width: 768px) { .d-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 1200px) { .d-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (min-width: 768px) { .d-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .d-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 96px; padding: 14px; box-sizing: border-box; text-align: left;
           background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--line-2); border-radius: var(--tp-rad); color: var(--text); font: inherit; }
 button.d-tile { cursor: pointer; }
 button.d-tile:hover { border-color: var(--line-2); background: var(--surface-2); }
 .d-tile[data-k="hoy"] { border-top-color: var(--accent); }
 .d-tile[data-k="PROGRAMADA"] { border-top-color: var(--ok); }
+.d-tile[data-k="FINALIZADA"] { border-top-color: var(--final); }
+.d-tile[data-k="ENTREGADA"] { border-top-color: var(--ok); }
 .d-tile[data-k="FALLA"] { border-top-color: var(--bad); }
 .d-tile[data-k="RECIBIDA"] { border-top-color: var(--warn); }
 .d-t-n { font-size: 32px; line-height: 1.05; font-weight: 600; font-variant-numeric: tabular-nums slashed-zero; }
@@ -60,7 +61,7 @@ button.d-tile:hover { border-color: var(--line-2); background: var(--surface-2);
 .d-t-l { font-size: 15px; font-weight: 600; color: var(--muted); }
 .d-t-a { font-size: 13px; color: var(--faint); }
 
-.d-rejilla { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.d-rejilla { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 14px; }
 @media (min-width: 1024px) { .d-rejilla { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; } }
 .d-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 .d-panel h2 { margin: 0; font-size: 18px; }
@@ -114,6 +115,8 @@ button.d-tile:hover { border-color: var(--line-2); background: var(--surface-2);
 .l-barra { display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--surface-2); }
 .l-seg { flex-basis: 0; min-width: 4px; }
 .l-seg.p, .l-sw.p { background: var(--ok); }
+.l-seg.z, .l-sw.z { background: var(--final); }
+.l-seg.e, .l-sw.e { background: repeating-linear-gradient(45deg, var(--ok) 0 3px, var(--surface) 3px 5px); }
 .l-seg.r, .l-sw.r { background: var(--accent); }
 .l-seg.f, .l-sw.f { background: var(--bad); }
 .l-seg.b, .l-sw.b { background: var(--line-2); }

@@ -7,7 +7,7 @@
     const { h, icon, api } = T;
     const $ = (id) => document.getElementById(id);
     const n = (v) => Number(v || 0).toLocaleString('es-MX');
-    const PARTES = [['programadas', 'Programadas', 'p'], ['recibidas', 'Sin programar', 'r'], ['falla', 'Falla', 'f'], ['baja', 'Baja', 'b']];
+    const PARTES = [['programadas', 'Programadas', 'p'], ['finalizadas', 'Finalizadas', 'z'], ['entregadas', 'Entregadas', 'e'], ['recibidas', 'Sin programar', 'r'], ['falla', 'Falla', 'f'], ['baja', 'Baja', 'b']];
     let sec = null, cuerpo = null, viejo = false, seq = 0;
 
     function tarjeta(l) {

@@ -48,11 +48,12 @@
             <a href="#dashboard" data-tab="dashboard" data-mas><i class="svg-slot" data-i="dash"></i><span>Dashboard</span></a>
             <a href="#recibir" data-tab="recibir"><i class="svg-slot" data-i="recibir"></i><span>Recibir</span></a>
             <a href="#programar" data-tab="programar"><i class="svg-slot" data-i="programar"></i><span>Programar</span></a>
+            <a href="#salida" data-tab="salida"><i class="svg-slot" data-i="salida"></i><span>Salida</span></a>
             <a href="#consultar" data-tab="consultar"><i class="svg-slot" data-i="consultar"></i><span>Consultar</span></a>
         </div>
         <div class="grupo">
             <p class="grupo-t" aria-hidden="true">Gestión</p>
-            <a href="#inventario" data-tab="inventario"><i class="svg-slot" data-i="list"></i><span>Inventario</span></a>
+            <a href="#inventario" data-tab="inventario" data-mas><i class="svg-slot" data-i="list"></i><span>Inventario</span></a>
             <a href="#lotes" data-tab="lotes" data-mas><i class="svg-slot" data-i="layers"></i><span>Lotes</span></a>
             <a href="#movimientos" data-tab="movimientos" data-mas><i class="svg-slot" data-i="clock"></i><span>Movimientos</span></a>
             <a href="#materiales" data-tab="materiales" data-mas><i class="svg-slot" data-i="box"></i><span>Materiales</span></a>
@@ -115,7 +116,7 @@
                             <input class="input mono" id="manCod" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="300" enterkeyhint="done" aria-describedby="manAyuda">
                             <button class="btn" type="submit" id="bManual">Añadir</button>
                         </div>
-                        <p class="ayuda" id="manAyuda">Si el QR está dañado, teclea la serie impresa (ej. 0004, se toma como SpeedLocker V1) o el código completo, o usa un lector USB con este campo enfocado.</p>
+                        <p class="ayuda" id="manAyuda">Si el QR está dañado, teclea la serie impresa (ej. 0004, se toma como SpeedLocker V2) o el código completo, o usa un lector USB con este campo enfocado.</p>
                     </div>
                 </form>
 
@@ -136,6 +137,14 @@
             <p class="solo-lectura" hidden>Tu rol es de consulta: no puedes guardar firmware ni marcar fallas. Usa Consultar para ver cada placa.</p>
             <div class="cam-slot" data-escribe></div>
             <div class="lado" id="pLado" data-escribe></div>
+        </section>
+
+        <!-- ============================================================ SALIDA (v1.4.144) -->
+        <section class="vista pag" id="v-salida" data-vista="salida" aria-labelledby="tSalida" hidden>
+            <h1 class="sr-only" id="tSalida" tabindex="-1">Salida de placas SpeedLocker</h1>
+            <p class="solo-lectura" hidden>Tu rol es de consulta: no puedes finalizar ni entregar placas. Usa Consultar para ver cada placa.</p>
+            <div class="cam-slot" data-escribe></div>
+            <div class="lado" id="sLado" data-escribe></div>
         </section>
 
         <!-- ============================================================ CONSULTAR -->
@@ -233,6 +242,7 @@
 <script src="/static/js/speedlocker.js?v=1"></script>
 <script src="/static/js/speedlocker_recibir.js?v=1"></script>
 <script src="/static/js/speedlocker_programar.js?v=1"></script>
+<script src="/static/js/speedlocker_salida.js?v=1"></script>
 <script src="/static/js/speedlocker_consultar.js?v=1"></script>
 <script src="/static/js/speedlocker_inventario.js?v=1"></script>
 <script src="/static/js/speedlocker_dashboard.js?v=1"></script>

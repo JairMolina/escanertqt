@@ -92,6 +92,59 @@ class TestSpeedlocker(unittest.TestCase):
         self.assertEqual(self.c.patch(f"/api/speedlocker/pcb/{ids[0]}", json={"nota": "ok"}).json()["pcb"]["nota"], "ok")
         self.assertEqual(self.c.delete(f"/api/speedlocker/pcb/{ids[1]}").json(), {"ok": True})
 
+    def test_salida_programada_finalizada_entregada(self):
+        p = self._manual("701", lote="L-sl-sal")
+        url = f"/api/speedlocker/pcb/{p['id']}"
+        poner = lambda e: self.c.patch(url, json={"estado": e})   # noqa: E731
+        self.assertEqual((poner("FINALIZADA").status_code, poner("ENTREGADA").status_code), (422, 422))   # recibida: no se salta pasos
+        self.c.put(url + "/firmware", json={"firmware": "sl-1.0"})
+        r = poner("ENTREGADA")
+        self.assertEqual(r.status_code, 422)
+        self.assertIn("finalizada", r.json()["detail"])
+        r = poner("FINALIZADA").json()["pcb"]
+        self.assertEqual((r["estado"], r["firmware"], r["entregada_en"]), ("FINALIZADA", "sl-1.0", None))
+        self.assertTrue(r["finalizada_en"])
+        self.assertEqual(self.c.put(url + "/firmware", json={"firmware": None}).status_code, 422)   # terminada siempre con firmware
+        r = poner("ENTREGADA").json()["pcb"]
+        self.assertTrue(r["finalizada_en"] and r["entregada_en"])
+        self.assertEqual(poner("ENTREGADA").status_code, 200)   # repetir no cambia nada ni duplica el evento
+        evs = self.c.get("/api/speedlocker/pcb/por-codigo", params={"codigo": "701"}).json()["eventos"]
+        self.assertEqual([e["accion"] for e in evs], ["ENTREGADA", "FINALIZADA", "PROGRAMADA", "RECIBIDA"])
+        self.assertIn("almacén", evs[0]["detalle"])
+        lote = next(x for x in self.c.get("/api/speedlocker/lotes").json()["items"] if x["lote"] == "L-sl-sal")
+        self.assertEqual((lote["entregadas"], lote["finalizadas"], lote["programadas"]), (1, 0, 0))
+        self.assertGreaterEqual(self.c.get("/api/speedlocker/resumen").json()["por_estado"]["ENTREGADA"], 1)
+        # corregir hacia atrás borra las fechas posteriores y conserva la de programación
+        r = poner("FINALIZADA").json()["pcb"]
+        self.assertEqual((r["estado"], r["entregada_en"]), ("FINALIZADA", None))
+        r = poner("PROGRAMADA").json()["pcb"]
+        self.assertTrue(r["programada_en"] and not r["finalizada_en"])
+        self.assertEqual(poner("FALLA").status_code, 200)
+        self.assertEqual(poner("FINALIZADA").status_code, 422)   # con falla no avanza
+        import io
+        from openpyxl import load_workbook
+        x = self.c.get("/api/speedlocker/exportar", params={"lote": "L-sl-sal"}).content
+        self.assertEqual([c.value for c in next(load_workbook(io.BytesIO(x))["Placas"].iter_rows())][-2:], ["Finalizada", "Entregada"])
+
+    def test_salida_en_masa_todo_o_nada(self):
+        ps = [self._manual(s, lote="L-sl-sal2") for s in ("711", "712")]
+        ids = [p["id"] for p in ps]
+        masa = lambda accion, valor, i=ids: self.c.post("/api/speedlocker/pcb/masa", json={"ids": i, "accion": accion, "valor": valor})   # noqa: E731
+        estados = lambda: {x["estado"] for x in self.c.get("/api/speedlocker/pcb", params={"lote": "L-sl-sal2"}).json()["items"]}   # noqa: E731
+        masa("firmware", "sl-2.0", ids[:1])
+        self.assertEqual(masa("estado", "FINALIZADA").status_code, 422)   # la 712 no está programada: no cambia ninguna
+        self.assertEqual(estados(), {"PROGRAMADA", "RECIBIDA"})
+        masa("firmware", "sl-2.0")
+        self.assertEqual(masa("estado", "FINALIZADA").json()["afectadas"], 2)
+        masa("estado", "ENTREGADA", ids[:1])
+        r = masa("estado", "FINALIZADA")                                  # no regresa una entregada por accidente
+        self.assertEqual(r.status_code, 422)
+        self.assertIn("ya fue entregada", r.json()["detail"])
+        self.assertEqual(masa("estado", "ENTREGADA").status_code, 200)
+        self.assertEqual(estados(), {"ENTREGADA"})
+        evs = self.c.get("/api/speedlocker/eventos", params={"accion": "ENTREGADA", "q": "SL-V2-071"}).json()
+        self.assertEqual(evs["total"], 2)                                 # una por placa, sin repetir
+
     def test_resumen_eventos_lotes_y_exportar(self):
         self._manual("501", lote="L-sl-res")
         r = self.c.get("/api/speedlocker/resumen").json()

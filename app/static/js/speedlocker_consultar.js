@@ -5,7 +5,7 @@
     'use strict';
     const T = window.TQT, P = window.SL;
     const { h, icon } = T;
-    const ACCION = { RECIBIDA: 'Recibida', PROGRAMADA: 'Programada', EDITADA: 'Editada', ELIMINADA: 'Eliminada', MASA: 'Cambio en masa' };
+    const ACCION = { RECIBIDA: 'Recibida', PROGRAMADA: 'Programada', FINALIZADA: 'Finalizada', ENTREGADA: 'Entregada', EDITADA: 'Editada', ELIMINADA: 'Eliminada', MASA: 'Cambio en masa' };
     let sec = null, ui = {}, ultimo = '', seq = 0;
 
     function inicial() {
@@ -41,6 +41,20 @@
 
     function dato(t, v, mono) { return h('div', null, h('dt', null, t), h('dd', { class: mono ? 'mono' : null }, v == null || v === '' ? '—' : v)); }
 
+    /** v1.4.144: botón del siguiente paso de salida (finalizar o entregar); null si la placa no está en ese punto. */
+    function pasoSiguiente(p) {
+        const destino = { PROGRAMADA: 'FINALIZADA', FINALIZADA: 'ENTREGADA' }[p.estado];
+        if (!destino || !P.salida) return null;
+        const def = P.salida.PASOS[destino];
+        const b = h('button', { class: 'btn btn-primary', type: 'button', onclick: async () => {
+            b.disabled = true;
+            const r = await P.salida.marcar(p, destino);
+            if (!r.ok) { b.disabled = false; P.sonar.mal(); T.toast(r.error || 'No se pudo guardar. Inténtalo otra vez.', { kind: 'bad' }); return; }
+            T.toast(`${p.nombre} ${def.hecho}`, { kind: 'ok' }); P.cambio(); buscar(p.nombre);
+        } }, icon(destino === 'ENTREGADA' ? 'salida' : 'check'), destino === 'ENTREGADA' ? 'Entregar a almacén' : 'Marcar finalizada');
+        return b;
+    }
+
     function ficha(p, eventos) {
         const evs = eventos.slice().sort((a, b) => String(b.creado_en || '').localeCompare(String(a.creado_en || '')));
         ui.res.replaceChildren(
@@ -55,11 +69,13 @@
                     dato('Lote', p.lote),
                     dato('Recibida', P.fecha(p.recibida_en)),
                     dato('Programada', p.programada_en ? P.fecha(p.programada_en) : 'Aún no'),
+                    dato('Finalizada', p.finalizada_en ? P.fecha(p.finalizada_en) : 'Aún no'),
+                    dato('Entregada a almacén', p.entregada_en ? P.fecha(p.entregada_en) : 'Aún no'),
                     dato('Última actualización', P.fecha(p.actualizado_en)),
                     dato('Operador', p.operador),
                     p.nota ? dato('Nota', p.nota) : null,
                     dato('Código leído', p.codigo_qr, true)),
-                P.soloLectura() ? null : h('div', { class: 'c-acc' },
+                P.soloLectura() ? null : h('div', { class: 'c-acc' }, pasoSiguiente(p),
                     h('button', { class: 'btn', type: 'button', onclick: () => P.abrir('programar', p.nombre) }, icon('programar'), 'Programar esta placa'))),
             h('section', { class: 'c-hist', 'aria-labelledby': 'cHistT' },
                 h('h2', { id: 'cHistT' }, 'Historial'),
@@ -82,7 +98,7 @@
                 buscar(ui.cod.value);
             } }, h('div', { class: 'field' }, h('label', { for: 'cCod' }, 'Placa'),
                 h('div', { class: 'man-fila' }, ui.cod, h('button', { class: 'btn', type: 'submit' }, icon('search'), 'Consultar')),
-                h('p', { class: 'ayuda', id: 'cCodAy' }, 'QR, nombre (SL-V2-0004) o solo la serie.')));
+                h('p', { class: 'ayuda', id: 'cCodAy' }, 'QR de la placa o de su etiqueta, nombre (SL-V2-0004) o solo la serie.')));
             el.querySelector('#cLado').replaceChildren(f, ui.res);
             inicial();
             document.addEventListener('speedlocker:cambio', () => { if (sec.hidden && ultimo && ui.res.querySelector('.c-ficha')) ui.stale = true; });   // se refresca al volver

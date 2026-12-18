@@ -1,5 +1,17 @@
 # Estado de Codex: TQT-Web
 
+## 2026-12-18 — 1.4.144, SpeedLocker: salida a almacén y QR en la etiqueta (sin desplegar en producción)
+
+Rama `speedlocker-salida-qr-1.4.144`, base `e13cc64` (main 1.4.143). Commit de referencia: el que lleva el título `v1.4.144`.
+
+Decisión del titular: las placas se programan, se sueldan y se entregan. Estados PROGRAMADA → FINALIZADA (soldada) → ENTREGADA (en almacén), en orden y validados en `app/services/speedlocker.py` (`_validar_salida`, `_fechas_de_estado`; columnas `finalizada_en` y `entregada_en`, se agregan solas). Pestaña `#salida` (`speedlocker_salida.js`). El consumo de Materiales sigue contando al programar.
+
+La etiqueta DYMO lleva un QR con `<TQT_PUBLIC_URL>/speedlocker?pcb=SL-V2-0024`: abre la ficha con el firmware actual (pide sesión). El firmware no va escrito en el QR porque quedaría viejo al reprogramar. `models.parse_speedlocker` y `T.pcbSpeedlocker` aceptan esa dirección.
+
+Evidencia: Chrome con base aislada, 34 comprobaciones OK (salida, QR dibujado y decodificado, entrada sin sesión, consultor, 375 px) y regresión de etiquetas 61 de 62 (la restante exigía «sin QR»). Suite completa: 1310 pruebas con 2 sin pasar, ajenas al cambio: `test_concurrency` test_02 (latencia 588 ms, límite 500; a solas pasa 3 de 3) y `test_concurrencia_misma_mac` (intermitente: la prueba arranca la aplicación 4 veces a la vez y `db._asegurar_columnas` choca con «trigger trg_pcb_anula_aprobada already exists»; ese código es anterior). Después de la suite solo cambió la posición del aviso en Salida y un margen del Dashboard.
+
+Pendiente: imprimir en papel y leer el QR con un celular; desplegar 1.4.142 a 1.4.144 cuando se pida; hacer segura la creación de ese disparador si algún día arranca más de un proceso.
+
 ## 2026-12-18 — 1.4.143, etiquetas DYMO de SpeedLocker (sin desplegar en producción)
 
 Rama `speedlocker-etiquetas-1.4.143`, base `9eef0e2` (main 1.4.142). Commit de referencia: el que lleva el título `v1.4.143`.

@@ -1,7 +1,9 @@
 import _aislamiento as iso  # noqa
-"""Etiquetas DYMO del módulo SpeedLocker (v1.4.143): solo «SpeedLocker» y el número de 4 dígitos."""
+"""Etiquetas DYMO del módulo SpeedLocker (v1.4.143): «SpeedLocker» y el número de 4 dígitos; v1.4.144: QR a la ficha."""
+import os
 import re
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
 from app.database import db
@@ -49,12 +51,13 @@ class TestSpeedlockerEtiqueta(unittest.TestCase):
 
     def test_numero_de(self):
         for ent, esp in (("24", "0024"), ("0024", "0024"), (" 7 ", "0007"), ("9999", "9999"), ("SL-0024", "0024"),
-                         ("SL-V2-0024", "0024"), ("sl_0024", "0024")):
+                         ("SL-V2-0024", "0024"), ("sl_0024", "0024"),
+                         ("https://inventariotqt.site/speedlocker?pcb=SL-V2-0024", "0024")):
             self.assertEqual(etq.numero_de(ent), esp, ent)
         for mal in ("0", "0000", "10000", "", "  ", "abc", "SJ-0024", "TQT-R3-V1-0024", "٢٤", "２４", "1.5", "-3", "24 25", None, 24):
             self.assertIsNone(etq.numero_de(mal), repr(mal))
 
-    def test_svg_solo_dos_textos_en_zona_segura(self):
+    def test_svg_qr_y_dos_textos_en_zona_segura(self):
         s = etq.svg("0024", "30334")
         raiz = ET.fromstring(s)   # bien formado
         self.assertEqual((raiz.get("width"), raiz.get("height")), ("57mm", "32mm"))
@@ -62,15 +65,19 @@ class TestSpeedlockerEtiqueta(unittest.TestCase):
         self.assertEqual(textos, ["SpeedLocker", "0024"])
         for ausente in ("path", "line", "circle", "image"):
             self.assertEqual(len(list(raiz.iter(SVGNS + ausente))), 0)
-        self.assertEqual(len(list(raiz.iter(SVGNS + "rect"))), 1)   # solo el fondo: sin marco, QR ni línea
+        self.assertEqual(len(list(raiz.iter(SVGNS + "rect"))), 1 + sum(map(sum, ds.matriz_qr(etq.texto_qr("0024")))))   # fondo + QR
         self.assertNotIn("stroke", s)
-        f, lineas = etq.diseno("0024", "30334")
+        largo = "https://inventariotqt.site/speedlocker?pcb=SL-V2-0024"
+        f, qr, ppm, lineas = etq.diseno("0024", largo, "30334")
         m = ds.MARGEN_SEGURO_MM
         unidad = ds.FUENTE_AVANCE_EM * ds.PT_A_MM
         (_t1, c1, pt1, b1), (_t2, c2, pt2, b2) = lineas
         self.assertTrue(b1 and b2)
         self.assertGreater(pt2, pt1 * 1.2)                 # el número, claramente más grande
-        self.assertGreater(len("SpeedLocker") * pt1 * unidad, 0.9 * (f.ancho_mm - 2 * m))   # título casi al ancho útil
+        self.assertGreaterEqual(pt1, etq.TITULO_MIN_PT)    # título legible
+        self.assertGreaterEqual(ppm / ds.DOTS_PER_MM, 0.5)  # módulos de al menos medio milímetro: lo lee cualquier celular
+        self.assertTrue(qr.x >= m - 1e-6 and qr.y >= m - 1e-6 and qr.y + qr.h <= f.alto_mm - m + 1e-6)
+        self.assertLess(qr.derecha, c1.x)                  # QR y textos sin traslape
         for (t, c, pt, _b) in lineas:
             self.assertGreaterEqual(c.x, m - 1e-6)
             self.assertGreaterEqual(c.y, m - 1e-6)
@@ -86,8 +93,8 @@ class TestSpeedlockerEtiqueta(unittest.TestCase):
         raiz = ET.fromstring(x.split("?>", 1)[1])
         self.assertEqual([t.text for t in raiz.iter("Text")], ["SpeedLocker", "0024"])
         self.assertEqual(len(re.findall("<TextObject>", x)), 2)
-        for ausente in ("BarcodeObject", "ImageObject", "QRCode", "V2"):
-            self.assertNotIn(ausente, x)
+        self.assertEqual([d.text for d in raiz.iter("DataString")], [etq.texto_qr("0024")])
+        self.assertNotIn("ImageObject", x)
         r = self.c.get(f"{API}/0024/xml")
         self.assertEqual(r.status_code, 200, r.text)
         self.assertIn("application/xml", r.headers["content-type"])
@@ -96,6 +103,25 @@ class TestSpeedlockerEtiqueta(unittest.TestCase):
         self.assertIn("<Text>0024</Text>", self.c.get(f"{API}/SL-V2-0024/xml").text)
         for malo in ("0000", "abc", "10000"):
             self.assertEqual(self.c.get(f"{API}/{malo}/xml").status_code, 422, malo)
+
+    def test_qr_lleva_a_la_placa_registrada(self):
+        with mock.patch.dict(os.environ, {"TQT_PUBLIC_URL": "https://inventariotqt.site/"}):
+            self.assertEqual(etq.texto_qr("0931"), "https://inventariotqt.site/speedlocker?pcb=SL-V2-0931")   # sin registrar: V2
+            for ver in ("3", "2"):
+                p = self.c.post("/api/speedlocker/pcb/manual", json={"version": ver, "serie": "0931"}).json()["pcb"]
+                self.addCleanup(self.c.delete, f"/api/speedlocker/pcb/{p['id']}")
+                self.assertTrue(etq.texto_qr("0931").endswith(f"=SL-V{ver}-0931"))   # la registrada; con V2 y V3, la V2
+            url = etq.texto_qr("0931")
+        with mock.patch.dict(os.environ, {"TQT_PUBLIC_URL": ""}):
+            self.assertEqual(etq.texto_qr("0931"), "SL-V2-0931")
+        # leer la etiqueta devuelve el firmware actual, también tras reprogramar
+        for fw in ("sl-1.0", "sl-1.1"):
+            self.c.put(f"/api/speedlocker/pcb/{p['id']}/firmware", json={"firmware": fw})
+            r = self.c.get("/api/speedlocker/pcb/por-codigo", params={"codigo": url})
+            self.assertEqual((r.status_code, r.json()["pcb"]["firmware"]), (200, fw), r.text)
+        self.assertEqual(self.c.post("/api/speedlocker/escanear", json={"codigo": url}).json()["resultado"], "REPETIDA")
+        for otro in ("/api/pcb/escanear", "/api/tpms/escanear", "/api/antijammer/escanear"):
+            self.assertIn("SpeedLocker", self.c.post(otro, json={"codigo": url}).json()["mensaje"], otro)
 
     def test_vista(self):
         r = self.c.get(f"{API}/vista", params={"numeros": "0024,25,0024,SL-V2-0030,xx,0000"})

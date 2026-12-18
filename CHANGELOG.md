@@ -1,5 +1,13 @@
 # Historial de versiones — Escáner TQT
 
+## 1.4.144 — 2026-12-18 · SpeedLocker: salida a almacén y QR en las etiquetas
+
+- Estados nuevos **Finalizada** (programada y soldada) y **Entregada** (en almacén). Van en orden: Programada → Finalizada → Entregada; si falta un paso, la aplicación dice cuál. Se puede regresar una placa para corregir un error.
+- Pestaña **Salida**: se elige «Finalizar» o «Entregar a almacén» y cada placa escaneada queda marcada. También hay un botón en la ficha de Consultar y en los cambios en masa de Inventario.
+- Las fechas de finalizada y entregada se ven en la ficha y en el Excel; los conteos, en Dashboard y Lotes; cada paso, en Movimientos.
+- La etiqueta DYMO lleva un **QR** que abre la ficha de la placa, con el firmware que trae en ese momento. Ese QR también sirve para leer la placa en Recibir, Programar, Salida y Consultar.
+- En el celular, «Salida» ocupa el lugar de «Inventario» en la barra; Inventario está en «Más».
+
 ## 1.4.143 — 2026-12-18 · SpeedLocker: etiquetas DYMO
 
 - Nueva sección **Etiquetas DYMO** en SpeedLocker (`/speedlocker#etiquetas`). Cada etiqueta de 57 × 32 mm lleva solo «SpeedLocker» y su número de 4 dígitos, sin QR.

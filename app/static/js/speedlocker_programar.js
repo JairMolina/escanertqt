@@ -31,7 +31,7 @@
                 h('div', null, h('dt', null, 'Hardware'), h('dd', { class: 'mono' }, P.hw(p.version))),
                 h('div', null, h('dt', null, 'Firmware actual'), h('dd', { class: 'mono' }, p.firmware || 'Sin firmware')),
                 h('div', null, h('dt', null, 'Lote'), h('dd', null, p.lote || '—'))),
-            enFalla || p.estado === 'BAJA' ? h('p', { class: 'p-nota' }, `Esta placa está en ${P.ESTADOS[p.estado].txt.toLowerCase()}. Guardar firmware no cambia ese estado.`) : null].filter(Boolean));
+            p.estado !== 'RECIBIDA' && p.estado !== 'PROGRAMADA' ? h('p', { class: 'p-nota' }, `Esta placa está en ${P.ESTADOS[p.estado].txt.toLowerCase()}. Guardar firmware no cambia ese estado.`) : null].filter(Boolean));
     }
 
     function pintaSesion() {

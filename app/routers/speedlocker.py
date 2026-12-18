@@ -104,7 +104,8 @@ async def etiquetas_estado():
 @router.get("/etiquetas/vista", summary="Vista previa SVG (1 unidad = 1 mm) de etiquetas SpeedLocker por número")
 async def etiquetas_vista(numeros: str = Query(..., min_length=1, max_length=4000, description="números separados por comas (máx. 100)")):
     nums, errores = _numeros(_lista(numeros))
-    return {"items": [{"numero": n, "svg": etq.svg(n, FORMATO_ETQ)} for n in nums], "errores": errores}
+    items = await run_in_threadpool(lambda: [{"numero": n, "svg": etq.svg(n, FORMATO_ETQ)} for n in nums])
+    return {"items": items, "errores": errores}
 
 
 @router.get("/etiquetas/trabajos", summary="Avance de trabajos de impresión SpeedLocker")
@@ -134,7 +135,7 @@ async def etiqueta_xml(numero: str):
     n = etq.numero_de(numero)
     if n is None:
         raise HTTPException(422, "Número SpeedLocker inválido (1 a 9999).")
-    return Response(content=etq.dymo_xml(n, FORMATO_ETQ), media_type="application/xml", headers={"Cache-Control": "no-store"})
+    return Response(content=await run_in_threadpool(etq.dymo_xml, n, FORMATO_ETQ), media_type="application/xml", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/etiquetas/imprimir", summary="Encola etiquetas SpeedLocker en la DYMO compartida; 503 si no hay DYMO disponible")

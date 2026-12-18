@@ -157,7 +157,14 @@
     const CAIQUEN_RE = /^(?:PCB[\s_-]*)?(?:CQ|CAIQU[EÉ]N|ECUMATICS)(?:[\s_-]*V([0-9]{1,2})(?:[._]([0-9]))?)?[\s_-]+([0-9]{1,4})$/i;
     const esCaiquen = (raw) => { const m = CAIQUEN_RE.exec(String(raw || '').trim()); return !!m && Number(m[1] || 1) > 0 && Number(m[3]) > 0; };
     const esSigfox = (raw) => { const m = SIGFOX_RE.exec(String(raw || '').trim()); return !!m && Number(m[1] || 1) > 0 && Number(m[3]) > 0; };
-    const esSpeedlocker = (raw) => { const s = String(raw || '').trim(); const m = SPEEDLOCKER_RE.exec(s); return !esSigfox(s) && !!m && Number(m[1] || 1) > 0 && Number(m[3]) > 0; };
+    /** v1.4.144: QR de la etiqueta SpeedLocker (`…/speedlocker?pcb=SL-V2-0024`) → `SL-V2-0024`. Cualquier otro texto vuelve igual (recortado). */
+    const SL_URL_RE = /^(?:https?:\/\/[^/?#\s]+)?\/speedlocker\/?\?(?:[^#\s]*&)?pcb=([^&#\s]*)/i;
+    function pcbSpeedlocker(raw) {
+        const s = String(raw || '').trim(), u = SL_URL_RE.exec(s);
+        if (!u) return s;
+        try { return decodeURIComponent(u[1].replace(/\+/g, ' ')).trim(); } catch (e) { return u[1]; }
+    }
+    const esSpeedlocker = (raw) => { const s = pcbSpeedlocker(raw); const m = SPEEDLOCKER_RE.exec(s); return !esSigfox(s) && !!m && Number(m[1] || 1) > 0 && Number(m[3]) > 0; };
     /** Lectura de Skudo AntiJammer → código de placa: extrae `pcb` de la URL del QR de la etiqueta (`…/antijammer?pcb=…`,
      *  absoluta o relativa) y pasa el nombre corto `SJ-0020` a `SJ-V1-0020`. Cualquier otro texto vuelve igual (recortado). */
     const AJ_URL_RE = /^(?:https?:\/\/[^/?#\s]+)?\/antijammer\/?\?(?:[^#\s]*&)?pcb=([^&#\s]*)/i;
@@ -338,6 +345,7 @@
         back: 'M15 5l-7 7 7 7',
         undo: 'M9 14 4 9l5-5M4 9h9a6 6 0 0 1 0 12h-3',
         qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2',
+        salida: 'M2 6h12v10H2zM14 10h4l4 3v3h-8M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
         box: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',
         circle: 'M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z',
         clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
@@ -1032,7 +1040,7 @@
 
     window.TQT = {
         versionP,
-        hydrateIcons, MESES, esc, h, store, api, NOMBRE_RE, parseNombre, esTpms, esAntijammer, pcbAntijammer, esSpeedlocker, esSigfox, esCaiquen, nombreDe, parseMac, verMac, formatMacProgress, VERSION_DEFAULT,
+        hydrateIcons, MESES, esc, h, store, api, NOMBRE_RE, parseNombre, esTpms, esAntijammer, pcbAntijammer, esSpeedlocker, pcbSpeedlocker, esSigfox, esCaiquen, nombreDe, parseMac, verMac, formatMacProgress, VERSION_DEFAULT,
         CICLO_LABEL, estadoTarjeta, faltaFinalizar, faltantesFinalizar, r3Programada, tarjetaProgramada, r1r2Programadas, cumpleEstado, TARJETA_ESTADOS,
         loteNombre, loteConteo, ordenarLotes, loteVista, guardarLoteVista, todosLotes, cabecerasLote, loteUrl, loteEtiqueta, debounce, hora,
         icon, tipoChip, badge, tarjetaBadge, cicloBadge, programada, conFw, banner, empty,

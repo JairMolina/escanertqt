@@ -167,7 +167,7 @@
         }, 'Cambia el nombre de las placas (SL-V2-0004 → SL-V3-0004). Si ya existe una con ese nombre no se cambia ninguna.');
     };
     const masaLote = () => { const c = campoTexto('mLote', 'Lote', '', { list: 'dlLotes', maxlength: '60' }); hojaMasa('Mover a lote', c.f, 'lote', () => c.i.value.trim(), 'Déjalo vacío para dejarlas sin lote.'); };
-    const masaEstado = () => { const c = campoEstado('mEst', 'RECIBIDA'); hojaMasa('Cambiar estado', c.f, 'estado', () => c.s.value); };
+    const masaEstado = () => { const c = campoEstado('mEst', 'RECIBIDA'); hojaMasa('Cambiar estado', c.f, 'estado', () => c.s.value, 'La salida va en orden: programada, finalizada (soldada) y entregada (en almacén).'); };
     function masaEliminar() {
         const ps = seleccionadas(), n = ps.length, err = h('p', { class: 'hoja-err', role: 'alert' });
         const nombres = ps.slice(0, 10).map((p) => h('li', { class: 'mono' }, p.nombre));

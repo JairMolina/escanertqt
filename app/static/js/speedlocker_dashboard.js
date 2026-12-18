@@ -7,7 +7,7 @@
     const { h, icon } = T;
     const $ = (id) => document.getElementById(id);
     const n = (v) => Number(v || 0).toLocaleString('es-MX');
-    const ACCION = { RECIBIDA: 'Recibida', PROGRAMADA: 'Programada', EDITADA: 'Editada', ELIMINADA: 'Eliminada', MASA: 'Cambio en masa' };
+    const ACCION = { RECIBIDA: 'Recibida', PROGRAMADA: 'Programada', FINALIZADA: 'Finalizada', ENTREGADA: 'Entregada', EDITADA: 'Editada', ELIMINADA: 'Eliminada', MASA: 'Cambio en masa' };
     let sec = null, cuerpo = null, viejo = false;
 
     function diaCorto(ymd) {
@@ -98,6 +98,8 @@
                 tile('Recibidas hoy', d.hoy, 'hoy', null, 'desde las 00:00'),
                 tile('Sin programar', pe.RECIBIDA, 'RECIBIDA', { estado: 'RECIBIDA' }),
                 tile('Programadas', pe.PROGRAMADA, 'PROGRAMADA', { estado: 'PROGRAMADA' }),
+                tile('Finalizadas', pe.FINALIZADA, 'FINALIZADA', { estado: 'FINALIZADA' }, 'por entregar'),
+                tile('Entregadas', pe.ENTREGADA, 'ENTREGADA', { estado: 'ENTREGADA' }, 'en almacén'),
                 tile('Con falla', pe.FALLA, 'FALLA', { estado: 'FALLA' }),
                 tile('De baja', pe.BAJA, 'BAJA', { estado: 'BAJA' })),
             h('div', { class: 'd-rejilla' },

@@ -12,8 +12,8 @@
     const { h, icon, api } = T;
     const $ = (id) => document.getElementById(id);
     const ROLES = { administrador: 'Administrador', general: 'General', consultor: 'Consulta' };
-    const VISTAS = ['dashboard', 'recibir', 'programar', 'consultar', 'inventario', 'lotes', 'movimientos', 'materiales', 'costos', 'excel', 'etiquetas'];
-    const MAS = { dashboard: 'Dashboard', lotes: 'Lotes', movimientos: 'Movimientos', materiales: 'Materiales', excel: 'Excel', etiquetas: 'Etiquetas DYMO' };   // en celular, dentro de «Más»
+    const VISTAS = ['dashboard', 'recibir', 'programar', 'salida', 'consultar', 'inventario', 'lotes', 'movimientos', 'materiales', 'costos', 'excel', 'etiquetas'];
+    const MAS = { dashboard: 'Dashboard', inventario: 'Inventario', lotes: 'Lotes', movimientos: 'Movimientos', materiales: 'Materiales', excel: 'Excel', etiquetas: 'Etiquetas DYMO' };   // en celular, dentro de «Más»
     const escritorio = () => matchMedia('(min-width: 1024px)').matches;
 
     // El tema lo fija el <head>; common.js lo pisa a "oscuro" si no hay ajuste guardado: se restablece la preferencia del sistema.
@@ -27,6 +27,8 @@
     const ESTADOS = {
         RECIBIDA: { txt: 'Recibida', k: 'info' },
         PROGRAMADA: { txt: 'Programada', k: 'ok' },
+        FINALIZADA: { txt: 'Finalizada', k: 'final' },   // v1.4.144: programada y soldada
+        ENTREGADA: { txt: 'Entregada', k: 'entregada' },   // en almacén
         FALLA: { txt: 'Falla', k: 'bad' },
         BAJA: { txt: 'Baja', k: '' },
     };
@@ -43,6 +45,7 @@
     /** Texto leído/tecleado → código para el servidor. Solo dígitos = serie de una V1. */
     function normal(texto) {
         let c = String(texto || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 300);
+        if (T.pcbSpeedlocker) c = T.pcbSpeedlocker(c);   // QR de la etiqueta: dirección de la ficha
         if (/^[0-9]{1,4}$/.test(c)) c = 'SL-V2-' + c.padStart(4, '0');
         return c;
     }
@@ -181,7 +184,7 @@
         const enlaces = Object.keys(MAS).map((k) => h('a', {
             class: 'mas-op', href: '#' + k, 'aria-current': actual === k ? 'page' : null,
             onclick: () => { if (hoja) hoja.close(); },
-        }, icon({ dashboard: 'dash', lotes: 'layers', movimientos: 'clock', materiales: 'box', costos: 'tag', excel: 'excel', etiquetas: 'printer' }[k]), h('span', null, MAS[k])));
+        }, icon({ dashboard: 'dash', inventario: 'list', lotes: 'layers', movimientos: 'clock', materiales: 'box', costos: 'tag', excel: 'excel', etiquetas: 'printer' }[k]), h('span', null, MAS[k])));
         hoja = T.sheet({ title: 'Más secciones', body: h('nav', { class: 'mas-lista', 'aria-label': 'Más secciones' }, enlaces) });
     });
     function desdeHash(enfocar) { ir((location.hash || '').replace(/^#/, '').split('?')[0], enfocar); }
@@ -197,7 +200,7 @@
      *  (o es Recibir con rol de consulta), se abre en Consultar. */
     function escaneo(codigo) {
         let v = vistas[actual];
-        if (!v || !v.def.escaneo || (actual === 'recibir' && soloLectura())) { abrir('consultar'); v = vistas.consultar; }
+        if (!v || !v.def.escaneo || ((actual === 'recibir' || actual === 'salida') && soloLectura())) { abrir('consultar'); v = vistas.consultar; }
         return v && v.def.escaneo ? v.def.escaneo(codigo) : null;
     }
 
@@ -222,7 +225,14 @@
     // Las vistas se registran en sus scripts (cargados después); al terminar el documento se elige la pestaña.
     document.addEventListener('DOMContentLoaded', async () => {
         resumen();
+        // v1.4.144: QR de la etiqueta /speedlocker?pcb=SL-V2-0024 → abre Consultar con la ficha y deja la dirección limpia
+        let pcb = null;
+        try {
+            const q = new URLSearchParams(location.search); pcb = q.get('pcb');
+            if (pcb) { q.delete('pcb'); const r = q.toString(); history.replaceState(null, '', location.pathname + (r ? '?' + r : '') + '#consultar'); }
+        } catch (e) { pcb = null; }
         if (!location.hash) { await Promise.race([yoP, new Promise((r) => setTimeout(r, 1200))]); }
         desdeHash(false);
+        if (pcb && vistas.consultar && vistas.consultar.def.recibirDato) vistas.consultar.def.recibirDato(normal(pcb));
     });
 })();
