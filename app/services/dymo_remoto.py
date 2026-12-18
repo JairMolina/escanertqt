@@ -12,7 +12,7 @@ falla o queda sin confirmar, las que aún no salen se cancelan."""
 import hashlib, json, secrets, sqlite3, time
 from app.database import db
 
-TIPOS = ("tarjeta", "aprobada", "cable", "r3", "r3_aprobada", "activo", "antijammer", "caiquen", "libre")   # v1.4.14: «activo» lo encola el módulo Impresora
+TIPOS = ("tarjeta", "aprobada", "cable", "r3", "r3_aprobada", "activo", "antijammer", "caiquen", "libre", "speedlocker")   # v1.4.14: «activo» lo encola el módulo Impresora
 FINALES = ("impresa", "error", "desconocido", "cancelada")
 EN_LINEA_S = 45          # latido cada 15 s
 PENDIENTE_TTL = 600
@@ -68,9 +68,9 @@ def _vencer(c, now):
               "WHERE estado='enviada' AND actualizado<?", (now, now - ENVIADA_TTL))
     c.execute("UPDATE dymo_trabajos SET estado='cancelada',detalle='Se detuvo porque falló una copia anterior.',actualizado=? WHERE estado='pendiente' "
               "AND EXISTS(SELECT 1 FROM dymo_trabajos h WHERE h.grupo=dymo_trabajos.grupo AND h.estado IN ('error','desconocido'))", (now,))
-    # mientras sigan saliendo copias del mismo envío, las que faltan no vencen
+    # v1.4.143: mientras la cola avance (algo tomado o impreso hace poco), lo que espera turno no vence: una tanda grande tarda más de 10 min
     c.execute("UPDATE dymo_trabajos SET estado='cancelada',detalle='La DYMO compartida no lo tomó a tiempo; no se imprimió.',actualizado=? "
-              "WHERE estado='pendiente' AND creado<? AND NOT EXISTS(SELECT 1 FROM dymo_trabajos h WHERE h.grupo=dymo_trabajos.grupo AND h.actualizado>=?)",
+              "WHERE estado='pendiente' AND creado<? AND NOT EXISTS(SELECT 1 FROM dymo_trabajos h WHERE h.estado IN ('enviada','impresa') AND h.actualizado>=?)",
               (now, now - PENDIENTE_TTL, now - PENDIENTE_TTL))
 
 

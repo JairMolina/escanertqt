@@ -115,6 +115,19 @@ class TestDymoRemoto(unittest.TestCase):
             c.execute("UPDATE dymo_trabajos SET estado='impresa', actualizado=? WHERE id=?", (time.time(), b["id"]))
         self.assertIsNotNone(self.imprime())   # el envío sigue avanzando: las copias que faltan no vencen
 
+    def test_tanda_larga_no_vence_mientras_la_cola_avanza(self):
+        self.latido()
+        a = svc.encolar("cable", {"numero": "0001"}, 1, "Cable 0001", OP)
+        b = svc.encolar("cable", {"numero": "0002"}, 1, "Cable 0002", OP)
+        self.imprime()   # «a» sale ahora mismo
+        viejo = time.time() - svc.PENDIENTE_TTL - 5
+        with db.get_db() as c:
+            c.execute("UPDATE dymo_trabajos SET creado=?, actualizado=? WHERE id=?", (viejo, viejo, b["id"]))
+        self.assertEqual(svc.trabajo(b["id"])["estado"], "pendiente")
+        with db.get_db() as c:   # la Raspberry deja de imprimir: entonces sí vence
+            c.execute("UPDATE dymo_trabajos SET actualizado=? WHERE id=?", (viejo, a["id"]))
+        self.assertEqual(svc.trabajo(b["id"])["estado"], "cancelada")
+
     def test_migra_la_cola_anterior(self):
         """Una base de 1.4.141 (sin `grupo`) conserva sus trabajos y se pueden consultar."""
         with db.get_db() as c:

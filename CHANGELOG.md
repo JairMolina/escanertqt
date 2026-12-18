@@ -1,5 +1,13 @@
 # Historial de versiones — Escáner TQT
 
+## 1.4.143 — 2026-12-18 · SpeedLocker: etiquetas DYMO
+
+- Nueva sección **Etiquetas DYMO** en SpeedLocker (`/speedlocker#etiquetas`). Cada etiqueta de 57 × 32 mm lleva solo «SpeedLocker» y su número de 4 dígitos, sin QR.
+- Los números se agregan uno por uno (número, código o escáner del celular), por rango «Desde – Hasta» o por lote completo, hasta 100 por tanda. No hace falta que la placa esté registrada.
+- Imprime en la DYMO compartida (con avance y aviso de las que no salieron), en DYMO Connect o desde el navegador, de 1 a 20 copias.
+- La cuenta de consulta ve la sección y la vista previa, sin imprimir. Sin cambios en la base de datos ni en la Raspberry.
+- DYMO compartida: en una tanda larga, las etiquetas que esperan turno ya no se cancelan a los 10 minutos mientras la impresora siga avanzando.
+
 ## 1.4.142 — 2026-12-18 · DYMO compartida: salen todas las copias
 
 - Al pedir varias copias en la DYMO compartida solo salía una: la Raspberry imprime una etiqueta por trabajo y no atiende el número de copias. Ahora el servidor le entrega cada copia como un trabajo propio. Aplica a todas las etiquetas (libres, tarjetas, R3, cable, AntiJammer y Caiquén); no hay que tocar la Raspberry.

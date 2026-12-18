@@ -4,7 +4,7 @@
 
 *Limitador de velocidad* · Ruta: `/speedlocker` · Lectura: 4 min
 
-Banco de las placas SpeedLocker: se registran por su QR (SL-0024), se anota su firmware y se sigue su estado, lote e historial. Usa la misma consola que TPMS.
+Banco de las placas SpeedLocker: se registran por su QR (SL-0024), se anota su firmware y se sigue su estado, lote e historial. También imprime sus etiquetas DYMO. Usa la misma consola que TPMS.
 
 **Quién puede hacer qué**
 
@@ -90,6 +90,20 @@ Costos y Materiales: en SpeedLocker cada placa es una tarjeta «SpeedLocker». M
 1. Buscar y filtros
 2. Placas SL-V2-…
 
+## Etiquetas DYMO
+
+### Paso 1. Elige los números
+
+Abre «Etiquetas DYMO». Escribe un número o un código (24, 0024 o SL-0024), agrega un rango con «Desde» y «Hasta» o elige un lote completo. Caben hasta 100 etiquetas por tanda y la placa no tiene que estar registrada.
+
+### Paso 2. Revisa la vista previa
+
+Cada etiqueta lleva solo «SpeedLocker» y su número. Quita las que no quieras o usa «Vaciar lista».
+
+### Paso 3. Imprime
+
+Elige la DYMO compartida, DYMO Connect o el navegador, indica las copias (hasta 20) y pulsa «Imprimir etiquetas». Con la DYMO compartida se ve el avance y, si alguna no sale, cuál fue.
+
 ## Ficha técnica
 
 | Campo | Detalle |
@@ -100,6 +114,7 @@ Costos y Materiales: en SpeedLocker cada placa es una tarjeta «SpeedLocker». M
 | No válidos | Versión 0 o serie 0000. QR de Caiquén, Skudo Sigfox, Skudo AntiJammer, TPMS o Escáner TQT: se rechazan diciendo a qué módulo van. |
 | Estados | RECIBIDA → PROGRAMADA (al guardar firmware) · FALLA · BAJA |
 | Exportación | SpeedLocker_placas_AAAAMMDD.xlsx con hojas Placas y Movimientos (últimos 2000) |
+| Etiqueta | DYMO 30334 (57 × 32 mm): «SpeedLocker» y el número de 4 dígitos (0001 a 9999), sin QR |
 | Tarjetas en Costos/Materiales | Una: SpeedLocker |
 
 ## Problemas frecuentes

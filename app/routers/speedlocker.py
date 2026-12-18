@@ -9,7 +9,11 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from app.routers.auth import usuario_actual
+from app.database import db
+from app.services import dymo_remoto
 from app.services import speedlocker as svc
+from app.services import speedlocker_etiqueta as etq
+from app.services.dymo_service import FORMATO_POR_DEFECTO as FORMATO_ETQ
 
 router = APIRouter(prefix="/api/speedlocker", tags=["SpeedLocker"])
 
@@ -65,6 +69,93 @@ async def _ejecutar(fn, *args):
 
 def _email(request: Request) -> Optional[str]:
     return usuario_actual(request).get("email")
+
+
+class EtiquetasSl(BaseModel):
+    numeros: List[str] = Field(..., min_length=1, max_length=100)
+    copias: int = Field(1, ge=1, le=20)
+
+
+def _lista(texto: str) -> List[str]:
+    """Valores separados por comas, sin vacíos ni repetidos; más de 100 -> 422 (no se recorta en silencio)."""
+    out = list(dict.fromkeys(c.strip() for c in (texto or "").split(",") if c.strip()))
+    if len(out) > 100:
+        raise HTTPException(422, "Máximo 100 por solicitud.")
+    return out
+
+
+def _numeros(valores: List[str]):
+    """([números canónicos sin repetir, en orden], [errores])."""
+    nums, errores = [], []
+    for v in valores:
+        n = etq.numero_de(v)
+        if n is None:
+            errores.append({"codigo": str(v)[:40], "detail": f"«{str(v)[:40]}» no es un número SpeedLocker válido (1 a 9999)."})
+        elif n not in nums:
+            nums.append(n)
+    return nums, errores
+
+
+@router.get("/etiquetas/estado", summary="Estado de la DYMO compartida para imprimir etiquetas SpeedLocker")
+async def etiquetas_estado():
+    return await run_in_threadpool(dymo_remoto.estado)
+
+
+@router.get("/etiquetas/vista", summary="Vista previa SVG (1 unidad = 1 mm) de etiquetas SpeedLocker por número")
+async def etiquetas_vista(numeros: str = Query(..., min_length=1, max_length=4000, description="números separados por comas (máx. 100)")):
+    nums, errores = _numeros(_lista(numeros))
+    return {"items": [{"numero": n, "svg": etq.svg(n, FORMATO_ETQ)} for n in nums], "errores": errores}
+
+
+@router.get("/etiquetas/trabajos", summary="Avance de trabajos de impresión SpeedLocker")
+async def etiquetas_trabajos(ids: str = Query(..., min_length=1, max_length=4000, description="ids separados por comas (máx. 100)")):
+    lista = _lista(ids)
+
+    def _go():
+        est = dymo_remoto.trabajos(lista)
+        tipos = {}
+        if est:
+            with db.get_db() as c:
+                tipos = {r["id"]: r["tipo"] for r in c.execute(
+                    f"SELECT id,tipo FROM dymo_trabajos WHERE id IN ({','.join('?' * len(est))})", list(est))}
+        out = []
+        for i in lista:
+            e = est.get(i)
+            if e is None or tipos.get(i) != "speedlocker":
+                out.append({"trabajo": i, "estado": "error", "detalle": "Trabajo no encontrado o no es una etiqueta SpeedLocker.", "copias": 0, "hechas": 0})
+            else:
+                out.append({"trabajo": i, "estado": e["estado"], "detalle": e["detalle"] or "", "copias": e["copias"], "hechas": e["hechas"]})
+        return {"trabajos": out, "terminado": all(t["estado"] in dymo_remoto.FINALES for t in out)}
+    return await run_in_threadpool(_go)
+
+
+@router.get("/etiquetas/{numero}/xml", summary="XML .dymo de la etiqueta SpeedLocker para DYMO Connect local")
+async def etiqueta_xml(numero: str):
+    n = etq.numero_de(numero)
+    if n is None:
+        raise HTTPException(422, "Número SpeedLocker inválido (1 a 9999).")
+    return Response(content=etq.dymo_xml(n, FORMATO_ETQ), media_type="application/xml", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/etiquetas/imprimir", summary="Encola etiquetas SpeedLocker en la DYMO compartida; 503 si no hay DYMO disponible")
+async def etiquetas_imprimir(body: EtiquetasSl, request: Request):
+    nums, errores = _numeros(body.numeros)
+    if not nums:
+        raise HTTPException(422, "Ningún número SpeedLocker válido.")
+    por = _email(request) or ""
+
+    def _go():
+        if not dymo_remoto.estado()["disponible"]:
+            raise HTTPException(503, "La DYMO compartida no está en línea o la impresora no está lista; no se envió ninguna etiqueta.")
+        enc, errs = [], list(errores)
+        for n in nums:
+            try:
+                t = dymo_remoto.encolar("speedlocker", {"numero": n}, body.copias, f"SpeedLocker {n}", por)
+                enc.append({"numero": n, "trabajo": t["id"]})
+            except ValueError as e:
+                errs.append({"codigo": n, "detail": str(e)})
+        return {"encolados": len(enc), "trabajos": enc, "errores": errs}
+    return await run_in_threadpool(_go)
 
 
 @router.post("/escanear", summary="Registrar una placa SpeedLocker por su QR (idempotente)")

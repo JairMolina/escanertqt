@@ -1,5 +1,13 @@
 # Estado de Codex: TQT-Web
 
+## 2026-12-18 — 1.4.143, etiquetas DYMO de SpeedLocker (sin desplegar en producción)
+
+Rama `speedlocker-etiquetas-1.4.143`, base `9eef0e2` (main 1.4.142). Commit de referencia: el que lleva el título `v1.4.143`.
+
+Sección `/speedlocker#etiquetas` (`speedlocker_etiquetas.js/.css`), API `/api/speedlocker/etiquetas/*` y `app/services/speedlocker_etiqueta.py`. La etiqueta (57 × 32 mm) lleva solo «SpeedLocker» y el número de 4 dígitos. Tipo «speedlocker» en la cola `dymo_remoto`. Cambio en la cola compartida: lo pendiente no vence a los 10 minutos mientras haya algo tomado o impreso en los últimos 10. Consecuencia aceptada: tras una caída corta de la Raspberry sale lo que seguía en cola, aunque se pidiera antes.
+
+Evidencia: suite completa 1307 pruebas OK (2 omitidas); después solo se movieron los controles de impresión y los avisos encima de la lista (JS) y se repitió Chrome con base aislada y Raspberry simulada: 62 comprobaciones OK en 1366 y 375 px, sin errores JS. Docker local reconstruido, healthy. Pendiente: imprimir en papel (compartida y DYMO Connect; aquí se simularon) y desplegar 1.4.142 y 1.4.143 cuando se pida.
+
 ## 2026-12-18 — 1.4.142, copias en la DYMO compartida (sin desplegar en producción)
 
 Rama `dymo-copias-1.4.142`, base `cb0efc2` (main 1.4.141). Commit de referencia: el que lleva el título `v1.4.142`.

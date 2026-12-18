@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="/static/css/speedlocker_vistas.css?v=1">
     <link rel="stylesheet" href="/static/css/speedlocker_consola.css?v=1">
     <link rel="stylesheet" href="/static/css/costeo.css?v=2">
+    <link rel="stylesheet" href="/static/css/speedlocker_etiquetas.css?v=1">
 </head>
 <body>
 <a class="salto" href="#contenido">Saltar al contenido</a>
@@ -56,6 +57,7 @@
             <a href="#movimientos" data-tab="movimientos" data-mas><i class="svg-slot" data-i="clock"></i><span>Movimientos</span></a>
             <a href="#materiales" data-tab="materiales" data-mas><i class="svg-slot" data-i="box"></i><span>Materiales</span></a>
             <a href="#excel" data-tab="excel" data-mas><i class="svg-slot" data-i="excel"></i><span>Excel</span></a>
+            <a href="#etiquetas" data-tab="etiquetas" data-mas><i class="svg-slot" data-i="printer"></i><span>Etiquetas DYMO</span></a>
         </div>
         <button class="mas" type="button" id="bMas" aria-haspopup="dialog"><i class="svg-slot" data-i="more"></i><span>Más</span></button>
     </nav>
@@ -191,6 +193,14 @@
             </div>
             <div id="xCuerpo"></div>
         </section>
+        <!-- ============================================================ ETIQUETAS DYMO -->
+        <section class="vista pag pag-ancha" id="v-etiquetas" data-vista="etiquetas" aria-labelledby="tEtiquetas" hidden>
+            <div class="inv-cab">
+                <h1 id="tEtiquetas" tabindex="-1">Etiquetas DYMO</h1>
+            </div>
+            <p class="solo-lectura" hidden>Tu rol es de consulta: ves la vista previa de las etiquetas, pero no puedes imprimirlas.</p>
+            <div id="etCuerpo"></div>
+        </section>
         <!-- ============================================================ MATERIALES (v1.4.36) -->
         <section class="vista pag pag-ancha" id="v-materiales" data-vista="materiales" aria-labelledby="tMateriales" hidden>
             <div class="inv-cab">
@@ -229,6 +239,7 @@
 <script src="/static/js/speedlocker_lotes.js?v=1"></script>
 <script src="/static/js/speedlocker_movimientos.js?v=1"></script>
 <script src="/static/js/speedlocker_excel.js?v=1"></script>
+<script src="/static/js/speedlocker_etiquetas.js?v=1"></script>
 <script src="/static/js/costeo.js?v=2" data-ns="SL" data-base="/api/speedlocker/costos"></script>
 <script src="/static/js/solicitud_materiales.js?v=1"></script>
 <script src="/static/js/materiales.js?v=2" data-ns="SL" data-base="/api/speedlocker/materiales" data-evento="speedlocker:cambio" data-plan="1"></script>

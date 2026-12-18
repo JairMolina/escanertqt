@@ -96,6 +96,9 @@ def _svg(tipo, params):
     if tipo == "caiquen":   # v1.4.124: pareja Caiquén 212 + tarjeta ECUMATICS (params = {serie, etiqueta})
         from app.services import caiquen_etiqueta
         return caiquen_etiqueta.svg(caiquen_etiqueta.datos_de(params), FORMATO)
+    if tipo == "speedlocker":   # v1.4.143: etiqueta del módulo SpeedLocker (params = {numero})
+        from app.services import speedlocker_etiqueta
+        return speedlocker_etiqueta.svg(params["numero"], FORMATO)
     if tipo == "libre":   # v1.4.141: etiqueta libre de Impresora (params = {diseno}, validado al encolar)
         from app.services import etiquetas_libres
         return etiquetas_libres.en_rollo(params["diseno"], FORMATO)

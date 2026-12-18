@@ -4,7 +4,7 @@
   "subtitulo": "Limitador de velocidad",
   "color": "#38BDF8",
   "ruta": "/speedlocker",
-  "resumen": "Banco de las placas SpeedLocker: se registran por su QR (SL-0024), se anota su firmware y se sigue su estado, lote e historial. Usa la misma consola que TPMS.",
+  "resumen": "Banco de las placas SpeedLocker: se registran por su QR (SL-0024), se anota su firmware y se sigue su estado, lote e historial. También imprime sus etiquetas DYMO. Usa la misma consola que TPMS.",
   "roles": {
     "administrador": "Todo: recibir, programar, editar, cambios en masa, eliminar, renombrar lotes, costos y materiales.",
     "general": "Lo mismo que el administrador dentro de SpeedLocker, si su cuenta tiene asignado el módulo.",
@@ -128,6 +128,7 @@
         ]
       }
     },
+    {"id": "etiquetas", "tipo": "pasos", "titulo": "Etiquetas DYMO", "pasos": [{"titulo": "Elige los números", "texto": "Abre «Etiquetas DYMO». Escribe un número o un código (24, 0024 o SL-0024), agrega un rango con «Desde» y «Hasta» o elige un lote completo. Caben hasta 100 etiquetas por tanda y la placa no tiene que estar registrada."}, {"titulo": "Revisa la vista previa", "texto": "Cada etiqueta lleva solo «SpeedLocker» y su número. Quita las que no quieras o usa «Vaciar lista»."}, {"titulo": "Imprime", "texto": "Elige la DYMO compartida, DYMO Connect o el navegador, indica las copias (hasta 20) y pulsa «Imprimir etiquetas». Con la DYMO compartida se ve el avance y, si alguna no sale, cuál fue."}]},
     {
       "id": "ficha",
       "tipo": "ficha",
@@ -139,6 +140,7 @@
         ["No válidos", "Versión 0 o serie 0000. QR de Caiquén, Skudo Sigfox, Skudo AntiJammer, TPMS o Escáner TQT: se rechazan diciendo a qué módulo van."],
         ["Estados", "RECIBIDA → PROGRAMADA (al guardar firmware) · FALLA · BAJA"],
         ["Exportación", "SpeedLocker_placas_AAAAMMDD.xlsx con hojas Placas y Movimientos (últimos 2000)"],
+        ["Etiqueta", "DYMO 30334 (57 × 32 mm): «SpeedLocker» y el número de 4 dígitos (0001 a 9999), sin QR"],
         ["Tarjetas en Costos/Materiales", "Una: SpeedLocker"]
       ]
     },
