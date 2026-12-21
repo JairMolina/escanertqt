@@ -10,6 +10,7 @@
             ['enviar', 'Enviar al ESP32', /Enviando la imagen/i],
             ['programar', 'Programando STM32', /grabando el STM32|Imagen verificada/i],
             ['comprobar', 'Comprobando versión', /comprobando la versión que arrancó|STM32 grabado|Comprobando la versión del STM32/i],
+            ['nombre', 'Nombre Bluetooth', /nombre Bluetooth/i],   // v1.4.146
             ['guardar', 'Guardado en la web', /^$/],
         ],
         esp: [
@@ -39,7 +40,7 @@
             el,
             reset() { actual = -1; lista.forEach(([id]) => { els[id].dataset.e = 'pendiente'; }); },
             etapa(texto) { const i = lista.findIndex(([, , re]) => re.source !== '^$' && re.test(String(texto || ''))); if (i >= 0) ir(i); },
-            terminado() { lista.forEach(([id]) => { els[id].dataset.e = 'ok'; }); actual = lista.length; },
+            terminado(falla) { lista.forEach(([id]) => { els[id].dataset.e = id === falla ? 'error' : 'ok'; }); actual = lista.length; },
             error() { const a = lista.find(([id]) => els[id].dataset.e === 'activo'); if (a) els[a[0]].dataset.e = 'error'; },
         };
     }

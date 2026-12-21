@@ -8,7 +8,7 @@ Desde el 2026-12-21. Producción (`https://inventariotqt.site`) no responde y no
 
 | Qué | Dónde |
 | --- | --- |
-| Web local | `https://192.168.3.36:8443`, contenedor `escaner-tqt`, versión 1.4.145 |
+| Web local | `https://192.168.3.36:8443`, contenedor `escaner-tqt`, versión 1.4.146 |
 | Datos de partida | Respaldo de la Orange Pi del 2026-12-18 03:00 (web 1.4.140), migrado a 1.4.144 |
 | Foto base de la fusión | `respaldos/contingencia-20261221/base-fusion-20261218.db`. **No borrarla ni cambiarla**: sin ella no se puede fusionar |
 | Base local anterior | `respaldos/contingencia-20261221/base-inicial.db` |
@@ -119,6 +119,7 @@ Se agrega aquí todo cambio que afecte a la base local, la Raspberry o la fusió
 | 2026-12-21 11:22–11:27 | Primera prueba de la 0128: «S29 sin MAC», una sola vez (el ESP32 se reinicia al recibir el nombre nuevo). La segunda pasó identidad y primer movimiento, y se trabó por un error del agente con la trama `S38` del FW 5.0 |
 | 2026-12-21 | Web y agente 1.4.145 en local: corrige ese error. **Producción necesita 1.4.145 o posterior** para probar R1 en FW 5.0 |
 | 2026-12-21 11:40 | Con la 1.4.145, la 0128 (R1 en FW 5.0, R2 0115) **aprobó las 14 etapas**. `Reset_44`, que envía cada prueba, repuso el nombre de la EEPROM: la Raspberry y la laptop la ven por Bluetooth como `TQT_R1_V30_0128`. Pendiente: la 0076. Guía para otros casos: `docs/R1_APARECE_0000.md` |
+| 2026-12-21 | Web 1.4.146 en local: al grabar el STM32 de una R1 por Bluetooth se lee y corrige el nombre que anuncia la placa; botón «Corregir nombre Bluetooth» para las ya programadas. Falta probarlo con una R1 física |
 
 Del respaldo **no** se usaron las contraseñas de correo y Skytec ni el token de Cloudflare. No arrancar `cloudflared` en la PC: habría dos servidores atendiendo el mismo dominio. El `.tar.gz` contiene todas esas claves; guárdalo en privado.
 

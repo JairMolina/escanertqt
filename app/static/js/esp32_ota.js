@@ -9,6 +9,9 @@
         data: 'd45a0004-6a76-4e41-9f38-a7043f0ec069',
         status: 'd45a0005-6a76-4e41-9f38-a7043f0ec069'
     };
+    // v1.4.146: servicio de comandos de 4 letras de la R1 (RST4) y nombre que anuncia la placa (GAP).
+    const R1_SERVICE = '4fafc201-1fb5-459e-8fcc-c5c9c331914b', R1_CHAR = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+    const GAP_SERVICE = '00001800-0000-1000-8000-00805f9b34fb', GAP_NAME = '00002a00-0000-1000-8000-00805f9b34fb';
     const STORAGE = 'tqt-r2-ota-pending';
     const STM_STORAGE = 'tqt-r1-stm-ota-pending';
     let unit = 'R2';   // texto de los mensajes: «la R2» o «la R1»
@@ -194,10 +197,85 @@
             // v1.4.135: una R1 con la base genérica anuncia ...0000 (STM32 4.9 genérico) o ...XXXX (ESP32 genérico); la web la
             // identifica después por su MAC y, al darla de alta, le asigna esta tarjeta.
             return navigator.bluetooth.requestDevice({ filters: [{ name }, { name: legacy }, { namePrefix: 'TQT_R1_' }, { namePrefix: 'TQT-R1-' }],
-                optionalServices: [SERVICE] }).then(d => { const n = String(d.name || ''); if (!n.endsWith(serie) && !/(0000|XXXX)$/.test(n)) throw new Error('Elegiste «' + d.name + '»: no termina en ' + serie + ' ni es una R1 genérica.'); return d; });
+                optionalServices: [SERVICE, R1_SERVICE, GAP_SERVICE] }).then(d => { const n = String(d.name || ''); if (!n.endsWith(serie) && !/(0000|XXXX)$/.test(n)) throw new Error('Elegiste «' + d.name + '»: no termina en ' + serie + ' ni es una R1 genérica.'); return d; });
         }
         const generic = 'TQT_R2_V' + pcb.version + '_XXXX';
         return navigator.bluetooth.requestDevice({ filters: [{ name }, { name: legacy }, { name: generic }], optionalServices: [SERVICE] });
+    }
+    /* v1.4.146: nombre Bluetooth de la R1.
+       La base genérica (STM32 4.9) guarda «TQT_R1_V30_0000» en la EEPROM al arrancar o al restablecerse, y grabar el STM32
+       conserva ese nombre. Después de grabar se lee el nombre que ANUNCIA la placa (no el del inventario ni el de la lista
+       del navegador, que puede ser viejo) y, si es el genérico, RST4 repone el de la identidad grabada. */
+    const canon = n => String(n || '').trim().toUpperCase().replace(/-/g, '_');
+    const pausa = (ms, signal) => bounded(sleep(ms), signal, ms + 5000);
+    async function leerNombre(device, signal, limite = 25000) {
+        const fin = Date.now() + limite;
+        do {
+            check(signal);
+            try {
+                const server = device.gatt.connected ? device.gatt : await bounded(device.gatt.connect(), signal);
+                const service = await bounded(server.getPrimaryService(GAP_SERVICE), signal);
+                const value = await bounded((await bounded(service.getCharacteristic(GAP_NAME), signal)).readValue(), signal);
+                const nombre = new TextDecoder().decode(value).replace(/\0+$/, '').trim();
+                if (nombre) return nombre;
+            } catch (e) { check(signal); device.gatt.disconnect(); }
+            await pausa(700, signal);
+        } while (Date.now() < fin);
+        return null;
+    }
+    async function corregirNombre(device, pcb, signal, stage, forzar = false, espera = 0) {
+        stage('Comprobando el nombre Bluetooth que anuncia la R1');
+        const antes = await leerNombre(device, signal);
+        let nombre = antes;
+        if (canon(antes) === canon(pcb.nombre)) return { ok: true, nombre, antes, cambiado: false };
+        // Un nombre distinto del genérico pudo ponerlo una persona: RST4 borraría también sus ajustes, así que solo se avisa.
+        if (!forzar && !/(0000|XXXX)$/.test(canon(antes || device.name))) return { ok: false, nombre, antes, cambiado: false };
+        if (espera) await pausa(espera, signal);   // el STM32 recién grabado todavía está arrancando
+        for (let intento = 1; intento <= 3; intento++) {
+            stage('Corrigiendo el nombre Bluetooth de la R1' + (intento > 1 ? ' (intento ' + intento + ' de 3)' : ''));
+            try {
+                const server = device.gatt.connected ? device.gatt : await bounded(device.gatt.connect(), signal);
+                const service = await bounded(server.getPrimaryService(R1_SERVICE), signal);
+                const char = await bounded(service.getCharacteristic(R1_CHAR), signal);
+                await bounded(char.writeValueWithResponse(new TextEncoder().encode('RST4')), signal);
+                // Conectados hasta que el STM32 termine de arrancar: el ESP32 aplica el nombre reiniciándose al soltar
+                // Bluetooth, y si lo hace antes el STM32 se queda sin la MAC («S29 sin MAC»).
+                await pausa(15000, signal);
+            } catch (e) { check(signal); }
+            device.gatt.disconnect();
+            await pausa(4000, signal);
+            stage('Comprobando el nombre Bluetooth después del reinicio');
+            nombre = await leerNombre(device, signal);
+            if (canon(nombre) === canon(pcb.nombre)) return { ok: true, nombre, antes, cambiado: true };
+        }
+        return { ok: false, nombre, antes, cambiado: false };
+    }
+    /* Botón «Corregir nombre Bluetooth»: placas ya programadas que siguen anunciando 0000. No graba firmware. */
+    async function fixName({ pcb, signal, stage }) {
+        if (!navigator.bluetooth || !window.isSecureContext) throw new Error('Se necesita Bluetooth y Chrome/Edge en HTTPS o localhost.');
+        check(signal);
+        unit = 'R1';
+        let device, chars;
+        const abortDevice = () => device?.gatt?.disconnect();
+        try {
+            const selection = chooseDevice(pcb);
+            stage('Selecciona la R1 conectada por Bluetooth');
+            device = await bounded(selection, signal, 120000);
+            devices.set(pcb.nombre, device);
+            signal?.addEventListener('abort', abortDevice);
+            stage('Conectando y verificando la identidad de la R1');
+            let info;
+            ({ chars, info } = await readDevice(device, signal));
+            if (info.enrollment === 1) throw new Error('Esta R1 todavía tiene la base genérica: primero dala de alta (sección ESP32) y graba su STM32.');
+            if (canon(info.nombre) !== canon(pcb.nombre)) throw new Error('La placa elegida es ' + info.nombre + ', no ' + pcb.nombre + '.');
+            if (String(info.stm_fw || '') === '4.9') throw new Error('El STM32 todavía tiene la base genérica 4.9: grábalo primero por Bluetooth. El nombre se corrige solo al terminar.');
+            cleanup(chars); chars = null;
+            return await corregirNombre(device, pcb, signal, stage, true);
+        } finally {
+            signal?.removeEventListener('abort', abortDevice);
+            cleanup(chars);
+            device?.gatt?.disconnect();
+        }
     }
     function stmPending() { try { return JSON.parse(sessionStorage.getItem(STM_STORAGE) || 'null'); } catch (_) { return null; } }
     function stmSave(value) { if (value) sessionStorage.setItem(STM_STORAGE, JSON.stringify(value)); else sessionStorage.removeItem(STM_STORAGE); }
@@ -210,6 +288,14 @@
         unit = 'R1';
         let device, chars, job = null, committed = false;
         const abortDevice = () => device?.gatt?.disconnect();
+        // El STM32 ya quedó grabado y registrado: un fallo aquí se informa, pero no deshace el resultado.
+        const conNombre = async data => {
+            committing(false); cleanup(chars);
+            let nombre_ble;
+            try { nombre_ble = await corregirNombre(device, pcb, signal, stage, false, 6000); }
+            catch (e) { nombre_ble = { ok: false, nombre: null, error: String(e?.message || e) }; }
+            return Object.assign({}, data, { nombre_ble });
+        };
         try {
             const selection = chooseDevice(pcb);
             stage('Selecciona la R1 conectada por Bluetooth');
@@ -227,7 +313,7 @@
                 stage('Comprobando la versión del STM32');
                 const result = await api('/api/esp32/ota/stm/result/' + saved.job_id, { method: 'POST', body: info });
                 if (!result.ok) throw new Error(result.error);
-                stmSave(null); return result.data;
+                stmSave(null); return await conNombre(result.data);
             }
             if (stmPending()) throw new Error('Primero comprueba o descarta la actualización del STM32 pendiente.');
             stage('STM32 actual: FW ' + (info.stm_fw || '?') + '. Preparando la imagen cifrada');
@@ -259,7 +345,7 @@
             const result = await api('/api/esp32/ota/stm/result/' + job, { method: 'POST', body: info });
             if (!result.ok) throw new Error(result.error);
             stmSave(null);
-            return result.data;
+            return await conNombre(result.data);
         } catch (error) {
             if (job && !committed) {
                 if (device?.gatt?.connected && chars?.control) {
@@ -372,7 +458,7 @@
         }
     }
     window.TQTR2OTA = {
-        execute, pending, executeStm, stmPending,
+        execute, pending, executeStm, stmPending, fixName,
         async discardStm(api) {
             const value = stmPending(); if (!value) return;
             const result = await api('/api/esp32/ota/cancel/' + value.job_id, { method: 'POST' });

@@ -1,5 +1,12 @@
 # Historial de versiones — Escáner TQT
 
+## 1.4.146 — 2026-12-21 · R1: ya no queda como 0000 después de programarla por Bluetooth
+
+- La base genérica guarda `TQT_R1_V30_0000` en la EEPROM y la grabación del STM32 lo conservaba: la web mostraba el número del inventario y la placa se anunciaba como `0000`. Antes no pasaba porque el primer arranque ya tenía la identidad real.
+- Al terminar «Actualizar STM32 por Bluetooth», la web lee el nombre que **anuncia la placa**. Si es el genérico, envía `RST4` (valores de fábrica), espera el reinicio y lo vuelve a leer, hasta 3 veces. Etapa nueva «Nombre Bluetooth»; si no queda bien, lo avisa en vez de darlo por bueno.
+- Botón **Corregir nombre Bluetooth** para las R1 ya programadas: no graba firmware.
+- Un nombre distinto del genérico no se cambia solo, para no borrar ajustes; se avisa. Sin cambios en la base de datos ni en el firmware.
+
 ## 1.4.145 — 2026-12-21 · Pruebas automáticas con R1 en firmware 5.0
 
 - El agente de pruebas no reconocía la trama `S38` del firmware 5.0 como respuesta a su consulta de estado. Tras el primer movimiento se detenía con «Sigue pendiente S29 posterior a $SMSG=Status» y todas las pruebas siguientes fallaban igual. Afectaba a cualquier R1 en 5.0, también en producción (0083, 11 y 14 de diciembre).

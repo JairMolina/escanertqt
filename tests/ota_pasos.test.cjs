@@ -20,6 +20,8 @@ test('cada texto stage() de executeStm existe en esp32_ota.js y lleva a su etapa
         ['Enviando la imagen del STM32 (FW 5.0) por Bluetooth', 2],
         ['Imagen verificada por el ESP32; grabando el STM32 por su cargador (no apagues la tarjeta)', 3],
         ['STM32 grabado; comprobando la versión que arrancó', 4],
+        ['Comprobando el nombre Bluetooth que anuncia la R1', 5],
+        ['Corrigiendo el nombre Bluetooth de la R1', 5],
     ];
     assert.ok(src.includes('grabando el STM32 por su cargador') && src.includes('comprobando la versión que arrancó'));
     const p = P.crear(h, 'stm');

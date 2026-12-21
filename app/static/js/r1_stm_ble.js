@@ -20,10 +20,12 @@ window.TQTR1StmBle = function (ctx) {
         try { await window.TQTR2OTA.discardStm(api); write('Actualización pendiente descartada.'); } catch (e) { write('✗ ' + e.message); }
         enable();
     } }, 'Descartar pendiente');
+    // v1.4.146: placas ya programadas que se siguen anunciando como 0000; no graba firmware
+    const btnName = h('button', { class: 'btn', type: 'button', onclick: () => corregirNombre() }, 'Corregir nombre Bluetooth');
     const btnStop = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => controller?.abort() }, 'Detener');
     const el = h('div', { class: 'stack prog-ble' },
         h('div', { class: 'field' }, h('label', { for: select.id }, 'Firmware STM32 por Bluetooth (5.x; la 4.9 solo es la base por J-Link)'), select, hint),
-        h('div', { class: 'row wrap prog-acciones' }, btnRun, btnVerify, btnDiscard, btnStop),
+        h('div', { class: 'row wrap prog-acciones' }, btnRun, btnName, btnVerify, btnDiscard, btnStop),
         pasos.el, bar, progressTxt, result, log);
     function write(line) { log.hidden = false; log.textContent += line + '\n'; log.scrollTop = log.scrollHeight; }
     function enable() {
@@ -34,6 +36,7 @@ window.TQTR1StmBle = function (ctx) {
         btnRun.disabled = busy || !pcb || !capability?.stm_ota || !select.value || Boolean(saved) || Boolean(espSaved) || !navigator.bluetooth;
         btnRun.textContent = busy ? 'Actualizando…' : pcb ? 'Actualizar STM32 de ' + pcb.nombre.slice(-4) + ' por Bluetooth' : 'Actualizar STM32 por Bluetooth';
         btnVerify.hidden = !own; btnDiscard.hidden = !saved; btnVerify.disabled = btnDiscard.disabled = busy;
+        btnName.disabled = busy || !pcb || Boolean(saved) || Boolean(espSaved) || !navigator.bluetooth;
         btnStop.hidden = !controller; btnStop.disabled = committing;
         hint.textContent = !pcb ? 'Elige una R1 de la lista.'
             : !navigator.bluetooth ? 'Este navegador no tiene Bluetooth: usa Chrome o Edge en HTTPS.'
@@ -73,6 +76,32 @@ window.TQTR1StmBle = function (ctx) {
             actions: [{ label, kind: 'primary', onClick: () => { resolve(true); return true; } },
                 { label: 'Cancelar', kind: 'ghost', onClick: () => { resolve(false); return true; } }] }));
     }
+    /* Aviso con el nombre LEÍDO de la placa, no con el del inventario. */
+    function avisoNombre(target, n) {
+        if (n?.ok) {
+            write('Nombre Bluetooth leído de la placa: ' + n.nombre + (n.cambiado ? ' (antes ' + (n.antes || 'sin leer') + ')' : '') + ' ✓');
+            return T.banner('ok', 'check', 'La placa se anuncia por Bluetooth como ' + n.nombre + '.');
+        }
+        const leido = n?.nombre ? 'La placa se anuncia como ' + n.nombre + ', no como ' + target.nombre + '.' : 'No se pudo leer el nombre que anuncia la placa.';
+        write('⚠ ' + leido + (n?.error ? ' ' + n.error : ''));
+        return T.banner('warn', 'alert', leido + ' Déjala encendida y pulsa «Corregir nombre Bluetooth».');
+    }
+    async function corregirNombre() {
+        if (!pcb || busy || !window.TQTR2OTA?.fixName) return;
+        const target = pcb;
+        if (!await confirmar('Corregir nombre Bluetooth', 'La R1 ' + target.nombre + ' volverá a sus valores de fábrica y se reiniciará para tomar su nombre real. No se graba firmware, pero se pierden sus ajustes personalizados (tiempo, protección, mapeo). Tarda unos 30 segundos.', 'Elegir la R1 y corregir')) return;
+        controller = new AbortController(); busy = true; committing = false;
+        result.hidden = true; pasos.reset(); bar.hidden = true; progressTxt.hidden = false; log.textContent = ''; enable();
+        try {
+            const n = await window.TQTR2OTA.fixName({ pcb: target, signal: controller.signal,
+                stage: text => { write(text + '…'); progressTxt.textContent = text + '…'; pasos.etapa(text); } });
+            if (n.ok) pasos.terminado(); else pasos.error();
+            progressTxt.textContent = n.ok ? 'Nombre Bluetooth correcto: ' + n.nombre : 'El nombre no cambió.';
+            result.hidden = false; result.replaceChildren(avisoNombre(target, n));
+        } catch (e) {
+            pasos.error(); write('✗ ' + e.message); progressTxt.textContent = e.message;
+        } finally { busy = false; controller = null; enable(); }
+    }
     async function run(recovery) {
         if (!pcb || busy || !window.TQTR2OTA?.executeStm) return;
         const target = pcb, chosen = select.selectedOptions[0]?.textContent || '';
@@ -90,12 +119,13 @@ window.TQTR1StmBle = function (ctx) {
                     progressTxt.textContent = (timing.stm ? 'Programando STM32 ' : 'Enviando al ESP32 ') + percent + '% · ' + Math.round(done / 1024) + ' / ' + Math.round(total / 1024) + ' KB';
                 },
                 committing: value => { committing = value; enable(); } }, recovery);
-            pasos.terminado(); fill.style.width = '100%';
+            pasos.terminado(r.nombre_ble?.ok ? '' : 'nombre'); fill.style.width = '100%';
             const seg = Math.round((performance.now() - t0) / 1000);
             write('STM32 actualizado y verificado ✓ · FW ' + (r.previous_fw || '?') + ' → ' + r.fw + ' (' + seg + ' s)');
             progressTxt.textContent = 'STM32 actualizado y verificado · FW ' + r.fw;
             result.hidden = false;
             result.replaceChildren(T.banner('ok', 'check', target.nombre + ': STM32 actualizado por Bluetooth a FW ' + r.fw + '.'),
+                avisoNombre(target, r.nombre_ble),
                 h('p', { class: 'hint' }, 'La versión la confirmó el propio STM32 al arrancar. El inventario ya muestra FW ' + r.fw + '.'));
             toast('R1 · STM32 actualizado a FW ' + r.fw, { kind: 'ok' });
             ctx.alTerminar?.(target);

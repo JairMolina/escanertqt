@@ -2,6 +2,8 @@
 
 Caso resuelto con la R1 0128 el 2026-12-21. Sirve para cualquier R1 que se vea como `TQT_R1_V30_0000`.
 
+**Desde la web 1.4.146 se corrige solo** al grabar el STM32 por Bluetooth. Para una R1 ya programada que sigue como `0000`: **Programación › TQT R1 › STM32 › Por Bluetooth › «Corregir nombre Bluetooth»**. No hace falta regrabarla.
+
 ## Por qué pasa
 
 La R1 tiene la base genérica (STM32 4.9 e identidad de relleno) y le falta su identidad real. El número está en dos lugares:
@@ -11,7 +13,9 @@ La R1 tiene la base genérica (STM32 4.9 e identidad de relleno) y le falta su i
 | Flash del STM32 | ID, R2 vinculada y MAC de la R2 | Grabando el STM32 desde la web |
 | EEPROM | Nombre visible, también por Bluetooth | `$SMSG=Reset_44`. Grabar el STM32 **no** la borra |
 
-Por eso, después de grabar, la placa puede tener `ID 0128` y seguir anunciándose como `0000`.
+Con los firmwares anteriores no pasaba: se grababan con la identidad real y la EEPROM vacía, así que el primer nombre guardado ya era el correcto. Con la base genérica, el primero es `0000`. La R2 no tiene este problema: su firmware reescribe el nombre con el de su identidad en cada arranque.
+
+Por eso, con una web anterior a 1.4.146, después de grabar, la placa puede tener `ID 0128` y seguir anunciándose como `0000`.
 
 ## Cómo reconocerlo
 
@@ -27,8 +31,8 @@ Deja encendida **una sola R1**. Su R2 debe estar vinculada en la web y tener MAC
 
 1. **Programación › TQT R1 › ESP32**: elige la tarjeta y pulsa «Dar de alta ESP32 genérico por Bluetooth». En la ventana del navegador elige `TQT_R1_V30_0000`.
    - Si la web rechaza el alta, conecta la R1 por USB y usa «Instalar por serial».
-2. **STM32 › Por Bluetooth**: graba FW 5.0. No apagues la tarjeta mientras graba.
-3. **Pruebas automáticas**: con el banco libre y la R2 encendida, corre una campaña nueva de **1 ciclo**. El perno se mueve. Al empezar se envía `Reset_44`, que repone el nombre correcto.
+2. **STM32 › Por Bluetooth**: graba FW 5.0. No apagues la tarjeta hasta que termine la etapa «Nombre Bluetooth»: ahí la web lee el nombre que anuncia la placa y, si es `0000`, lo corrige con `RST4` (equivale a `Reset_44`).
+3. **Pruebas automáticas**: con el banco libre y la R2 encendida, corre una campaña nueva de **1 ciclo**. El perno se mueve. También envía `Reset_44` al empezar, así que corrige el nombre si algo falló antes. Si grabaste el STM32 por J-Link, usa este paso o el botón.
 
 Resultado esperado en el primer paso: `TQT_R1_V30_<número> | ID <número> | FW 5.0 | MAC <la del inventario>`.
 
@@ -51,4 +55,7 @@ Agrega una fila por cada placa. La MAC permite saber si es la misma.
 | Fecha | R1 | MAC | R2 | Resultado |
 | --- | --- | --- | --- | --- |
 | 2026-12-21 | 0128 | `8C:8C:29:C3:F7:12` | 0115 | Corregida: aprobó las 14 etapas con FW 5.0 |
-| 2026-12-21 | 0076 | `8C:8C:29:C3:F6:E6` | 0076 | **Pendiente**: sigue con la base genérica |
+| 2026-12-21 | 0076 | `8C:8C:29:C3:F6:E6` | 0076 | Corregida: prueba automática aprobada con FW 5.0 a las 12:00 |
+| 2026-12-21 | 0058 | `8C:8C:29:C3:F7:1A` | 0058 | **Pendiente**: STM32 con base genérica 4.9 (`ID 0000`). Falta el alta y grabar 5.0 |
+| — | 0050 | `8C:8C:29:C3:D8:12` | 0050 | **Por revisar**: en FW 5.0 desde el 15 de diciembre, sin prueba posterior |
+| — | 0064 | `8C:8C:29:C3:D6:72` | 0064 | **Por revisar**: en FW 5.0 desde el 15 de diciembre, sin prueba posterior |
