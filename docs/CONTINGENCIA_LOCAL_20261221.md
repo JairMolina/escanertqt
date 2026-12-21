@@ -33,6 +33,8 @@ Respaldo diario de lo capturado: `powershell -ExecutionPolicy Bypass -File .\res
 
 ## Raspberry del banco
 
+**Ya está en modo local desde el 2026-12-21.** El script queda en la carpeta personal de `devsky`. Estos son los comandos para repetirlo:
+
 Desde PowerShell en la PC. Pide la contraseña de la Raspberry (la escribes tú):
 
 ```powershell
@@ -50,7 +52,7 @@ De regreso, con producción ya respondiendo:
 ssh -t devsky@192.168.3.244 "sh cambiar_servidor.sh produccion"
 ```
 
-La **DYMO compartida** usa otro agente, instalado en la Raspberry y fuera de este repositorio. El script solo muestra dónde parece estar. Mientras no se cambie, las etiquetas compartidas pedidas en local no salen.
+La **DYMO compartida** es otro servicio de la Raspberry (`tqt-print`, en `/opt/tqt-print`). El mismo script le cambia la dirección con un ajuste aparte de systemd, sin tocar su token ni su código, y «produccion» lo quita. Para cambiar solo la DYMO: `sh cambiar_servidor.sh dymo https://192.168.3.36:8443`.
 
 ## Cuando vuelva producción
 
@@ -107,4 +109,6 @@ Protecciones: simula por defecto; todo ocurre en una transacción; exige un resp
 - Script de la Raspberry en Debian 13 con Python 3.13 y un agente simulado, contra el servidor local real: ida, regreso, huella incorrecta y producción caída, OK.
 - Los comandos del prompt, de principio a fin, en un Compose desechable con una copia de la base del 8: `VERIFICACIÓN OK` en el ensayo y en la fusión final, web sana al arrancar y segundo intento rechazado.
 
-Sin probar todavía: la Raspberry física, la DYMO y la fusión en la Orange Pi.
+- Raspberry física cambiada al servidor local el 2026-12-21: agente de pruebas 1.4.144 con el puerto serie conectado y servicio de la DYMO conectado; ambos reciben 200 del servidor local.
+
+Sin probar todavía: una prueba con tarjeta y una etiqueta en papel desde el servidor local, el regreso de la Raspberry física a producción y la fusión en la Orange Pi.
