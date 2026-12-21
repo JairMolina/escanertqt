@@ -26,7 +26,7 @@ Desde el 2026-12-21. Producción (`https://inventariotqt.site`) no responde y no
 3. Las contraseñas son las que había el 18 de diciembre. Las cuentas creadas en local **no** se copian a producción.
 4. Lo que producción registró del 18 de diciembre a las 03:00 al corte no se ve aquí. Si una placa no aparece, puede darse de alta: al fusionar se reconoce por su MAC, nombre o serie y no se duplica.
 5. En tarjetas, activos, parejas AntiJammer y series `X…` de Caiquén, el mismo número puede haberse usado en producción para otra cosa. Esos casos no se fusionan solos: salen en el reporte.
-6. El alta de R1 y R2 con base genérica usa en local la misma clave que producción. La clave coincide con las bases del repositorio; falta probarla con una placa.
+6. El alta de R1 y R2 con base genérica usa en local la misma clave que producción. La clave coincide con las bases del repositorio; se probó con la R1 0128 el 2026-12-21.
 7. Sin correo ni alta automática en Skytec, salvo que se configuren sus variables en `.env`.
 8. No actualices ni restaures la base local a mano. Si hubiera que hacerlo, la foto base deja de servir.
 
@@ -114,6 +114,8 @@ Se agrega aquí todo cambio que afecte a la base local, la Raspberry o la fusió
 | 2026-12-21 10:23 | Raspberry al servidor local: agente de pruebas y, después, DYMO compartida |
 | 2026-12-21 | Se carga el respaldo del 18 de diciembre, `tqt-20261218T090003589272Z.tar.gz` (SHA-256 `31fc6c1a…14b5`, coincide con su archivo). Antes de reemplazar se comprobó, con la web detenida, que había **0 cambios locales**. Nueva foto base: `base-fusion-20261218.db` |
 | 2026-12-21 | Se copia al volumen local la clave de alta de placas (`r2_enrollment_signing.pem`) del mismo respaldo. No viaja en la fusión: la Orange Pi ya la tiene |
+| 2026-12-21 10:50–11:04 | Pruebas automáticas bloqueadas por «Identidad/MAC no coincide»: las R1 0076 y 0128 traían la base genérica (`ID 0000`, sin MAC de su R2). No es una falla del servidor local |
+| 2026-12-21 11:15–11:17 | R1 0128 (MAC `8C:8C:29:C3:F7:12`): alta del ESP32 por Bluetooth y STM32 a FW 5.0 desde la web. La placa ya reporta `ID 0128`, R2 `0115` y la MAC de esa R2. Primera alta con la clave del respaldo. **Viaja en la fusión.** Pendiente: prueba automática completa, y la 0076 |
 
 Del respaldo **no** se usaron las contraseñas de correo y Skytec ni el token de Cloudflare. No arrancar `cloudflared` en la PC: habría dos servidores atendiendo el mismo dominio. El `.tar.gz` contiene todas esas claves; guárdalo en privado.
 
