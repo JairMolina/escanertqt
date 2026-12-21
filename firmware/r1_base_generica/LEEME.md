@@ -48,6 +48,8 @@ En **Programación › TQT R1**, elige la tarjeta (QR o número):
 
 Mientras no se hace el paso 2, el STM32 trae la identidad de relleno. Por eso la R1 todavía no se enlaza con su R2.
 
+Si después de grabarla la R1 sigue apareciendo como `0000`, falta el `Reset_44` que envía la prueba automática. Guía: `docs/R1_APARECE_0000.md`.
+
 ## Cuidados
 
 - Ten **una sola R1 encendida** cerca al darla de alta. Si la R1 no tiene MAC registrada, la web se la asigna a la tarjeta elegida.
