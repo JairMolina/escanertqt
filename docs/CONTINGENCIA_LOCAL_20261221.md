@@ -119,8 +119,30 @@ Se agrega aquí todo cambio que afecte a la base local, la Raspberry o la fusió
 | 2026-12-21 11:22–11:27 | Primera prueba de la 0128: «S29 sin MAC», una sola vez (el ESP32 se reinicia al recibir el nombre nuevo). La segunda pasó identidad y primer movimiento, y se trabó por un error del agente con la trama `S38` del FW 5.0 |
 | 2026-12-21 | Web y agente 1.4.145 en local: corrige ese error. **Producción necesita 1.4.145 o posterior** para probar R1 en FW 5.0 |
 | 2026-12-21 11:40 | Con la 1.4.145, la 0128 (R1 en FW 5.0, R2 0115) **aprobó las 14 etapas**. `Reset_44`, que envía cada prueba, repuso el nombre de la EEPROM: la Raspberry y la laptop la ven por Bluetooth como `TQT_R1_V30_0128`. Pendiente: la 0076. Guía para otros casos: `docs/R1_APARECE_0000.md` |
-| 2026-12-21 | Web 1.4.146 en local: al grabar el STM32 de una R1 por Bluetooth se lee y corrige el nombre que anuncia la placa. Falta probarlo con una R1 física |
+| 2026-12-21 | Web 1.4.146 en local: al grabar el STM32 de una R1 por Bluetooth se lee y corrige el nombre que anuncia la placa. **Sin confirmar en una placa real:** la 0064 y la 0098 se grabaron después, pero el navegador no había recargado la página y no hay registro de que corriera la corrección |
 | 2026-12-21 | Web 1.4.147: se quita el botón manual que traía la 1.4.146; queda solo la corrección automática. La R1 0058 aprobó tres ciclos en FW 5.0. Validación: suite completa de 1331 pruebas sin fallos, 11 de JavaScript y tres agentes (lógica, interfaz y documentación) sin errores. Riesgo aceptado: si no se puede leer el nombre y Windows recuerda la placa como `0000`, se restablece y pierde sus ajustes personalizados |
+| 2026-12-21 11:52–12:37 | Parejas 0076 y 0058: R2 a FW 4.2, alta del ESP32 de la R1 y STM32 de 4.9 a 5.0. La 0076 aprobó a las 12:00. La 0058 falló a las 12:16 (sensores `ON=0 OFF=0`) y a las 12:23 (no llegó el S29 final), tuvo tres pruebas no verificadas por un reintento serial, y aprobó cinco ciclos entre las 12:24 y las 12:35. **Viaja en la fusión** |
+| 2026-12-21 12:39 | Instalada la web 1.4.147. El agente de la Raspberry se actualizó solo |
+| 2026-12-21 12:41–12:50 | Pareja 0064: el inventario decía FW 5.0 (OTA del 15 de diciembre), pero la placa respondió `ID 0000` con FW 4.9. R2 a 4.2, alta y STM32 a 5.0; aprobó a las 12:48. **El FW del inventario no garantiza lo que trae la placa.** **Viaja en la fusión** |
+| 2026-12-21 12:57–13:19 | Pareja 0098: R2 a 4.2, alta y STM32 a 5.0. Tres fallos «R1 informó error motor 4» (13:09–13:10), una prueba sin respuesta y otra en la que el perno asentó al segundo intento; aprobó a las 13:17. Vigilar su motor. **Viaja en la fusión** |
+| 2026-12-21 13:26–13:28 | Pareja 0103: la R1 responde `ID 0000`, FW 4.9. OTA de la R2 iniciada, **sin terminar** a las 13:31. Pendiente: R2, alta y STM32 de la R1 |
+| 2026-12-21 | La DYMO compartida imprimió 8 etiquetas desde el servidor local: aprobadas 0128, 0076, 0058, 0064 y 0098; cable 0128, 0058 y 0103. La cola no viaja en la fusión |
+
+### Qué tiene la base local que no tiene el respaldo (2026-12-21 13:30)
+
+Comparación de una copia de la base local con `base-fusion-20261218.db`; `quick_check` ok.
+
+| Dato | Cambio |
+| --- | --- |
+| Pruebas TQT | 51 nuevas (1831 → 1882) y 5723 eventos |
+| Campañas y ciclos | 8 y 27 nuevos |
+| Programación por Bluetooth | 13 trabajos, 5 altas de R1 y 4 claves OTA nuevas |
+| Inventario PCB | 4 R1 pasan de FW 4.4 a 5.0: 0058, 0076, 0098 y 0128 |
+| Tarjetas | 5 actualizadas: 313, 319, 330, 344 y 367 |
+| Movimientos | 34 nuevos |
+| No viajan | Cola de la DYMO, agentes, estaciones y comandos |
+
+No se borró ni se dio de alta ninguna placa o tarjeta en el inventario.
 
 Del respaldo **no** se usaron las contraseñas de correo y Skytec ni el token de Cloudflare. No arrancar `cloudflared` en la PC: habría dos servidores atendiendo el mismo dominio. El `.tar.gz` contiene todas esas claves; guárdalo en privado.
 
@@ -129,10 +151,11 @@ Del respaldo **no** se usaron las contraseñas de correo y Skytec ni el token de
 - `tests/test_fusion_contingencia.py`: 21 pruebas con datos sintéticos, OK. Una exige que toda tabla nueva de la web tenga regla de fusión.
 - Ensayo a escala real en copias desechables: 78 908 cambios (los del 8 al 14 de diciembre) aplicados sobre la base del 8. Resultado igual a la del 14 en todas las tablas que se fusionan, sin casos por revisar y con `verificar` OK.
 - Segundo ensayo con los datos del 14 al 18 de diciembre: 8 186 cambios, con altas, ediciones y borrados. Resultado igual a la base del 18 en todas las tablas que se fusionan, sin casos por revisar y con `verificar` OK.
+- Tercer ensayo, con lo registrado en local hasta las 13:30 del 21 de diciembre, aplicado sobre una copia de la foto base: `verificar` OK. El paquete fue solo de ensayo; la exportación final se hace cuando vuelva producción.
 - Exportación contra el servidor local recién preparado: 0 cambios.
 - Script de la Raspberry en Debian 13 con Python 3.13 y un agente simulado, contra el servidor local real: ida, regreso, huella incorrecta y producción caída, OK.
 - Los comandos del prompt, de principio a fin, en un Compose desechable con una copia de la base del 8: `VERIFICACIÓN OK` en el ensayo y en la fusión final, web sana al arrancar y segundo intento rechazado.
 
 - Raspberry física cambiada al servidor local el 2026-12-21: agente de pruebas 1.4.144 con el puerto serie conectado y servicio de la DYMO conectado; ambos reciben 200 del servidor local.
 
-Sin probar todavía: una prueba con tarjeta y una etiqueta en papel desde el servidor local, el regreso de la Raspberry física a producción y la fusión en la Orange Pi.
+Sin probar todavía: la corrección automática del nombre `0000` en una placa real, el regreso de la Raspberry física a producción y la fusión en la Orange Pi.

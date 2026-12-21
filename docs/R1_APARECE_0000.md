@@ -48,6 +48,10 @@ Resultado esperado en el primer paso: `TQT_R1_V30_<número> | ID <número> | FW 
 | Una campaña vieja muestra `0000` | Es historial | Inicia una campaña nueva |
 | El alta falla en un servidor nuevo o restaurado | Falta la clave de alta | Restaura `r2_enrollment_signing.pem` del respaldo, junto a la base. Nunca al repositorio |
 
+## Después de actualizar la web
+
+Recarga la página de Programación con Ctrl+F5. Una pestaña abierta desde antes sigue usando el código anterior, sin la corrección.
+
 ## Registro de casos
 
 Agrega una fila por cada placa. La MAC permite saber si es la misma.
@@ -56,6 +60,8 @@ Agrega una fila por cada placa. La MAC permite saber si es la misma.
 | --- | --- | --- | --- | --- |
 | 2026-12-21 | 0128 | `8C:8C:29:C3:F7:12` | 0115 | Corregida: aprobó las 14 etapas con FW 5.0 |
 | 2026-12-21 | 0076 | `8C:8C:29:C3:F6:E6` | 0076 | Corregida: prueba automática aprobada con FW 5.0 a las 12:00 |
-| 2026-12-21 | 0058 | `8C:8C:29:C3:F7:1A` | 0058 | Corregida: FW 5.0 y tres pruebas automáticas aprobadas (12:24, 12:26 y 12:28) |
-| — | 0050 | `8C:8C:29:C3:D8:12` | 0050 | **Por revisar**: en FW 5.0 desde el 15 de diciembre, sin prueba posterior |
-| — | 0064 | `8C:8C:29:C3:D6:72` | 0064 | **Por revisar**: en FW 5.0 desde el 15 de diciembre, sin prueba posterior |
+| 2026-12-21 | 0058 | `8C:8C:29:C3:F7:1A` | 0058 | Corregida: FW 5.0 y cinco pruebas automáticas aprobadas (12:24 a 12:35) |
+| — | 0050 | `8C:8C:29:C3:D8:12` | 0050 | **Por revisar**: en FW 5.0 desde el 15 de diciembre, sin prueba posterior. Puede traer la base genérica, como la 0064: comprobar primero |
+| 2026-12-21 | 0064 | `8C:8C:29:C3:D6:72` | 0064 | Corregida: traía la base genérica 4.9 aunque el inventario decía 5.0. FW 5.0 y prueba aprobada a las 12:48 |
+| 2026-12-21 | 0098 | `8C:8C:29:C3:D6:B6` | 0098 | Corregida: FW 5.0 y prueba aprobada a las 13:17, tras tres errores de motor 4 |
+| 2026-12-21 | 0103 | `8C:8C:29:C3:D7:12` | 0103 | **Pendiente**: base genérica 4.9 (`ID 0000`). Falta el alta y grabar 5.0 |
