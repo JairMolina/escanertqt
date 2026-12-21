@@ -7,7 +7,7 @@ ID del paquete: <PEGAR_ID>
 CONTEXTO
 La Orange Pi estuvo sin luz desde alrededor del 21-dic-2026.
 Mientras tanto se trabajó en un servidor local.
-Ese servidor partió de una copia de producción del 14-dic-2026.
+Ese servidor partió de una respaldo de producción del 18-dic-2026.
 Hay que AGREGAR a producción solo lo hecho en local.
 Producción conserva TODO lo suyo: si un dato cambió en ambos
 lados, gana producción. La herramienta ya lo hace así.
@@ -105,7 +105,8 @@ fus verificar --paquete /fusion/cambios.db \
 PASO 6. Comprobar
 - Contenedor healthy; salud interna y pública ok.
 - Sin Traceback ni «database is locked» en el log reciente.
-- La base pertenece al mismo usuario que antes (uid 10001).
+- La base conserva el dueño y permisos que tenía
+  (anótalos en el paso 1: ls -ln servidor/data/db).
 - cloudflared sin reiniciar.
 
 PASO 7. Limpieza

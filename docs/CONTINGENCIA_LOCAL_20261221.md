@@ -2,16 +2,17 @@
 
 Desde el 2026-12-21. Producción (`https://inventariotqt.site`) no responde y no se puede tocar la Orange Pi. Se trabaja en la PC y, cuando vuelva producción, se le agregan **solo** los cambios hechos aquí, sin pisar los suyos.
 
-**Nunca reemplaces la base de producción con la local.** Se perdería todo lo registrado en producción entre el 14 de diciembre y el corte.
+**Nunca reemplaces la base de producción con la local.** Se perdería todo lo registrado en producción entre el 18 de diciembre a las 03:00 y el corte.
 
 ## Estado
 
 | Qué | Dónde |
 | --- | --- |
 | Web local | `https://192.168.3.36:8443`, contenedor `escaner-tqt`, versión 1.4.144 |
-| Datos de partida | Copia de producción del 2026-12-14 17:17 |
-| Foto base de la fusión | `respaldos/contingencia-20261221/base-fusion.db`. **No borrarla ni cambiarla**: sin ella no se puede fusionar |
+| Datos de partida | Respaldo de la Orange Pi del 2026-12-18 03:00 (web 1.4.140), migrado a 1.4.144 |
+| Foto base de la fusión | `respaldos/contingencia-20261221/base-fusion-20261218.db`. **No borrarla ni cambiarla**: sin ella no se puede fusionar |
 | Base local anterior | `respaldos/contingencia-20261221/base-inicial.db` |
+| Extraído del respaldo | `respaldos/contingencia-20261221/orangepi-20261218/` (base, clave de alta, `compose.yml` y `Dockerfile` de producción) |
 | Huellas | `respaldos/contingencia-20261221/SHA256.txt` |
 | Herramienta | `scripts/fusion_contingencia.py` y `scripts/asegurar_esquema.py` |
 | Raspberry | `deploy/raspberry/cambiar_servidor.sh` |
@@ -22,10 +23,10 @@ Desde el 2026-12-21. Producción (`https://inventariotqt.site`) no responde y no
 
 1. Entra siempre por `https://192.168.3.36:8443`, no por `localhost`: los instaladores de agentes toman la dirección del navegador.
 2. La PC debe seguir encendida, con Docker abierto y con la misma IP. Si la IP cambia, hay que actualizar `TQT_HOST_IP` en `.env` y repetir el cambio de la Raspberry.
-3. Las contraseñas son las que había el 14 de diciembre. Las cuentas creadas en local **no** se copian a producción.
-4. Lo que producción registró del 14 de diciembre al corte no se ve aquí. Si una placa no aparece, puede darse de alta: al fusionar se reconoce por su MAC, nombre o serie y no se duplica.
+3. Las contraseñas son las que había el 18 de diciembre. Las cuentas creadas en local **no** se copian a producción.
+4. Lo que producción registró del 18 de diciembre a las 03:00 al corte no se ve aquí. Si una placa no aparece, puede darse de alta: al fusionar se reconoce por su MAC, nombre o serie y no se duplica.
 5. En tarjetas, activos, parejas AntiJammer y series `X…` de Caiquén, el mismo número puede haberse usado en producción para otra cosa. Esos casos no se fusionan solos: salen en el reporte.
-6. **No funciona en local el alta de R1 y R2 con base genérica**: necesita una clave privada que solo tiene la Orange Pi. La web la rechaza con «de otro servidor». Las demás OTA y la programación por J-Link usan claves y firmwares que sí están en la base.
+6. El alta de R1 y R2 con base genérica usa en local la misma clave que producción. La clave coincide con las bases del repositorio; falta probarla con una placa.
 7. Sin correo ni alta automática en Skytec, salvo que se configuren sus variables en `.env`.
 8. No actualices ni restaures la base local a mano. Si hubiera que hacerlo, la foto base deja de servir.
 
@@ -44,7 +45,7 @@ ssh -t devsky@192.168.3.244 "sh cambiar_servidor.sh local https://192.168.3.36:8
 
 El script comprueba la huella del certificado, aparta la configuración y la cola pendiente de producción, cambia la dirección y reinicia el agente. El agente puede tardar un par de minutos en igualar su versión a la del servidor.
 
-Si `agent.log` muestra 401 o 410, el identificador del agente cambió después del 14 de diciembre. En ese caso, con el certificado ya instalado, usa «Generar comando de instalación» en Pruebas automáticas de la web local. La configuración de producción seguirá apartada.
+Si `agent.log` muestra 401 o 410, el identificador del agente cambió después del 18 de diciembre. En ese caso, con el certificado ya instalado, usa «Generar comando de instalación» en Pruebas automáticas de la web local. La configuración de producción seguirá apartada.
 
 De regreso, con producción ya respondiendo:
 
@@ -65,7 +66,7 @@ Termina o detén campañas, pruebas y programaciones, y deja de capturar en loca
 ```sh
 export MSYS_NO_PATHCONV=1
 K=/backups/contingencia-20261221
-docker exec -i escaner-tqt python - exportar --base $K/base-fusion.db --local /data/db/tqt_produccion.db --paquete $K/cambios.db < scripts/fusion_contingencia.py
+docker exec -i escaner-tqt python - exportar --base $K/base-fusion-20261218.db --local /data/db/tqt_produccion.db --paquete $K/cambios.db < scripts/fusion_contingencia.py
 ```
 
 Anota el `id` y el `sha256` que imprime. `cambios.db` lleva **solo** lo agregado, editado o borrado aquí. Contiene claves de placas: cópialo directo al servidor, nunca por GitHub, correo ni chat.
@@ -101,10 +102,26 @@ No viajan cuentas, contraseñas, ajustes, agentes, comandos ni la cola de la DYM
 
 Protecciones: simula por defecto; todo ocurre en una transacción; exige un respaldo nuevo antes de escribir; no se aplica dos veces; se detiene si faltan columnas, si quedarían referencias rotas o si un conteo no cuadra. `verificar` es una comprobación aparte que compara el respaldo con el resultado.
 
+## Bitácora
+
+Se agrega aquí todo cambio que afecte a la base local, la Raspberry o la fusión.
+
+| Fecha | Qué se hizo |
+| --- | --- |
+| 2026-12-21 10:00 | Copia de la base local anterior (datos del 8 de diciembre): `base-inicial.db` |
+| 2026-12-21 10:06 | Se carga la copia de producción del 14 de diciembre, hallada en la papelera. Foto base de ese momento: hoy `base-fusion-OBSOLETA-20261214.db`, **no usarla** |
+| 2026-12-21 10:16 | `TQT_PUBLIC_URL=https://inventariotqt.site` en el `.env` local, para que los QR impresos sigan sirviendo |
+| 2026-12-21 10:23 | Raspberry al servidor local: agente de pruebas y, después, DYMO compartida |
+| 2026-12-21 | Se carga el respaldo del 18 de diciembre, `tqt-20261218T090003589272Z.tar.gz` (SHA-256 `31fc6c1a…14b5`, coincide con su archivo). Antes de reemplazar se comprobó, con la web detenida, que había **0 cambios locales**. Nueva foto base: `base-fusion-20261218.db` |
+| 2026-12-21 | Se copia al volumen local la clave de alta de placas (`r2_enrollment_signing.pem`) del mismo respaldo. No viaja en la fusión: la Orange Pi ya la tiene |
+
+Del respaldo **no** se usaron las contraseñas de correo y Skytec ni el token de Cloudflare. No arrancar `cloudflared` en la PC: habría dos servidores atendiendo el mismo dominio. El `.tar.gz` contiene todas esas claves; guárdalo en privado.
+
 ## Evidencia (2026-12-21)
 
 - `tests/test_fusion_contingencia.py`: 21 pruebas con datos sintéticos, OK. Una exige que toda tabla nueva de la web tenga regla de fusión.
 - Ensayo a escala real en copias desechables: 78 908 cambios (los del 8 al 14 de diciembre) aplicados sobre la base del 8. Resultado igual a la del 14 en todas las tablas que se fusionan, sin casos por revisar y con `verificar` OK.
+- Segundo ensayo con los datos del 14 al 18 de diciembre: 8 186 cambios, con altas, ediciones y borrados. Resultado igual a la base del 18 en todas las tablas que se fusionan, sin casos por revisar y con `verificar` OK.
 - Exportación contra el servidor local recién preparado: 0 cambios.
 - Script de la Raspberry en Debian 13 con Python 3.13 y un agente simulado, contra el servidor local real: ida, regreso, huella incorrecta y producción caída, OK.
 - Los comandos del prompt, de principio a fin, en un Compose desechable con una copia de la base del 8: `VERIFICACIÓN OK` en el ensayo y en la fusión final, web sana al arrancar y segundo intento rechazado.

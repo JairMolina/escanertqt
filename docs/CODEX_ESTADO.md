@@ -4,9 +4,9 @@
 
 Guía completa: `docs/CONTINGENCIA_LOCAL_20261221.md`. Rama `contingencia-local-fusion`, base `e2cbfeb` (1.4.144, sin cambios en `app/` ni de versión). La Orange Pi no responde y no se puede tocar.
 
-El Docker local usa una copia de producción del 2026-12-14 17:17, con ID nuevos desde 5 000 001. La foto base está en `respaldos/contingencia-20261221/base-fusion.db`: **no borrarla ni reemplazar la base local**. Al volver producción se exporta con `scripts/fusion_contingencia.py` y se aplica con `docs/PROMPT_FUSION_PRODUCCION.txt`; en conflicto gana producción. Nunca sustituir la base de producción por la local.
+El Docker local usa el respaldo de la Orange Pi del 2026-12-18 03:00, con ID nuevos desde 5 000 001. La foto base está en `respaldos/contingencia-20261221/base-fusion-20261218.db`: **no borrarla ni reemplazar la base local**. Al volver producción se exporta con `scripts/fusion_contingencia.py` y se aplica con `docs/PROMPT_FUSION_PRODUCCION.txt`; en conflicto gana producción. Nunca sustituir la base de producción por la local.
 
-Evidencia: 21 pruebas de la fusión y 59 relacionadas OK; ensayo a escala real idéntico en todas las tablas que se fusionan; prompt ensayado completo en un Compose desechable. La suite completa no se ejecutó porque `app/` no cambió. Raspberry (agente de pruebas y DYMO) ya apuntada al servidor local con `deploy/raspberry/cambiar_servidor.sh`. Pendiente: prueba real con tarjeta y etiqueta en papel; al volver producción, `sh cambiar_servidor.sh produccion` en la Raspberry y fusionar. Ese despliegue incluye 1.4.142 a 1.4.144.
+Lo que se vaya haciendo se anota en la «Bitácora» de la guía. Evidencia: 21 pruebas de la fusión y 59 relacionadas OK; ensayo a escala real idéntico en todas las tablas que se fusionan; prompt ensayado completo en un Compose desechable. La suite completa no se ejecutó porque `app/` no cambió. Raspberry (agente de pruebas y DYMO) ya apuntada al servidor local con `deploy/raspberry/cambiar_servidor.sh`. Pendiente: prueba real con tarjeta y etiqueta en papel; al volver producción, `sh cambiar_servidor.sh produccion` en la Raspberry y fusionar. Ese despliegue incluye 1.4.142 a 1.4.144.
 
 ## 2026-12-18 — 1.4.144, SpeedLocker: salida a almacén y QR en la etiqueta (sin desplegar en producción)
 
