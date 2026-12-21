@@ -2,7 +2,7 @@
 
 Caso resuelto con la R1 0128 el 2026-12-21. Sirve para cualquier R1 que se vea como `TQT_R1_V30_0000`.
 
-**Desde la web 1.4.147 se corrige solo** al grabar el STM32 por Bluetooth; no hay botón ni paso extra. Una R1 que ya está en FW 5.0 y sigue como `0000` se corrige de cualquiera de estas dos formas: volver a pulsar «Actualizar STM32 por Bluetooth», o correr una prueba automática de 1 ciclo. Las dos borran los ajustes personalizados de esa R1.
+**Desde la web 1.4.147 se corrige solo** al grabar el STM32 por Bluetooth; no hay botón ni paso extra. Una R1 que ya está en FW 5.0 y sigue como `0000` se corrige de cualquiera de estas dos formas: volver a pulsar «Actualizar STM32 de NNNN por Bluetooth», o correr una prueba automática de 1 ciclo. Las dos borran los ajustes personalizados de esa R1.
 
 ## Por qué pasa
 

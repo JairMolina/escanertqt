@@ -79,7 +79,7 @@ window.TQTR1StmBle = function (ctx) {
             write('Nombre Bluetooth leído de la placa: ' + n.nombre + (n.cambiado ? ' (antes ' + (n.antes || 'sin leer') + ')' : '') + ' ✓');
             return T.banner('ok', 'check', 'La placa se anuncia por Bluetooth como ' + n.nombre + '.');
         }
-        const leido = n?.nombre ? 'La placa se anuncia como ' + n.nombre + ', no como ' + target.nombre + '.' : 'No se pudo leer el nombre que anuncia la placa.';
+        const leido = n?.nombre ? 'La placa se anuncia como ' + n.nombre + ', no como ' + target.nombre.replace(/-/g, '_') + '.' : 'No se pudo leer el nombre que anuncia la placa.';
         write('⚠ ' + leido + (n?.error ? ' ' + n.error : ''));
         return T.banner('warn', 'alert', leido + ' El firmware sí quedó grabado. Déjala encendida y vuelve a pulsar «Actualizar STM32», o corre una prueba automática de un ciclo: ambas reponen el nombre.');
     }

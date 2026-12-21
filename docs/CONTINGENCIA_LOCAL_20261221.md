@@ -120,7 +120,7 @@ Se agrega aquí todo cambio que afecte a la base local, la Raspberry o la fusió
 | 2026-12-21 | Web y agente 1.4.145 en local: corrige ese error. **Producción necesita 1.4.145 o posterior** para probar R1 en FW 5.0 |
 | 2026-12-21 11:40 | Con la 1.4.145, la 0128 (R1 en FW 5.0, R2 0115) **aprobó las 14 etapas**. `Reset_44`, que envía cada prueba, repuso el nombre de la EEPROM: la Raspberry y la laptop la ven por Bluetooth como `TQT_R1_V30_0128`. Pendiente: la 0076. Guía para otros casos: `docs/R1_APARECE_0000.md` |
 | 2026-12-21 | Web 1.4.146 en local: al grabar el STM32 de una R1 por Bluetooth se lee y corrige el nombre que anuncia la placa. Falta probarlo con una R1 física |
-| 2026-12-21 | Web 1.4.147: se quita el botón manual que traía la 1.4.146; queda solo la corrección automática. La R1 0058 aprobó tres ciclos en FW 5.0 |
+| 2026-12-21 | Web 1.4.147: se quita el botón manual que traía la 1.4.146; queda solo la corrección automática. La R1 0058 aprobó tres ciclos en FW 5.0. Validación: suite completa de 1331 pruebas sin fallos, 11 de JavaScript y tres agentes (lógica, interfaz y documentación) sin errores. Riesgo aceptado: si no se puede leer el nombre y Windows recuerda la placa como `0000`, se restablece y pierde sus ajustes personalizados |
 
 Del respaldo **no** se usaron las contraseñas de correo y Skytec ni el token de Cloudflare. No arrancar `cloudflared` en la PC: habría dos servidores atendiendo el mismo dominio. El `.tar.gz` contiene todas esas claves; guárdalo en privado.
 
