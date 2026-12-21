@@ -1,5 +1,10 @@
 # Historial de versiones — Escáner TQT
 
+## 1.4.147 — 2026-12-21 · R1: el nombre se corrige solo, sin botón
+
+- Se quita el botón «Corregir nombre Bluetooth» de la 1.4.146. La corrección automática al grabar el STM32 por Bluetooth se conserva igual.
+- Una R1 que ya está en 5.0 y sigue como `0000` se corrige al volver a pulsar «Actualizar STM32 por Bluetooth» o con una prueba automática de un ciclo.
+
 ## 1.4.146 — 2026-12-21 · R1: ya no queda como 0000 después de programarla por Bluetooth
 
 - La base genérica guarda `TQT_R1_V30_0000` en la EEPROM y la grabación del STM32 lo conservaba: la web mostraba el número del inventario y la placa se anunciaba como `0000`. Antes no pasaba porque el primer arranque ya tenía la identidad real.

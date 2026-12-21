@@ -223,14 +223,14 @@
         } while (Date.now() < fin);
         return null;
     }
-    async function corregirNombre(device, pcb, signal, stage, forzar = false, espera = 0) {
+    async function corregirNombre(device, pcb, signal, stage) {
         stage('Comprobando el nombre Bluetooth que anuncia la R1');
         const antes = await leerNombre(device, signal);
         let nombre = antes;
         if (canon(antes) === canon(pcb.nombre)) return { ok: true, nombre, antes, cambiado: false };
         // Un nombre distinto del genérico pudo ponerlo una persona: RST4 borraría también sus ajustes, así que solo se avisa.
-        if (!forzar && !/(0000|XXXX)$/.test(canon(antes || device.name))) return { ok: false, nombre, antes, cambiado: false };
-        if (espera) await pausa(espera, signal);   // el STM32 recién grabado todavía está arrancando
+        if (!/(0000|XXXX)$/.test(canon(antes || device.name))) return { ok: false, nombre, antes, cambiado: false };
+        await pausa(6000, signal);   // el STM32 recién grabado todavía está arrancando
         for (let intento = 1; intento <= 3; intento++) {
             stage('Corrigiendo el nombre Bluetooth de la R1' + (intento > 1 ? ' (intento ' + intento + ' de 3)' : ''));
             try {
@@ -250,33 +250,6 @@
         }
         return { ok: false, nombre, antes, cambiado: false };
     }
-    /* Botón «Corregir nombre Bluetooth»: placas ya programadas que siguen anunciando 0000. No graba firmware. */
-    async function fixName({ pcb, signal, stage }) {
-        if (!navigator.bluetooth || !window.isSecureContext) throw new Error('Se necesita Bluetooth y Chrome/Edge en HTTPS o localhost.');
-        check(signal);
-        unit = 'R1';
-        let device, chars;
-        const abortDevice = () => device?.gatt?.disconnect();
-        try {
-            const selection = chooseDevice(pcb);
-            stage('Selecciona la R1 conectada por Bluetooth');
-            device = await bounded(selection, signal, 120000);
-            devices.set(pcb.nombre, device);
-            signal?.addEventListener('abort', abortDevice);
-            stage('Conectando y verificando la identidad de la R1');
-            let info;
-            ({ chars, info } = await readDevice(device, signal));
-            if (info.enrollment === 1) throw new Error('Esta R1 todavía tiene la base genérica: primero dala de alta (sección ESP32) y graba su STM32.');
-            if (canon(info.nombre) !== canon(pcb.nombre)) throw new Error('La placa elegida es ' + info.nombre + ', no ' + pcb.nombre + '.');
-            if (String(info.stm_fw || '') === '4.9') throw new Error('El STM32 todavía tiene la base genérica 4.9: grábalo primero por Bluetooth. El nombre se corrige solo al terminar.');
-            cleanup(chars); chars = null;
-            return await corregirNombre(device, pcb, signal, stage, true);
-        } finally {
-            signal?.removeEventListener('abort', abortDevice);
-            cleanup(chars);
-            device?.gatt?.disconnect();
-        }
-    }
     function stmPending() { try { return JSON.parse(sessionStorage.getItem(STM_STORAGE) || 'null'); } catch (_) { return null; } }
     function stmSave(value) { if (value) sessionStorage.setItem(STM_STORAGE, JSON.stringify(value)); else sessionStorage.removeItem(STM_STORAGE); }
     /* v1.4.123: OTA del STM32 de la R1. El servidor arma la imagen .tqtstm (aplicación del catálogo + identidad de la placa),
@@ -292,7 +265,7 @@
         const conNombre = async data => {
             committing(false); cleanup(chars);
             let nombre_ble;
-            try { nombre_ble = await corregirNombre(device, pcb, signal, stage, false, 6000); }
+            try { nombre_ble = await corregirNombre(device, pcb, signal, stage); }
             catch (e) { nombre_ble = { ok: false, nombre: null, error: String(e?.message || e) }; }
             return Object.assign({}, data, { nombre_ble });
         };
@@ -458,7 +431,7 @@
         }
     }
     window.TQTR2OTA = {
-        execute, pending, executeStm, stmPending, fixName,
+        execute, pending, executeStm, stmPending,
         async discardStm(api) {
             const value = stmPending(); if (!value) return;
             const result = await api('/api/esp32/ota/cancel/' + value.job_id, { method: 'POST' });

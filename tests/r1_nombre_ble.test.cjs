@@ -97,16 +97,13 @@ test('si el navegador no deja leer el nombre, no se da por bueno', async () => {
     assert.ok(p.m.rst4 >= 1); assert.equal(r.nombre_ble.ok, false); assert.equal(r.nombre_ble.nombre, null);
 });
 
-test('botón: corrige una placa ya programada sin grabar firmware', async () => {
+test('una placa ya en 5.0 que quedó como 0000 se corrige al volver a actualizar su STM32', async () => {
     const p = r1({ stmFw: '5.0' });
-    const n = await p.ota.fixName(p.opciones);
-    assert.equal(n.ok, true); assert.equal(p.m.ble, 'TQT_R1_V30_0128'); assert.equal(p.m.registrada, false);
+    const r = await p.ota.executeStm(p.opciones);
+    assert.equal(r.nombre_ble.cambiado, true); assert.equal(p.m.ble, 'TQT_R1_V30_0128');
 });
 
-test('botón: rechaza STM32 genérico, ESP32 sin alta y otra placa', async () => {
-    for (const [cfg, re] of [[{ stmFw: '4.9' }, /base genérica 4\.9/], [{ enrollment: 1, stmFw: '5.0' }, /dala de alta/], [{ perfil: 'TQT-R1-V30-0085', stmFw: '5.0' }, /no TQT-R1-V30-0128/]]) {
-        const p = r1(cfg);
-        await assert.rejects(p.ota.fixName(p.opciones), re);
-        assert.equal(p.m.rst4, 0);
-    }
+test('no queda el botón manual: la corrección es automática', () => {
+    const ui = fs.readFileSync(path.join(__dirname, '../app/static/js/r1_stm_ble.js'), 'utf8');
+    assert.ok(!/fixName|Corregir nombre/.test(ui + source));
 });
