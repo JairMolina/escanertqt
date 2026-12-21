@@ -57,7 +57,7 @@ PASO 2. Actualizar el código
 - Debe existir scripts/fusion_contingencia.py.
 - $C restart tqt
 - Espera a que quede healthy (hasta 2 minutos).
-- La versión debe ser 1.4.144 o posterior.
+- La versión debe ser 1.4.145 o posterior.
 
 PASO 3. Completar el esquema
 $C exec -T -w /app -e PYTHONPATH=/app tqt \

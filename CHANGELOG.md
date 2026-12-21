@@ -1,5 +1,11 @@
 # Historial de versiones — Escáner TQT
 
+## 1.4.145 — 2026-12-21 · Pruebas automáticas con R1 en firmware 5.0
+
+- El agente de pruebas no reconocía la trama `S38` del firmware 5.0 como respuesta a su consulta de estado. Tras el primer movimiento se detenía con «Sigue pendiente S29 posterior a $SMSG=Status» y todas las pruebas siguientes fallaban igual. Afectaba a cualquier R1 en 5.0, también en producción (0083, 11 y 14 de diciembre).
+- Una trama `S38` incompleta se descarta y no cuenta como evidencia.
+- El agente de la Raspberry se actualiza solo. Sin cambios en la base de datos.
+
 ## 1.4.144 — 2026-12-18 · SpeedLocker: salida a almacén y QR en las etiquetas
 
 - Estados nuevos **Finalizada** (programada y soldada) y **Entregada** (en almacén). Van en orden: Programada → Finalizada → Entregada; si falta un paso, la aplicación dice cuál. Se puede regresar una placa para corregir un error.

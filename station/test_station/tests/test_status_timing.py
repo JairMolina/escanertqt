@@ -16,6 +16,27 @@ class Port:
     def flush(self): pass
 
 
+# Respuesta real de la R1 0128 (FW 5.0) a $SMSG=Status, 2026-12-21.
+S38 = ('AT$POST=1,0,"S38|BLK;0|OUT1;0|OUT2;0|OUT3;1|INT1;0|INT2;0|INT3;0|EST1;0|EST2;0|EST3;0|MOTOR;0|SEN_MOT;0|TIEMPO;0'
+       '|DBG;0|VIVA;1|TQT;3|ON;0|OFF;1|PB;1|err;0|RESET;1|VER;5.0|HW;3.0|MOV;0|AMP;0.0|AMPMAX;4.0|DIR;2|CAUSA;0|MS;0'
+       '|MSPICO;0|MSREF;0|SAL;0|Mensaje;2.0|IDR;0115|MACR;8C:8C:29:C3:D6:9A|ID;0128|MAC;8c:8c:29:c3:f7:12|CRC;EB73"')
+
+
+class PortRX(Port):
+    """Entrega una línea y, ya procesada, anota si la consulta sigue pendiente y detiene el lector."""
+    def __init__(self, trama, link):
+        super().__init__()
+        self.datos, self.link, self.in_waiting = [(trama + '\r\n').encode()], link, 512
+    def read(self, n):
+        if self.datos:
+            d = self.datos[0]
+            self.datos = [d[n:]] if d[n:] else []
+            return d[:n]
+        self.link.pendiente_al_terminar = self.link._pending_status.is_set()
+        self.link._running.clear()
+        return b''
+
+
 class StatusTimingTests(unittest.TestCase):
     def link(self, quiet=.025):
         logs=[]
@@ -72,6 +93,33 @@ class StatusTimingTests(unittest.TestCase):
         thread.join(2)
         self.assertTrue(done.is_set())
         self.assertEqual(link._serial.writes[-1][1],b'$SMSG=OFF\r\n')
+
+    def _leer(self, trama):
+        """Pasa una línea por el lector real y devuelve (enlace, líneas aceptadas)."""
+        lineas = []
+        link = SerialLink(lineas.append, lambda t: None)
+        link.ack_delay_s = 0
+        link._serial = PortRX(trama, link)
+        link._running.set()
+        link._pending_status.set()
+        lector = threading.Thread(target=link._read)
+        lector.start()
+        lector.join(3)
+        self.assertFalse(lector.is_alive())
+        return link, lineas
+
+    def test_s38_fw50_libera_la_consulta_pendiente(self):
+        """v1.4.145: con R1 FW 5.0 la respuesta es S38; antes la consulta quedaba pendiente para siempre."""
+        for trama in (S38, S38.replace('"S38|', '"S30|'), S38.replace('"S38|', '"S29|')):
+            link, lineas = self._leer(trama)
+            self.assertEqual(lineas, [trama])
+            self.assertFalse(link.pendiente_al_terminar, trama[:20])
+
+    def test_s38_incompleta_no_libera_ni_sirve_de_evidencia(self):
+        for trama in (S38[:-1], S38.replace('|MAC;8c:8c:29:c3:f7:12', '')):
+            link, lineas = self._leer(trama)
+            self.assertEqual(lineas, [])
+            self.assertTrue(link.pendiente_al_terminar)
 
     def test_report_displays_zero_extra_status_and_guard(self):
         report={'report_schema':'tqt-station/0.6.3','date':'2026-10-13T13:00:00-06:00',

@@ -176,7 +176,7 @@ class SerialLink:
                                 partial = False
                                 if has_header:
                                     self._observe_retry(line)
-                                    if ('"S29' in line or '"S30' in line) and (not line.endswith('"') or line.count('|') < 29):
+                                    if ('"S29' in line or '"S30' in line or '"S38' in line) and (not line.endswith('"') or line.count('|') < (38 if '"S38' in line else 29)):
                                         partial = True
                                         self._partial_warnings += 1
                                         self.on_info('ERROR RX: S29 incompleto, longitud=' + str(len(line)) +
@@ -186,7 +186,9 @@ class SerialLink:
                                     # S29 completo: liberar la consulta pendiente.
                                     # Puede ser una trama espontánea; el origen exacto no
                                     # se distingue sin correlación en el protocolo.
-                                    if line.startswith('AT$POST=1,0,"S29|') or line.startswith('AT$POST=1,0,"S30|'):
+                                    # v1.4.145: también S38 (R1 FW 5.0); sin ella la consulta quedaba pendiente
+                                    # para siempre y fallaban esta prueba y todas las siguientes.
+                                    if line.startswith(('AT$POST=1,0,"S29|', 'AT$POST=1,0,"S30|', 'AT$POST=1,0,"S38|')):
                                         self._pending_status.clear()
                                     self.on_line(line)
                         elif len(buf) < 8192:

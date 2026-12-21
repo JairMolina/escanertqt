@@ -8,7 +8,7 @@ Desde el 2026-12-21. Producción (`https://inventariotqt.site`) no responde y no
 
 | Qué | Dónde |
 | --- | --- |
-| Web local | `https://192.168.3.36:8443`, contenedor `escaner-tqt`, versión 1.4.144 |
+| Web local | `https://192.168.3.36:8443`, contenedor `escaner-tqt`, versión 1.4.145 |
 | Datos de partida | Respaldo de la Orange Pi del 2026-12-18 03:00 (web 1.4.140), migrado a 1.4.144 |
 | Foto base de la fusión | `respaldos/contingencia-20261221/base-fusion-20261218.db`. **No borrarla ni cambiarla**: sin ella no se puede fusionar |
 | Base local anterior | `respaldos/contingencia-20261221/base-inicial.db` |
@@ -116,6 +116,8 @@ Se agrega aquí todo cambio que afecte a la base local, la Raspberry o la fusió
 | 2026-12-21 | Se copia al volumen local la clave de alta de placas (`r2_enrollment_signing.pem`) del mismo respaldo. No viaja en la fusión: la Orange Pi ya la tiene |
 | 2026-12-21 10:50–11:04 | Pruebas automáticas bloqueadas por «Identidad/MAC no coincide»: las R1 0076 y 0128 traían la base genérica (`ID 0000`, sin MAC de su R2). No es una falla del servidor local |
 | 2026-12-21 11:15–11:17 | R1 0128 (MAC `8C:8C:29:C3:F7:12`): alta del ESP32 por Bluetooth y STM32 a FW 5.0 desde la web. La placa ya reporta `ID 0128`, R2 `0115` y la MAC de esa R2. Primera alta con la clave del respaldo. **Viaja en la fusión.** Pendiente: prueba automática completa, y la 0076 |
+| 2026-12-21 11:22–11:27 | Primera prueba de la 0128: «S29 sin MAC», una sola vez (el ESP32 se reinicia al recibir el nombre nuevo). La segunda pasó identidad y primer movimiento, y se trabó por un error del agente con la trama `S38` del FW 5.0 |
+| 2026-12-21 | Web y agente 1.4.145 en local: corrige ese error. **Producción necesita 1.4.145 o posterior** para probar R1 en FW 5.0 |
 
 Del respaldo **no** se usaron las contraseñas de correo y Skytec ni el token de Cloudflare. No arrancar `cloudflared` en la PC: habría dos servidores atendiendo el mismo dominio. El `.tar.gz` contiene todas esas claves; guárdalo en privado.
 

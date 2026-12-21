@@ -2,7 +2,7 @@
 
 ## 2026-12-21 — Contingencia: producción sin luz, se trabaja en el servidor local
 
-Guía completa: `docs/CONTINGENCIA_LOCAL_20261221.md`. Rama `contingencia-local-fusion`, base `e2cbfeb` (1.4.144, sin cambios en `app/` ni de versión). La Orange Pi no responde y no se puede tocar.
+Guía completa: `docs/CONTINGENCIA_LOCAL_20261221.md`. Rama `contingencia-local-fusion`, base `e2cbfeb` (1.4.144); incluye 1.4.145, que corrige las pruebas automáticas con R1 en FW 5.0 (trama `S38`). Evidencia 1.4.145: la prueba nueva falla sin el arreglo y pasa con él; 52 pruebas de la web OK; del agente, 64 de 65 OK (la del CSV del inventario ya fallaba antes). Imagen local armada sobre la 1.4.144 sin reconstruir el toolchain. Falta un ciclo completo con R1 en FW 5.0. La Orange Pi no responde y no se puede tocar.
 
 El Docker local usa el respaldo de la Orange Pi del 2026-12-18 03:00, con ID nuevos desde 5 000 001. La foto base está en `respaldos/contingencia-20261221/base-fusion-20261218.db`: **no borrarla ni reemplazar la base local**. Al volver producción se exporta con `scripts/fusion_contingencia.py` y se aplica con `docs/PROMPT_FUSION_PRODUCCION.txt`; en conflicto gana producción. Nunca sustituir la base de producción por la local.
 
