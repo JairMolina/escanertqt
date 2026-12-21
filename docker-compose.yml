@@ -11,6 +11,7 @@ services:
       TQT_HOST_IP: ${TQT_HOST_IP:?Ejecuta .\desplegar.ps1 o crea .env (ver .env.example)}
       TZ: ${TZ:-America/Mexico_City}
       TQT_ADMIN_PASSWORD: ${TQT_ADMIN_PASSWORD:-}   # área /admin; vacía = deshabilitada
+      TQT_PUBLIC_URL: ${TQT_PUBLIC_URL:-}           # dirección que va en los QR y enlaces; vacía = la que use el navegador
       TQT_BACKUP_DIR: /backups                      # respaldos automáticos (persisten en ./respaldos)
       TQT_USER_SEED_PASSWORD: ${TQT_USER_SEED_PASSWORD:-}   # clave inicial de las cuentas (sin valor = no se crean)
       TQT_SMTP_HOST: ${TQT_SMTP_HOST:-}             # correo saliente (ver .env.example); vacío = sin envío

@@ -1,0 +1,123 @@
+FUSIONAR EN PRODUCCIÓN LOS CAMBIOS DEL SERVIDOR LOCAL (Escáner TQT)
+
+>>> ANTES DE ENVIAR, EL TITULAR COMPLETA:
+SHA-256 de cambios.db: <PEGAR_SHA256>
+ID del paquete: <PEGAR_ID>
+
+CONTEXTO
+La Orange Pi estuvo sin luz desde alrededor del 21-dic-2026.
+Mientras tanto se trabajó en un servidor local.
+Ese servidor partió de una copia de producción del 14-dic-2026.
+Hay que AGREGAR a producción solo lo hecho en local.
+Producción conserva TODO lo suyo: si un dato cambió en ambos
+lados, gana producción. La herramienta ya lo hace así.
+Repositorio: https://github.com/JairMolina/escanertqt (main)
+Checkout: /home/orangepi/escanertqt
+Compose: servidor/compose.yml, servicio tqt
+Base en el contenedor: /data/db/tqt_produccion.db
+Paquete: /home/orangepi/fusion/cambios.db (lo copia el titular)
+Guía: docs/CONTINGENCIA_LOCAL_20261221.md (léela primero)
+
+AUTORIZACIÓN
+El titular autoriza actualizar el código a main, detener y
+arrancar SOLO el servicio tqt, y aplicar este paquete.
+Si todo pasa, llega hasta el final sin volver a preguntar.
+
+REGLAS
+- NUNCA sustituyas la base de producción por otra base.
+- No edites la base con SQL a mano.
+- No toques .env, cloudflared, red ni otros servicios.
+- No imprimas secretos ni el contenido de cambios.db.
+- No subas cambios.db ni reportes a GitHub.
+- Sin force push, sin reset --hard, sin borrar respaldos.
+- Si un paso falla, detente y repórtalo tal cual.
+
+PREPARACIÓN (variables para todos los pasos)
+cd /home/orangepi/escanertqt
+C="docker compose -f servidor/compose.yml"
+F=/home/orangepi/fusion
+R=/backups/fusion-$(date +%Y%m%d-%H%M)
+H=scripts/fusion_contingencia.py
+DB=/data/db/tqt_produccion.db
+Usa la misma sesión para conservar las variables.
+
+PASO 1. Revisión previa
+- sha256sum $F/cambios.db debe coincidir con el de arriba.
+- git status limpio; anota git rev-parse HEAD.
+- Espacio libre: al menos 2 GB en el disco de /backups.
+- /api/health responde ok.
+- /data/db y /backups deben ser montajes permanentes:
+  $C exec -T tqt sh -c 'grep -E " (/data/db|/backups) " /proc/mounts'
+  Deben salir las dos líneas. Si falta alguna, detente.
+- Confirma con el titular, si está presente, que no hay
+  pruebas, campañas ni programaciones en curso.
+
+PASO 2. Actualizar el código
+- git fetch origin && git merge --ff-only origin/main
+- Debe existir scripts/fusion_contingencia.py.
+- $C restart tqt
+- Espera a que quede healthy (hasta 2 minutos).
+- La versión debe ser 1.4.144 o posterior.
+
+PASO 3. Completar el esquema
+$C exec -T -w /app -e PYTHONPATH=/app tqt \
+  python - < scripts/asegurar_esquema.py
+Debe decir «Esquema completo».
+
+PASO 4. Ensayo en una COPIA (producción sigue abierta)
+chmod 755 $F; chmod 644 $F/cambios.db
+Los pasos 4 y 5 usan este atajo:
+fus() { $C run --rm --no-deps -T \
+  -v $F:/fusion:ro tqt python - "$@" < $H; }
+Copia consistente de la base:
+printf '%s\n' \
+ 'import sqlite3,sys,os' \
+ 'os.makedirs(sys.argv[2],exist_ok=True)' \
+ 's=sqlite3.connect(sys.argv[1])' \
+ 'd=sqlite3.connect(sys.argv[2]+"/ensayo.db")' \
+ 's.backup(d);d.execute("PRAGMA journal_mode=DELETE")' \
+ 'd.close();print("copia lista")' > /tmp/copia.py
+$C exec -T tqt python - $DB $R < /tmp/copia.py
+Ensayo y verificación:
+fus aplicar --paquete /fusion/cambios.db \
+  --db $R/ensayo.db --reporte $R/ensayo \
+  --aplicar --respaldo $R/ensayo-antes.db
+fus verificar --paquete /fusion/cambios.db \
+  --antes $R/ensayo-antes.db --despues $R/ensayo.db
+CONTINÚA SOLO SI dice «VERIFICACIÓN OK» y el resumen
+trae "incongruencias_nuevas": 0.
+Si no, detente: producción sigue intacta.
+
+PASO 5. Fusión real (con la web detenida)
+$C stop tqt
+fus aplicar --paquete /fusion/cambios.db \
+  --db $DB --reporte $R/final \
+  --aplicar --respaldo $R/produccion-antes.db
+fus verificar --paquete /fusion/cambios.db \
+  --antes $R/produccion-antes.db --despues $DB
+- «aplicar» crea el respaldo antes de escribir y, si
+  falla, no guarda nada.
+- Con «VERIFICACIÓN OK»: $C start tqt
+- Si «aplicar» falló: $C start tqt y repórtalo.
+- Si «verificar» falló: NO arranques la web. Reporta los
+  fallos al titular y espera sus instrucciones.
+
+PASO 6. Comprobar
+- Contenedor healthy; salud interna y pública ok.
+- Sin Traceback ni «database is locked» en el log reciente.
+- La base pertenece al mismo usuario que antes (uid 10001).
+- cloudflared sin reiniciar.
+
+PASO 7. Limpieza
+- Borra solo $R/ensayo.db y $R/ensayo-antes.db.
+- Conserva $R/produccion-antes.db y los reportes.
+
+REPORTE FINAL
+1. Commit anterior y nuevo, y versión.
+2. ID del paquete y resumen por tabla del paso 5.
+3. Resultado de las dos verificaciones.
+4. Contenido completo de $R/final/reporte.md.
+   Muéstralo con: $C exec -T tqt cat $R/final/reporte.md
+5. Ruta y SHA-256 del respaldo.
+6. Cualquier paso que no se haya hecho.
+No propongas revertir si todo quedó OK.

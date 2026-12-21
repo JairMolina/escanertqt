@@ -1,5 +1,13 @@
 # Estado de Codex: TQT-Web
 
+## 2026-12-21 — Contingencia: producción sin luz, se trabaja en el servidor local
+
+Guía completa: `docs/CONTINGENCIA_LOCAL_20261221.md`. Rama `contingencia-local-fusion`, base `e2cbfeb` (1.4.144, sin cambios en `app/` ni de versión). La Orange Pi no responde y no se puede tocar.
+
+El Docker local usa una copia de producción del 2026-12-14 17:17, con ID nuevos desde 5 000 001. La foto base está en `respaldos/contingencia-20261221/base-fusion.db`: **no borrarla ni reemplazar la base local**. Al volver producción se exporta con `scripts/fusion_contingencia.py` y se aplica con `docs/PROMPT_FUSION_PRODUCCION.txt`; en conflicto gana producción. Nunca sustituir la base de producción por la local.
+
+Evidencia: 21 pruebas de la fusión y 59 relacionadas OK; ensayo a escala real idéntico en todas las tablas que se fusionan; prompt ensayado completo en un Compose desechable. La suite completa no se ejecutó porque `app/` no cambió. Pendiente: correr `deploy/raspberry/cambiar_servidor.sh` en la Raspberry, revisar el agente de la DYMO y fusionar cuando vuelva producción. Ese despliegue incluye 1.4.142 a 1.4.144.
+
 ## 2026-12-18 — 1.4.144, SpeedLocker: salida a almacén y QR en la etiqueta (sin desplegar en producción)
 
 Rama `speedlocker-salida-qr-1.4.144`, base `e13cc64` (main 1.4.143). Commit de referencia: el que lleva el título `v1.4.144`.
