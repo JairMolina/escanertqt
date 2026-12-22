@@ -8,7 +8,7 @@ Desde el 2026-12-21. Producción (`https://inventariotqt.site`) no responde y no
 
 | Qué | Dónde |
 | --- | --- |
-| Web local | `https://192.168.3.36:8443`, contenedor `escaner-tqt`, versión 1.4.147 |
+| Web local | `https://192.168.3.36:8443`, contenedor `escaner-tqt`, versión 1.4.148 |
 | Datos de partida | Respaldo de la Orange Pi del 2026-12-18 03:00 (web 1.4.140), migrado a 1.4.144 |
 | Foto base de la fusión | `respaldos/contingencia-20261221/base-fusion-20261218.db`. **No borrarla ni cambiarla**: sin ella no se puede fusionar |
 | Base local anterior | `respaldos/contingencia-20261221/base-inicial.db` |
@@ -132,7 +132,7 @@ Se agrega aquí todo cambio que afecte a la base local, la Raspberry o la fusió
 | 2026-12-21 17:33–17:43 | R1 0125 con R2 0109: R2 a 4.2, alta y STM32 a 5.0 a las 17:41; aprobó a las 17:43. **Viaja en la fusión** |
 | 2026-12-21 17:58–18:18 | R1 0123 con R2 0108: R2 a 4.2, alta y STM32 a 5.0 a las 18:04. Nueve pruebas en total: tres aprobadas (18:08, 18:15 y 18:18), dos fallidas (18:05 y 18:17) y cuatro no verificadas. La última aprobó, pero conviene vigilarla. **Viaja en la fusión** |
 | 2026-12-22 | Skytec conectado en local con una cuenta temporal, solo en `.env`. Comparación sin escribir: 99 tarjetas, las 148 marcas locales coinciden con Skytec y faltan los candados de 25 tarjetas. No se creó ninguno. **Al volver producción:** quitar `TQT_SKYTEC_USER` y `TQT_SKYTEC_PASSWORD` del `.env` local |
-| 2026-12-22 | Web 1.4.148 lista en el repositorio, **sin instalar** en el servidor local (sigue en 1.4.147) |
+| 2026-12-22 10:58 | Instalada la web 1.4.148. Los conteos de placas, tarjetas, pruebas, candados y claves no cambiaron; `quick_check` ok. El agente de la Raspberry se actualizó solo. Falta probarla con una placa física |
 
 ### Qué tiene la base local que no tiene el respaldo (2026-12-21 13:30)
 

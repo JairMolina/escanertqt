@@ -1,6 +1,6 @@
 # Estado de Codex: TQT-Web
 
-## 2026-12-22 — 1.4.148, Bluetooth por placa (sin instalar)
+## 2026-12-22 — 1.4.148, Bluetooth por placa (instalada en el servidor local)
 
 Rama `contingencia-local-fusion`, base `70ed3ec`. Commit de referencia: el que lleva el título `v1.4.148`. Detalle en `CHANGELOG.md`.
 
@@ -8,7 +8,7 @@ Rama `contingencia-local-fusion`, base `70ed3ec`. Commit de referencia: el que l
 
 Evidencia: suite completa de 1334 pruebas de Python en 127 archivos, sin fallos; pruebas de JavaScript OK; Chrome con base aislada y Bluetooth simulado, 7 casos de botones y avisos correctos, sin errores JS. No se probó con una placa física.
 
-Pendiente: instalarla en el servidor local; volver a grabar el STM32 de la 0103; revisar la 0050; arreglo definitivo del `0000` en el firmware del STM32. Skytec quedó conectado en local con cuenta temporal (solo en `.env`): quitarla al volver producción.
+Pendiente: probarla con una placa física; volver a grabar el STM32 de la 0103; revisar la 0050; arreglo definitivo del `0000` en el firmware del STM32. Skytec quedó conectado en local con cuenta temporal (solo en `.env`): quitarla al volver producción.
 
 ## 2026-12-21 — Contingencia: producción sin luz, se trabaja en el servidor local
 
