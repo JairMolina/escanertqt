@@ -17,6 +17,21 @@ Con los firmwares anteriores no pasaba: se grababan con la identidad real y la E
 
 Por eso, con una web anterior a 1.4.146, después de grabar, la placa puede tener `ID 0128` y seguir anunciándose como `0000`.
 
+### Causa raíz: auditoría del 21 de diciembre
+
+**No es un fallo del FW 5.0.** Es un diseño del STM32 que ya existía, y el flujo de la base genérica (web 1.4.135) lo deja a la vista.
+
+- **STM32 4.3, 4.9 y 5.0 S38:** al arrancar, la función de carga de config solo toma el nombre de la identidad si `Config.Nombre[0]` es `0x00` o `0xFF`. Nunca compara el nombre guardado con la identidad.
+  - En 4.9: `cmp r3,#7` en `0x080056E2` y la prueba del nombre en `0x08005776`.
+  - En 5.0: `cmp r3,#7` en `0x08005C7A` y `cmp #253` + `bl IdentityGet` en `0x08005D18`/`0x08005D1C`.
+  - La versión de config es la misma (7) en 4.9 y 5.0, así que una EEPROM escrita por la 4.9 se conserva tal cual.
+- **ESP32 5.0:** solo repite el `NAME:` que le manda el STM32 (`TQT_R1_ESP_V5_0.ino:160-166`). El alta y la OTA no tocan el nombre.
+- **Datos (pruebas automáticas):** `ID 0000` salió en 19 pruebas de 9 R1, todas con FW 4.9 de base genérica. En las 30 pruebas con FW 5.0 salió 0 veces, y en las 1693 con FW 4.2 a 4.4, también 0. Las R1 grabadas directo con identidad real (0083, 0085) nunca lo mostraron.
+- **Arreglo definitivo, en el FW del STM32:** al arrancar, si `Config.Nombre` termina en `_0000` y la identidad trae otro nombre válido, copiar el de la identidad y guardar. Así no se borran los demás ajustes.
+  - Esto lo tiene que compilar quien tenga el proyecto CubeIDE 5.0, que no está en este equipo ni en el repo.
+  - Mientras tanto, la web corrige el nombre sola desde 1.4.147.
+- No verificado: lectura directa de la EEPROM de una placa afectada. Es una deducción del código, confirmada porque `Reset_44` sí corrige el nombre.
+
 ## Cómo reconocerlo
 
 - La prueba automática se detiene con «Identidad/MAC no coincide con la tarjeta seleccionada; movimiento bloqueado».
@@ -64,4 +79,7 @@ Agrega una fila por cada placa. La MAC permite saber si es la misma.
 | — | 0050 | `8C:8C:29:C3:D8:12` | 0050 | **Por revisar**: en FW 5.0 desde el 15 de diciembre, sin prueba posterior. Puede traer la base genérica, como la 0064: comprobar primero |
 | 2026-12-21 | 0064 | `8C:8C:29:C3:D6:72` | 0064 | Corregida: traía la base genérica 4.9 aunque el inventario decía 5.0. FW 5.0 y prueba aprobada a las 12:48 |
 | 2026-12-21 | 0098 | `8C:8C:29:C3:D6:B6` | 0098 | Corregida: FW 5.0 y prueba aprobada a las 13:17, tras tres errores de motor 4 |
-| 2026-12-21 | 0103 | `8C:8C:29:C3:D7:12` | 0103 | **Pendiente**: base genérica 4.9 (`ID 0000`). Falta el alta y grabar 5.0 |
+| 2026-12-21 | 0103 | `8C:8C:29:C3:D7:12` | 0103 | Prueba aprobada con FW 5.0 a las 13:35. La OTA del STM32 quedó sin confirmar (`prepared`): el inventario puede seguir en 4.4 |
+| 2026-12-21 | 0074 | `8C:8C:29:C3:F7:2E` | — | Corregida: alta 14:12, OTA STM32 5.0 verificada 14:35, prueba aprobada a las 14:36 |
+| 2026-12-21 | 0125 | — | 0109 | Corregida: `0000` a las 17:33; alta y OTA 5.0 a las 17:41 |
+| 2026-12-21 | 0123 | — | 0108 | **Pendiente**: `ID 0000` con 4.9 a las 17:58. Sin alta ni 5.0 |
