@@ -1,5 +1,15 @@
 # Estado de Codex: TQT-Web
 
+## 2026-12-22 — 1.4.148, Bluetooth por placa (sin instalar)
+
+Rama `contingencia-local-fusion`, base `70ed3ec`. Commit de referencia: el que lleva el título `v1.4.148`. Detalle en `CHANGELOG.md`.
+
+`esp32_ota.js` guarda lo pendiente por id de placa; `esp32_ota.py` añade `r1_confirmada`, `grabando` y `exigir_sin_grabar`, que usan `capability`, `test_station` y `pruebas_auto`. Con esa regla, las 12 R1 con clave de la base local siguen contando como listas (consulta de solo lectura).
+
+Evidencia: suite completa de 1334 pruebas de Python en 127 archivos, sin fallos; pruebas de JavaScript OK; Chrome con base aislada y Bluetooth simulado, 7 casos de botones y avisos correctos, sin errores JS. No se probó con una placa física.
+
+Pendiente: instalarla en el servidor local; volver a grabar el STM32 de la 0103; revisar la 0050; arreglo definitivo del `0000` en el firmware del STM32. Skytec quedó conectado en local con cuenta temporal (solo en `.env`): quitarla al volver producción.
+
 ## 2026-12-21 — Contingencia: producción sin luz, se trabaja en el servidor local
 
 Guía completa: `docs/CONTINGENCIA_LOCAL_20261221.md`. Rama `contingencia-local-fusion`, base `e2cbfeb` (1.4.144); incluye 1.4.147 (la R1 ya no queda como `0000` al programarla por Bluetooth; corrección automática, sin botón; suite 1331 pruebas sin fallos y 11 de JavaScript; revisado por tres agentes; Bluetooth simulado, falta placa física) y 1.4.145, que corrige las pruebas automáticas con R1 en FW 5.0 (trama `S38`). Evidencia 1.4.145: la prueba nueva falla sin el arreglo y pasa con él; 52 pruebas de la web OK; del agente, 64 de 65 OK (la del CSV del inventario ya fallaba antes). Imagen local armada sobre la 1.4.144 sin reconstruir el toolchain. Ciclo completo aprobado con la R1 0128 en FW 5.0 (14 etapas, 2026-12-21 11:40). Si otra R1 aparece como `0000`: `docs/R1_APARECE_0000.md`. La Orange Pi no responde y no se puede tocar.

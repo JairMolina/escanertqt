@@ -20,6 +20,8 @@ INFO_LABEL=b'TQT-OTA-INFO-v1'
 DATA_LABEL=b'TQT-OTA-DATA-v1'
 STM_LABEL=b'TQT-STM-v1'      # v1.4.123: manifiesto de una imagen del STM32 de la R1 (.tqtstm)
 LIFETIME=3600
+GRABANDO_S=600       # v1.4.148: una grabación sin resultado deja de considerarse en curso a los 10 min
+NOMBRE_S=45          # tras grabar el STM32 la web todavía puede reiniciar la R1 para corregir su nombre Bluetooth
 
 
 def ensure(c):
@@ -79,6 +81,34 @@ def verify_info(info,key,pcb,allow_missing_mac=False):
         raise ValueError('La placa no presentó una prueba OTA auténtica.')
 
 
+def r1_confirmada(c,pcb):
+    """v1.4.148: ¿la R1 demostró tener su clave? La clave se guarda ANTES de grabar por serial, así que tenerla no
+    prueba nada: hace falta una instalación, un alta o una OTA que la placa haya confirmado."""
+    if c.execute("SELECT 1 FROM esp32_ota_jobs WHERE pcb=? AND state='verified'",(pcb['id'],)).fetchone(): return True
+    return pcb['nombre'].replace('_','-') in fw.r1_esp32(c,[(pcb['nombre'].replace('_','-'),pcb['version'])])[0]
+
+
+def grabando(c,tarjeta_id,con_nombre=False):
+    """v1.4.148: nombre de la R1/R2 de la tarjeta que se está grabando por Bluetooth, o None.
+
+    con_nombre: incluye los segundos posteriores en que la web corrige el nombre de la R1 (las campañas esperan)."""
+    if not c.execute("SELECT 1 FROM sqlite_master WHERE name='esp32_ota_jobs'").fetchone(): return None
+    now=time.time()
+    for r in c.execute("SELECT j.state,j.created,j.result,p.nombre FROM esp32_ota_jobs j JOIN pcb_inventario p ON p.id=j.pcb "
+                       "JOIN tarjetas_produccion t ON p.id IN (t.pcb_r1_id,t.pcb_r2_id) "
+                       "WHERE t.id=? AND j.created>? AND j.state IN ('prepared','verified')",(tarjeta_id,now-LIFETIME)):
+        if r['state']=='prepared':
+            if now-r['created']<GRABANDO_S: return r['nombre']
+        elif con_nombre and now-(json.loads(r['result'] or '{}').get('verified_at') or 0)<NOMBRE_S: return r['nombre']
+    return None
+
+
+def exigir_sin_grabar(c,tarjeta_id):
+    nombre=grabando(c,tarjeta_id)
+    if nombre: raise ValueError(f'La {nombre} se está grabando por Bluetooth. Espera a que termine; si se quedó pendiente, '
+                                'compruébala o descártala en Programación (se libera sola a los 10 minutos).')
+
+
 def capability(pcb_id):
     with db.transaction() as c:
         ensure(c)
@@ -86,9 +116,11 @@ def capability(pcb_id):
         if pcb and pcb['tipo']=='R1':   # v1.4.123: la R1 recibe su clave al instalar el ESP32 5.x por serial desde la web
             key=c.execute('SELECT 1 FROM esp32_unit_keys WHERE pcb=?',(pcb_id,)).fetchone()
             # v1.4.135: sin clave también puede tener la base genérica (grabada en serie): se da de alta por Bluetooth
-            return dict(eligible=bool(key),current_fw=pcb.get('firmware') or '',requires_serial=not key,requires_probe=bool(key),
-                        reason='probe' if key else 'r1_serial',needs_enrollment=not key,hw=pcb['version'],generic_base_id=None,
-                        stm_ota=bool(key))
+            # v1.4.148: con clave pero sin confirmar (serial a medias) sigue pudiendo darse de alta; no cuenta como lista
+            lista=bool(key) and r1_confirmada(c,pcb)
+            return dict(eligible=lista,current_fw=pcb.get('firmware') or '',requires_serial=not lista,requires_probe=lista,
+                        reason='probe' if lista else 'r1_unconfirmed' if key else 'r1_serial',needs_enrollment=not lista,
+                        hw=pcb['version'],generic_base_id=None,stm_ota=lista)
         if not pcb or pcb['tipo']!='R2': raise ValueError('Elige una R1 o una R2.')
         key=c.execute('SELECT 1 FROM esp32_unit_keys WHERE pcb=?',(pcb_id,)).fetchone()
         generic=fw.generic_base(c,pcb['version'])   # v1.4.118: base genérica del HW de la placa (2.0, 3.0, ...)

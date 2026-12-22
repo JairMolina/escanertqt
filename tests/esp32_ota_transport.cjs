@@ -121,11 +121,11 @@ async function trial(chunk, cancel = false, loseResult = false, fast = false, ge
     if(cancel) {
         await assert.rejects(context.window.TQTR2OTA.execute(options),/cancelada/);
         assert.equal(records.commits,0);assert.equal(records.apiCancel,1);
-        assert.equal(context.window.TQTR2OTA.pending(),null);
+        assert.equal(context.window.TQTR2OTA.pending(66),null);
     } else {
         if(loseResult) {
             await assert.rejects(context.window.TQTR2OTA.execute(options),/pendiente/);
-            assert.ok(context.window.TQTR2OTA.pending());
+            assert.ok(context.window.TQTR2OTA.pending(66));
             assert.equal(records.apiCancel,0);
             const writes=records.writes;
             await context.window.TQTR2OTA.execute(options,true);
@@ -134,7 +134,7 @@ async function trial(chunk, cancel = false, loseResult = false, fast = false, ge
         assert.equal(records.commits,migrate?2:1);
         assert.equal(records.prepareCalls,migrate?2:1,'Connection retries must not create extra firmware jobs');
         if(disconnectDiscovery)assert.equal(records.discoveryDrops,1);
-        assert.equal(context.window.TQTR2OTA.pending(),null);
+        assert.equal(context.window.TQTR2OTA.pending(66),null);
         assert.deepEqual(Uint8Array.from(records.manifest),manifest);
         assert.deepEqual(Uint8Array.from(records.received),image);
         const batches=Math.ceil(Math.ceil(138/chunk)/8)+Math.ceil(Math.ceil(image.length/chunk)/8);

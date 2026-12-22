@@ -24,8 +24,21 @@
     navigator.bluetooth?.getDevices?.().then(items => items.forEach(d => devices.set(d.name,d))).catch(()=>{});
     const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     const decode = value => new Uint8Array(Uint8Array.from(atob(value), c => c.charCodeAt(0)));
-    function pending() { try { return JSON.parse(sessionStorage.getItem(STORAGE) || 'null'); } catch (_) { return null; } }
-    function save(value) { if (value) sessionStorage.setItem(STORAGE, JSON.stringify(value)); else sessionStorage.removeItem(STORAGE); }
+    /* v1.4.148: lo pendiente se guarda por placa ({ id: registro }); el de una no bloquea a las demás.
+       Antes era un solo registro por pestaña: si queda uno con esa forma, se lee como el de su placa. */
+    function leerPendientes(key) {
+        let v = null;
+        try { v = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (_) { /* dato ilegible: sin pendientes */ }
+        if (!v || typeof v !== 'object') return {};
+        return v.job_id ? { [v.pcb_id]: v } : v;
+    }
+    function guardarPendiente(key, pcbId, value) {
+        const all = leerPendientes(key);
+        if (value) all[pcbId] = value; else delete all[pcbId];
+        if (Object.keys(all).length) sessionStorage.setItem(key, JSON.stringify(all)); else sessionStorage.removeItem(key);
+    }
+    const pending = pcbId => leerPendientes(STORAGE)[pcbId] || null;
+    const save = (pcbId, value) => guardarPendiente(STORAGE, pcbId, value);
     function check(signal) { if (signal?.aborted) throw new Error('Actualización cancelada.'); }
     async function bounded(promise, signal, ms = 15000) {
         check(signal);
@@ -250,8 +263,8 @@
         }
         return { ok: false, nombre, antes, cambiado: false };
     }
-    function stmPending() { try { return JSON.parse(sessionStorage.getItem(STM_STORAGE) || 'null'); } catch (_) { return null; } }
-    function stmSave(value) { if (value) sessionStorage.setItem(STM_STORAGE, JSON.stringify(value)); else sessionStorage.removeItem(STM_STORAGE); }
+    const stmPending = pcbId => leerPendientes(STM_STORAGE)[pcbId] || null;
+    const stmSave = (pcbId, value) => guardarPendiente(STM_STORAGE, pcbId, value);
     /* v1.4.123: OTA del STM32 de la R1. El servidor arma la imagen .tqtstm (aplicación del catálogo + identidad de la placa),
        la firma con la clave de la unidad y la cifra; el ESP32 la guarda, la comprueba y la graba por el cargador del STM32. */
     async function executeStm(options, recovery = false) {
@@ -281,14 +294,14 @@
             if (![pcb.nombre, pcb.nombre.replace(/-/g, '_')].includes(info.nombre) || info.ota_protocol !== 1) throw new Error('La placa no corresponde a la R1 elegida o no tiene OTA compatible.');
             if (info.stm_ota !== 1) throw new Error('El ESP32 de esta R1 no actualiza el STM32: instala primero el ESP32 5.0 por serial.');
             if (recovery) {
-                const saved = stmPending();
-                if (!saved || saved.pcb_id !== pcb.id) throw new Error('No hay actualización del STM32 pendiente para esta R1.');
+                const saved = stmPending(pcb.id);
+                if (!saved) throw new Error('No hay actualización del STM32 pendiente para esta R1.');
                 stage('Comprobando la versión del STM32');
                 const result = await api('/api/esp32/ota/stm/result/' + saved.job_id, { method: 'POST', body: info });
                 if (!result.ok) throw new Error(result.error);
-                stmSave(null); return await conNombre(result.data);
+                stmSave(pcb.id, null); return await conNombre(result.data);
             }
-            if (stmPending()) throw new Error('Primero comprueba o descarta la actualización del STM32 pendiente.');
+            if (stmPending(pcb.id)) throw new Error('Primero comprueba o descarta la actualización del STM32 pendiente de esta R1.');
             stage('STM32 actual: FW ' + (info.stm_fw || '?') + '. Preparando la imagen cifrada');
             const prepared = await api('/api/esp32/ota/stm/prepare/' + pcb.id, { method: 'POST', body: { firmware_id: firmwareId, device: info } });
             if (!prepared.ok) throw new Error(prepared.error);
@@ -304,7 +317,7 @@
             await stream(chars, encrypted, chunk, signal, false, progress);
             await waitState(chars, s => s.state === 'ready', signal, 60000);
             // Desde aquí el ESP32 ya tiene la imagen verificada: si se corta, la reintenta solo.
-            stmSave({ pcb_id: pcb.id, nombre: pcb.nombre, job_id: job, fw: prepared.data.fw }); committing(true); committed = true;
+            stmSave(pcb.id, { pcb_id: pcb.id, nombre: pcb.nombre, job_id: job, fw: prepared.data.fw }); committing(true); committed = true;
             stage('Imagen verificada por el ESP32; grabando el STM32 por su cargador (no apagues la tarjeta)');
             let shown = -1;
             chars.onProgress = s => { if (s && (s.state === 'stm_flashing' || s.state === 'stm_verifying') && s.total) {
@@ -317,7 +330,7 @@
             info = await bootInfo(chars, signal);
             const result = await api('/api/esp32/ota/stm/result/' + job, { method: 'POST', body: info });
             if (!result.ok) throw new Error(result.error);
-            stmSave(null);
+            stmSave(pcb.id, null);
             return await conNombre(result.data);
         } catch (error) {
             if (job && !committed) {
@@ -326,7 +339,7 @@
                 }
                 await api('/api/esp32/ota/cancel/' + job, { method: 'POST', body: { error: String(error?.message || error).slice(0, 1000) } });
             }
-            if (committed && stmPending()) throw new Error(String(error?.message || error) + ' El ESP32 guarda la imagen y reintenta solo: deja la R1 encendida y luego pulsa «Comprobar STM32 pendiente».');
+            if (committed && stmPending(pcb.id)) throw new Error(String(error?.message || error) + ' El ESP32 guarda la imagen y reintenta solo: deja la R1 encendida y luego pulsa «Comprobar STM32 pendiente».');
             throw error;
         } finally {
             signal?.removeEventListener('abort', abortDevice);
@@ -342,7 +355,7 @@
         let device, chars, job = null, committed = false;
         const abortDevice = () => device?.gatt?.disconnect();
         async function completed(result) {
-            save(null);
+            save(pcb.id, null);
             if(result.data.migration_required) {
                 if(options.migrationAttempt) throw new Error('No se confirmó la transición al nombre exacto.');
                 // Reuse the fresh connection that just authenticated the bridge.
@@ -373,14 +386,14 @@
             if(unit==='R2' && info.enrollment===1 && !recovery) info=await enroll(chars,pcb,firmwareId,api,info,signal,stage);
             if (![name,legacy].includes(info.nombre) || info.ota_protocol !== 1) throw new Error('La placa no corresponde a la ' + unit + ' elegida o no tiene OTA compatible.');
             if (recovery) {
-                const saved = pending();
-                if (!saved || saved.pcb_id !== pcb.id) throw new Error('No hay OTA pendiente para esta ' + unit + '.');
+                const saved = pending(pcb.id);
+                if (!saved) throw new Error('No hay OTA pendiente para esta ' + unit + '.');
                 stage('Verificando el firmware instalado');
                 const result = await api('/api/esp32/ota/result/' + saved.job_id, { method: 'POST', body: info });
                 if (!result.ok) throw new Error(result.error);
                 return await completed(result);
             }
-            if (pending()) throw new Error('Primero verifica o descarta la OTA pendiente.');
+            if (pending(pcb.id)) throw new Error('Primero verifica o descarta la OTA pendiente de esta ' + unit + '.');
             stage('Autorizando y preparando el firmware cifrado');
             const prepared = await api('/api/esp32/ota/prepare/' + pcb.id, { method: 'POST', body: { firmware_id: firmwareId, device: info } });
             if (!prepared.ok) throw new Error(prepared.error);
@@ -396,7 +409,7 @@
             await stream(chars, encrypted, chunk, signal, false, progress);
             await waitState(chars, s => s.state === 'ready', signal);
             // Cancellation is safe up to this point. Afterwards the device may already boot the new slot.
-            save({ pcb_id: pcb.id, nombre: pcb.nombre, job_id: job }); committing(true); committed = true;
+            save(pcb.id, { pcb_id: pcb.id, nombre: pcb.nombre, job_id: job }); committing(true); committed = true;
             stage('Firmware verificado; activando y reiniciando la ' + unit);
             await bounded(chars.control.writeValueWithResponse(new Uint8Array([2])), signal);
             const disconnectDeadline = Date.now() + 10000;
@@ -422,7 +435,7 @@
                 }
                 await api('/api/esp32/ota/cancel/' + job, { method: 'POST',body:{error:String(error?.message || error).slice(0,1000)} });
             }
-            if (committed && pending()) throw new Error(String(error?.message || error) + ' Quedó un resultado pendiente de verificación; no repitas la instalación por serial.');
+            if (committed && pending(pcb.id)) throw new Error(String(error?.message || error) + ' Quedó un resultado pendiente de verificación; no repitas la instalación por serial.');
             throw error;
         } finally {
             signal?.removeEventListener('abort', abortDevice);
@@ -432,15 +445,15 @@
     }
     window.TQTR2OTA = {
         execute, pending, executeStm, stmPending,
-        async discardStm(api) {
-            const value = stmPending(); if (!value) return;
+        async discardStm(api, pcbId) {
+            const value = stmPending(pcbId); if (!value) return;
             const result = await api('/api/esp32/ota/cancel/' + value.job_id, { method: 'POST' });
-            if (!result.ok) throw new Error(result.error); stmSave(null);
+            if (!result.ok) throw new Error(result.error); stmSave(pcbId, null);
         },
-        async discard(api) {
-            const value = pending(); if (!value) return;
+        async discard(api, pcbId) {
+            const value = pending(pcbId); if (!value) return;
             const result = await api('/api/esp32/ota/cancel/' + value.job_id, { method: 'POST' });
-            if (!result.ok) throw new Error(result.error); save(null);
+            if (!result.ok) throw new Error(result.error); save(pcbId, null);
         }
     };
 })();

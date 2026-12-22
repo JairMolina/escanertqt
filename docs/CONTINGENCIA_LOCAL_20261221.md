@@ -27,7 +27,7 @@ Desde el 2026-12-21. Producción (`https://inventariotqt.site`) no responde y no
 4. Lo que producción registró del 18 de diciembre a las 03:00 al corte no se ve aquí. Si una placa no aparece, puede darse de alta: al fusionar se reconoce por su MAC, nombre o serie y no se duplica.
 5. En tarjetas, activos, parejas AntiJammer y series `X…` de Caiquén, el mismo número puede haberse usado en producción para otra cosa. Esos casos no se fusionan solos: salen en el reporte.
 6. El alta de R1 y R2 con base genérica usa en local la misma clave que producción. La clave coincide con las bases del repositorio; se probó con la R1 0128 el 2026-12-21.
-7. Sin correo ni alta automática en Skytec, salvo que se configuren sus variables en `.env`.
+7. Sin correo, salvo que se configure en `.env`. Skytec sí está conectado desde el 2026-12-22 (ver Bitácora): lo que se cree ahí es real, no es una copia de pruebas.
 8. No actualices ni restaures la base local a mano. Si hubiera que hacerlo, la foto base deja de servir.
 
 Respaldo diario de lo capturado: `powershell -ExecutionPolicy Bypass -File .\respaldar.ps1`.
@@ -127,6 +127,12 @@ Se agrega aquí todo cambio que afecte a la base local, la Raspberry o la fusió
 | 2026-12-21 12:57–13:19 | Pareja 0098: R2 a 4.2, alta y STM32 a 5.0. Tres fallos «R1 informó error motor 4» (13:09–13:10), una prueba sin respuesta y otra en la que el perno asentó al segundo intento; aprobó a las 13:17. Vigilar su motor. **Viaja en la fusión** |
 | 2026-12-21 13:26–13:28 | Pareja 0103: la R1 responde `ID 0000`, FW 4.9. OTA de la R2 iniciada, **sin terminar** a las 13:31. Pendiente: R2, alta y STM32 de la R1 |
 | 2026-12-21 | La DYMO compartida imprimió 8 etiquetas desde el servidor local: aprobadas 0128, 0076, 0058, 0064 y 0098; cable 0128, 0058 y 0103. La cola no viaja en la fusión |
+| 2026-12-21 13:33–13:37 | R1 0103: alta 13:33 y OTA del STM32 iniciada 13:35, **sin confirmar**; la prueba arrancó a los pocos segundos. Aprobó a las 13:37. El inventario sigue en 4.4: hay que volver a grabarla. **Viaja en la fusión** |
+| 2026-12-21 14:07–14:36 | Pareja 0074: la OTA pendiente de la 0103 bloqueaba el Bluetooth de las demás placas en la pestaña (corregido en 1.4.148). R2 a 4.2, alta y STM32 a 5.0 a las 14:35; aprobó a las 14:36. **Viaja en la fusión** |
+| 2026-12-21 17:33–17:43 | R1 0125 con R2 0109: R2 a 4.2, alta y STM32 a 5.0 a las 17:41; aprobó a las 17:43. **Viaja en la fusión** |
+| 2026-12-21 17:58–18:18 | R1 0123 con R2 0108: R2 a 4.2, alta y STM32 a 5.0 a las 18:04. Nueve pruebas en total: tres aprobadas (18:08, 18:15 y 18:18), dos fallidas (18:05 y 18:17) y cuatro no verificadas. La última aprobó, pero conviene vigilarla. **Viaja en la fusión** |
+| 2026-12-22 | Skytec conectado en local con una cuenta temporal, solo en `.env`. Comparación sin escribir: 99 tarjetas, las 148 marcas locales coinciden con Skytec y faltan los candados de 25 tarjetas. No se creó ninguno. **Al volver producción:** quitar `TQT_SKYTEC_USER` y `TQT_SKYTEC_PASSWORD` del `.env` local |
+| 2026-12-22 | Web 1.4.148 lista en el repositorio, **sin instalar** en el servidor local (sigue en 1.4.147) |
 
 ### Qué tiene la base local que no tiene el respaldo (2026-12-21 13:30)
 

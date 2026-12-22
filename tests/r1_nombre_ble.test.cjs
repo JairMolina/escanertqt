@@ -103,6 +103,32 @@ test('una placa ya en 5.0 que quedó como 0000 se corrige al volver a actualizar
     assert.equal(r.nombre_ble.cambiado, true); assert.equal(p.m.ble, 'TQT_R1_V30_0128');
 });
 
+/* v1.4.148 */
+test('lo pendiente de otra R1 no bloquea esta ni se pierde', async () => {
+    const p = r1(), otra = { pcb_id: 139, nombre: 'TQT-R1-V30-0103', job_id: 'j103', fw: '5.0' };
+    p.storage.set('tqt-r1-stm-ota-pending', JSON.stringify(otra));   // forma anterior: un solo registro por pestaña
+    assert.equal(p.ota.stmPending(149), null);
+    assert.equal(p.ota.stmPending(139).job_id, 'j103');
+    await p.ota.executeStm(p.opciones);
+    assert.equal(p.m.registrada, true);
+    assert.equal(p.ota.stmPending(149), null);
+    assert.equal(p.ota.stmPending(139).job_id, 'j103');
+    await p.ota.discardStm(p.opciones.api, 139);
+    assert.equal(p.m.cancelada, 1); assert.equal(p.storage.size, 0);
+});
+
+test('lo pendiente de la misma R1 sí impide volver a grabarla', async () => {
+    const p = r1();
+    p.storage.set('tqt-r1-stm-ota-pending', JSON.stringify({ 149: { pcb_id: 149, job_id: 'j149' } }));
+    await assert.rejects(p.ota.executeStm(p.opciones), /pendiente de esta R1/);
+    assert.equal(p.m.registrada, false);
+});
+
+test('un dato guardado ilegible no bloquea', () => {
+    const p = r1(); p.storage.set('tqt-r1-stm-ota-pending', '{roto');
+    assert.equal(p.ota.stmPending(149), null);
+});
+
 test('no queda el botón manual: la corrección es automática', () => {
     const ui = fs.readFileSync(path.join(__dirname, '../app/static/js/r1_stm_ble.js'), 'utf8');
     assert.ok(!/fixName|Corregir nombre/.test(ui + source));

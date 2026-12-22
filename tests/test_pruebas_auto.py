@@ -1,8 +1,10 @@
 """v1.4.51 · Pruebas automáticas: el servidor encadena ciclos de Pruebas TQT y cierra la campaña con reglas seguras."""
 import _aislamiento as iso
+import json
+import time
 import unittest
 from app.database import db, inventario as inv
-from app.services import test_station as s, stm32_programming as stm, pruebas_auto as pa
+from app.services import esp32_ota, test_station as s, stm32_programming as stm, pruebas_auto as pa
 
 LIBRE = {"serial_connected": True}
 
@@ -54,6 +56,28 @@ class PruebasAuto(unittest.TestCase):
         self.assertEqual(d["estado"], "terminada")
         self.assertEqual(d["conteo"]["aprobados"], 2)
         self.assertEqual([x["n"] for x in d["ciclos_detalle"]], [2, 1])
+
+    def _grabar(self, estado='prepared', resultado=None):
+        with db.transaction() as c:
+            esp32_ota.ensure(c)
+            c.execute("DELETE FROM esp32_ota_jobs WHERE id='g'")
+            c.execute("INSERT INTO esp32_ota_jobs VALUES('g',?,'fw',?,?,'op','{}',?)",
+                      (self.t["r1"]["id"], estado, time.time(), json.dumps(resultado) if resultado else None))
+
+    def test_v14148_no_arranca_mientras_se_graba_por_bluetooth(self):
+        self._grabar()
+        with self.assertRaisesRegex(ValueError, "grabando por Bluetooth"):
+            self.campana()
+        self._grabar("cancelled")
+        c = self.campana(ciclos=1)
+        self._grabar()   # la grabación empieza con la campaña ya creada: el ciclo espera, no se pierde
+        self.assertEqual(s.claim(self.st["id"], LIBRE), {})
+        self._grabar("verified", {"verified_at": time.time()})
+        self.assertEqual(s.claim(self.st["id"], LIBRE), {})
+        self._grabar("verified", {"verified_at": time.time() - esp32_ota.NOMBRE_S - 1})
+        self.ciclo()
+        s.claim(self.st["id"], LIBRE)
+        self.assertEqual(pa.leer(c["id"])["estado"], "terminada")
 
     def test_falla_detiene_si_se_pide(self):
         c = self.campana(ciclos=5, detener=True)

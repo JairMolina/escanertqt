@@ -17,7 +17,7 @@ window.TQTR1StmBle = function (ctx) {
     const btnRun = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => run(false) }, 'Actualizar STM32 por Bluetooth');
     const btnVerify = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => run(true) }, 'Comprobar STM32 pendiente');
     const btnDiscard = h('button', { class: 'btn btn-ghost', type: 'button', hidden: true, onclick: async () => {
-        try { await window.TQTR2OTA.discardStm(api); write('Actualización pendiente descartada.'); } catch (e) { write('✗ ' + e.message); }
+        try { await window.TQTR2OTA.discardStm(api, pcb?.id); write('Actualización pendiente descartada.'); } catch (e) { write('✗ ' + e.message); }
         enable();
     } }, 'Descartar pendiente');
     const btnStop = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => controller?.abort() }, 'Detener');
@@ -27,20 +27,20 @@ window.TQTR1StmBle = function (ctx) {
         pasos.el, bar, progressTxt, result, log);
     function write(line) { log.hidden = false; log.textContent += line + '\n'; log.scrollTop = log.scrollHeight; }
     function enable() {
-        const saved = window.TQTR2OTA?.stmPending?.();
-        const espSaved = window.TQTR2OTA?.pending?.();
-        const own = saved && pcb && saved.pcb_id === pcb.id;
+        // v1.4.148: solo cuenta lo pendiente de ESTA R1
+        const saved = pcb && window.TQTR2OTA?.stmPending?.(pcb.id);
+        const espSaved = pcb && window.TQTR2OTA?.pending?.(pcb.id);
         select.disabled = busy || !items.length;
         btnRun.disabled = busy || !pcb || !capability?.stm_ota || !select.value || Boolean(saved) || Boolean(espSaved) || !navigator.bluetooth;
         btnRun.textContent = busy ? 'Actualizando…' : pcb ? 'Actualizar STM32 de ' + pcb.nombre.slice(-4) + ' por Bluetooth' : 'Actualizar STM32 por Bluetooth';
-        btnVerify.hidden = !own; btnDiscard.hidden = !saved; btnVerify.disabled = btnDiscard.disabled = busy;
+        btnVerify.hidden = !saved; btnDiscard.hidden = !saved; btnVerify.disabled = btnDiscard.disabled = busy;
         btnStop.hidden = !controller; btnStop.disabled = committing;
         hint.textContent = !pcb ? 'Elige una R1 de la lista.'
             : !navigator.bluetooth ? 'Este navegador no tiene Bluetooth: usa Chrome o Edge en HTTPS.'
-            : own ? 'Hay una actualización del STM32 por comprobar: deja la R1 encendida y pulsa «Comprobar STM32 pendiente».'
-            : saved ? 'Comprueba o descarta la actualización del STM32 pendiente de ' + (saved.nombre || 'otra R1') + '.'
-            : espSaved ? 'Primero comprueba o descarta la actualización del ESP32 pendiente de ' + (espSaved.nombre || 'otra placa') + ' (sección ESP32).'
+            : saved ? 'Hay una actualización del STM32 por comprobar: deja la R1 encendida y pulsa «Comprobar STM32 pendiente».'
+            : espSaved ? 'Primero comprueba o descarta la actualización del ESP32 pendiente de esta R1 (sección ESP32).'
             : !capability ? 'Consultando la R1…'
+            : !capability.stm_ota && capability.reason === 'r1_unconfirmed' ? 'La instalación del ESP32 de esta R1 se inició, pero nunca se confirmó. Ve a la sección ESP32 y pulsa «Confirmar ESP32 por Bluetooth»; después vuelve aquí.'
             : !capability.stm_ota ? 'Primero el ESP32 de esta R1 necesita su clave (sección ESP32): instálalo por cable o, si tiene la base genérica, dalo de alta por Bluetooth. El STM32 debe tener la base 4.9 (por J-Link desde la web o la base genérica).'
             : !items.length ? 'No hay firmware STM32 de la línea con cargador (4.9/5.x) para el HW de esta R1.'
             : 'El ESP32 recibe la imagen cifrada, la comprueba y graba el STM32 por su cargador (unos 30 s). El motor debe estar en reposo y la tarjeta alimentada. Mantén esta pestaña visible.';

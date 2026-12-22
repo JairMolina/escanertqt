@@ -123,8 +123,14 @@ class StmOtaTests(unittest.TestCase):
         return i, ota.prepare_stm(self.pcb['id'], fw50(), i, OPER)
 
     def test_capability_reports_stm_ota_with_key(self):
+        # v1.4.148: la clave se guarda antes de grabar por serial; sola no cuenta como alta
+        cap = ota.capability(self.pcb['id'])
+        self.assertFalse(cap['eligible'] or cap['stm_ota'])
+        self.assertEqual((cap['reason'], cap['needs_enrollment']), ('r1_unconfirmed', True))
+        db.log_evento('ESP32_PROGRAMADA', None, None, f"{self.pcb['nombre']}; firmware_id=x; ESP32 R1 FW 5.0; base_sha256=x", OPER)
         cap = ota.capability(self.pcb['id'])
         self.assertTrue(cap['eligible'] and cap['stm_ota'])
+        self.assertEqual(cap['reason'], 'probe')
         other = card('30')
         cap = ota.capability(other['r1']['id'])
         self.assertFalse(cap['eligible'] or cap['stm_ota'])
@@ -210,6 +216,34 @@ class StmOtaTests(unittest.TestCase):
     def test_r2_refused(self):
         with self.assertRaises(ValueError):
             ota.prepare_stm(self.pair['r2']['id'], fw50(), info(self.pcb, self.key, self.mac), OPER)
+
+    def test_confirmed_by_verified_ota(self):
+        _, job = self.prepare()
+        self.assertEqual(ota.capability(self.pcb['id'])['reason'], 'r1_unconfirmed')
+        ota.finish_stm(job['job_id'], info(self.pcb, self.key, self.mac, stm_fw='5.0'), OPER)
+        self.assertTrue(ota.capability(self.pcb['id'])['stm_ota'])
+
+    def test_recording_window(self):
+        def estado(**kw):
+            with db.get_db() as c: return ota.grabando(c, self.pair['id'], **kw)
+        def edad(jid, s):
+            with db.transaction() as c: c.execute('UPDATE esp32_ota_jobs SET created=? WHERE id=?', (time.time() - s, jid))
+        self.assertIsNone(estado())
+        _, job = self.prepare()
+        self.assertEqual(estado(), self.pcb['nombre'])
+        with self.assertRaisesRegex(ValueError, 'grabando por Bluetooth'):
+            ts.web_create(self.pair['id'], OPER)
+        with db.get_db() as c:
+            self.assertIsNone(ota.grabando(c, card()['id']))   # otra tarjeta no se bloquea
+        edad(job['job_id'], ota.GRABANDO_S + 1)
+        self.assertIsNone(estado())
+        edad(job['job_id'], 5)
+        ota.finish_stm(job['job_id'], info(self.pcb, self.key, self.mac, stm_fw='5.0'), OPER)
+        self.assertIsNone(estado())
+        self.assertEqual(estado(con_nombre=True), self.pcb['nombre'])   # aún puede reiniciarse para corregir el nombre
+        _, otro = self.prepare()
+        ota.cancel(otro['job_id'], OPER)
+        self.assertIsNone(estado())
 
     def test_cancel_logs_failure(self):
         i, job = self.prepare()

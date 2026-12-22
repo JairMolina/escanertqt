@@ -254,6 +254,8 @@ def crear(nombre, firmware, tid, ciclos, pausa_s, detener_en_falla, operador, co
         if not sid:
             raise ValueError("Primero instala el agente de la Raspberry (paso 1).")
         tomar(c, operador, admin)
+        from app.services import esp32_ota   # v1.4.148: no arrancar sobre una placa que se está grabando
+        esp32_ota.exigir_sin_grabar(c, tid)
         ts.snapshot(tid, c)   # misma validación que Pruebas TQT: tarjeta emparejada y MAC únicas
         if c.execute("SELECT 1 FROM tqt_resistencia WHERE (station=? OR tarjeta_id=?) AND estado IN ('activa','pausada')",
                      (sid, tid)).fetchone():
@@ -497,6 +499,9 @@ def programar(c, sid, state, now):
         if now - ult["updated"] < camp["pausa_s"]:
             return None
     if state.get("running") or not state.get("serial_connected") or not _estacion_libre(c, sid):
+        return None
+    from app.services import esp32_ota
+    if esp32_ota.grabando(c, camp["tarjeta_id"], con_nombre=True):   # v1.4.148: el ciclo espera a que termine la grabación
         return None
     try:
         d = ts.snapshot(camp["tarjeta_id"], c)

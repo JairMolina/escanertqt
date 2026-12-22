@@ -193,7 +193,7 @@
         const btnOta = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => ejecutarOta(false) }, 'Actualizar por Bluetooth');
         const btnOtaVerify = h('button', { class: 'btn', type: 'button', onclick: () => ejecutarOta(true) }, 'Verificar OTA pendiente');
         const btnOtaDiscard = h('button', { class: 'btn btn-ghost', type: 'button', onclick: async () => {
-            try { await window.TQTR2OTA.discard(api); enableFirmware(); } catch (e) { escribir('✗ ' + e.message); }
+            try { await window.TQTR2OTA.discard(api, S.tarjeta?.id); enableFirmware(); } catch (e) { escribir('✗ ' + e.message); }
         } }, 'Descartar pendiente');
         const btnOtaCancel = h('button', { class: 'btn', type: 'button', onclick: () => otaController?.abort() }, 'Detener actualización Bluetooth');
         const otaHint = h('p', { class: 'hint', 'aria-live': 'polite' });
@@ -328,30 +328,35 @@
             firmwareLabel.textContent = esR1 ? 'Firmware ESP32 de la R1' : 'Firmware R2 a programar';
             uploadBtn.hidden = esR1; firmwareSelect.hidden = false;
             selBaudFlash.disabled = blocked; monUI();
-            const saved = window.TQTR2OTA?.pending();
-            const ownPending = saved?.pcb_id === S.tarjeta?.id;
+            const saved = S.tarjeta && window.TQTR2OTA?.pending(S.tarjeta.id);   // v1.4.148: solo lo pendiente de esta placa
             const selectedOta = firmwareSelect.selectedOptions[0]?.dataset.ota === '1' && firmwareSelect.selectedOptions[0]?.dataset.bootstrap!=='1';
-            const stmSaved = window.TQTR2OTA?.stmPending?.();   // una OTA del STM32 pendiente usa el mismo ESP32
+            const stmSaved = S.tarjeta && window.TQTR2OTA?.stmPending?.(S.tarjeta.id);   // una OTA del STM32 pendiente usa el mismo ESP32
             const r1Alta = esR1 && S.capability?.needs_enrollment;   // v1.4.135: R1 con base genérica: alta por Bluetooth
+            const sinConfirmar = esR1 && S.capability?.reason === 'r1_unconfirmed';   // v1.4.148: instalación por serial sin terminar
             btnOta.disabled = blocked || !(S.capability?.eligible || r1Alta) || !selectedOta || Boolean(saved) || Boolean(stmSaved) || !navigator.bluetooth;
-            btnOtaVerify.hidden = !ownPending; btnOtaDiscard.hidden = !saved;
+            btnOtaVerify.hidden = !saved; btnOtaDiscard.hidden = !saved;
             btnOtaVerify.disabled = btnOtaDiscard.disabled = blocked;
             btnOtaCancel.hidden = !otaController; btnOtaCancel.disabled = S.otaCommitting;
             otaPanel.hidden = !['R1', 'R2'].includes(S.tipoEsp) || !S.tarjeta;
-            btnOta.textContent = r1Alta ? 'Dar de alta ESP32 genérico por Bluetooth' : esR1 ? 'Actualizar ESP32 por Bluetooth' : 'Actualizar por Bluetooth';
+            btnOta.textContent = sinConfirmar ? 'Confirmar ESP32 por Bluetooth' : r1Alta ? 'Dar de alta ESP32 genérico por Bluetooth' : esR1 ? 'Actualizar ESP32 por Bluetooth' : 'Actualizar por Bluetooth';
             otaTitulo.textContent = esR1 ? 'ESP32 por Bluetooth' : 'Actualización por Bluetooth';
             usbTitulo.textContent = esR1 ? 'ESP32 por cable (USB)' : 'Instalación USB / recuperación';
             monPanel.hidden = usbPanel.hidden = !S.tarjeta;   // v1.4.20: como R1/R3, solo con tarjeta elegida
             const U = esR1 ? 'R1' : 'R2';
-            otaHint.textContent = r1Alta ? 'Sin clave OTA todavía. Si esta R1 tiene la base genérica (grabada en serie), pulsa el botón y elige la R1 ...0000 o ...XXXX: la web le asigna esta tarjeta, su clave y la registra. Si no, instala por serial el ESP32 5.0 desde esta web.' :
-                ownPending ? 'Hay una actualización pendiente de comprobar. Conecta la ' + U + ' encendida para verificarla.' :
-                saved ? 'Verifica o descarta la OTA pendiente de ' + (saved.nombre || 'otra placa') + ' antes de iniciar otra.' :
+            // v1.4.148: el motivo del botón gris va primero
+            otaHint.textContent = !navigator.bluetooth ? 'Este navegador no tiene Bluetooth: usa Chrome o Edge en HTTPS.' :
+                saved ? 'Hay una actualización pendiente de comprobar. Conecta la ' + U + ' encendida para verificarla, o descártala.' :
+                stmSaved ? 'Primero comprueba o descarta la actualización del STM32 pendiente de esta R1 (sección STM32 › Por Bluetooth).' :
+                firmwareLoading ? 'Consultando la ' + U + '…' :
+                (S.capability?.eligible || r1Alta) && !selectedOta ? 'El firmware elegido no se instala por Bluetooth: elige uno con OTA.' :
+                sinConfirmar ? 'La instalación por serial del ESP32 se inició, pero nunca se confirmó. Pulsa el botón y elige esta R1 (o la ...0000 o ...XXXX si sigue con la base genérica): la web comprueba la placa y completa el registro.' :
+                r1Alta ? 'Sin clave OTA todavía. Si esta R1 tiene la base genérica (grabada en serie), pulsa el botón y elige la R1 ...0000 o ...XXXX: la web le asigna esta tarjeta, su clave y la registra. Si no, instala por serial el ESP32 5.0 desde esta web.' :
                 S.capability?.needs_enrollment ? 'Con base4.0 genérica: selecciona el dispositivo XXXX por Bluetooth. La web le asignará esta tarjeta e instalará el firmware elegido.' :
                 S.capability?.eligible ? (esR1 ? 'ESP32: se comprueban por Bluetooth la identidad, el HW y la clave reales de la R1. Mantén alimentación estable.' : 'Se comprobarán por Bluetooth la identidad y la capacidad OTA reales, aunque figure sin programar. Mantén alimentación estable y libera Bluetooth de la R1.') :
                 S.capability?.reason==='legacy' ? 'El firmware registrado es anterior a 4.0: necesita instalar la base OTA por USB.' :
                 'Falta la credencial de esta unidad: instala la base OTA por USB desde esta web.';
             // v1.4.0 (D.7): la OTA avanza por eventos BLE, pero si Chrome/Windows suspenden la página puede tardar más.
-            if (!saved && (S.capability?.eligible || S.capability?.needs_enrollment)) otaHint.textContent += ' Mantén esta pestaña visible durante el envío: si el navegador o Windows suspenden la página, la OTA puede tardar más.';
+            if (!btnOta.disabled && (S.capability?.eligible || S.capability?.needs_enrollment)) otaHint.textContent += ' Mantén esta pestaña visible durante el envío: si el navegador o Windows suspenden la página, la OTA puede tardar más.';
             btnVerifyR2.disabled=blocked || !S.tarjeta?.mac || !S.capability?.eligible;
             btnVerifyR2.hidden=esR1;
             nextR1.hidden=esR1 || r2States.get(S.tarjeta?.id)?.state!=='updated';

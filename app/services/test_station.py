@@ -279,6 +279,8 @@ def create(sid, tid, operator, confirmed):
             (sid,),
         ).fetchone():
             raise ValueError("Espera a que termine el comando manual.")
+        from app.services import esp32_ota   # v1.4.148: la prueba reinicia la placa y cortaría la grabación
+        esp32_ota.exigir_sin_grabar(c, tid)
         d = snapshot(tid, c)
         now = time.time()
         jid = secrets.token_hex(16)
@@ -383,6 +385,9 @@ def claim(sid, state):
                     "UPDATE tqt_test_runs SET state='interrupted',result='no_verificado',updated=? WHERE id=?",
                     (now, r["id"]),
                 )
+                return {}
+            from app.services import esp32_ota   # v1.4.148: la grabación pudo empezar con la prueba ya en cola: espera
+            if esp32_ota.grabando(c, r["requested_card"], con_nombre=True):
                 return {}
             old = json.loads(r["inventory"])
             current = snapshot(r["requested_card"], c)
@@ -625,6 +630,8 @@ def web_create(tid, operator):
             (sid, tid),
         ).fetchone():
             raise ValueError("La tarjeta ya tiene una prueba activa o ya tienes una prueba en curso.")
+        from app.services import esp32_ota   # v1.4.148
+        esp32_ota.exigir_sin_grabar(c, tid)
         d = snapshot(tid, c)
         jid = secrets.token_hex(16)
         try:

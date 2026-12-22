@@ -1,5 +1,13 @@
 # Historial de versiones — Escáner TQT
 
+## 1.4.148 — 2026-12-22 · Bluetooth: una grabación pendiente ya no bloquea las demás placas
+
+- **Pendientes por placa:** una actualización por Bluetooth sin comprobar bloquea solo su placa. Antes una sola (R1 0103) dejaba gris el botón de todas en esa pestaña. Un pendiente guardado con el formato anterior se sigue leyendo.
+- **Motivo del botón gris:** la sección ESP32 dice por qué no se puede actualizar (navegador sin Bluetooth, STM32 pendiente, firmware sin OTA).
+- **Instalación por serial sin terminar:** la clave de la R1 se guarda antes de grabar, así que ya no basta para darla por lista. Hace falta una instalación, un alta o una OTA confirmada. Mientras tanto aparece «Confirmar ESP32 por Bluetooth», que comprueba la placa y completa el registro.
+- **Pruebas y grabación a la vez:** no se puede iniciar una prueba ni una campaña si la R1 o la R2 de esa tarjeta se está grabando por Bluetooth. Una campaña ya creada espera, también los 45 s en que la web puede corregir el nombre de la R1. Una grabación sin resultado deja de bloquear a los 10 minutos.
+- Sin tablas ni columnas nuevas y sin cambios de firmware.
+
 ## 1.4.147 — 2026-12-21 · R1: el nombre se corrige solo, sin botón
 
 - Se quita el botón «Corregir nombre Bluetooth» de la 1.4.146. La corrección automática al grabar el STM32 por Bluetooth se conserva igual.
