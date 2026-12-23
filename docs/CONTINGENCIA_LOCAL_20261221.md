@@ -47,6 +47,8 @@ Aplica a toda persona o sesión de IA que haga movimientos en la base de conting
 
 - **Respaldo diario:** el último es `respaldos/tqt_20261223_1651.db`. Está en esta misma PC y no hay tarea programada.
 - **R1 0103:** finalizada el 23 de diciembre con su grabación del STM32 sin confirmar. El inventario dice FW 4.4, aunque la placa aprobó respondiendo 5.0. Volver a grabarla por Bluetooth.
+- **Fechas de 0074, 0076, 0098, 0103, 0123 y 0125:** entregadas el 22 de diciembre y finalizadas el 23. Confirmar si el orden es correcto.
+- **Firmware de 0018, 0036 y 0083:** la R1 reportó otra versión en su última prueba (4.2, 4.3 y 4.4; el inventario dice 4.3, 4.2 y 5.0). Ya estaba así antes de la contingencia. Puede que se hayan reprogramado después de esa prueba.
 - **R1 0050:** revisar si trae la base genérica (`docs/R1_APARECE_0000.md`).
 - **R1 0123 y 0098:** vigilarlas por sus pruebas fallidas del 21 de diciembre. Ya están finalizadas.
 - **Fecha de la 0064:** se capturó 2026-12-22, pero la app la finalizó con 2026-11-12 (ver Bitácora). Corregirla en la web si no es la real. La 0128 quedó con 2026-12-23.
@@ -214,6 +216,8 @@ Del respaldo **no** se usaron las contraseñas de correo y Skytec ni el token de
 - Segundo ensayo con los datos del 14 al 18 de diciembre: 8 186 cambios, con altas, ediciones y borrados. Resultado igual a la base del 18 en todas las tablas que se fusionan, sin casos por revisar y con `verificar` OK.
 - Tercer ensayo, con lo registrado en local hasta las 13:30 del 21 de diciembre, aplicado sobre una copia de la foto base: `verificar` OK. El paquete fue solo de ensayo; la exportación final se hace cuando vuelva producción.
 - Cuarto ensayo, con lo registrado hasta las 09:25 del 23 de diciembre, aplicado sobre una copia de la foto base: `verificar` OK, 0 casos por revisar y 0 combinadas. No incluye lo que producción haya registrado después del 18 de diciembre. El paquete era de ensayo y se borró.
+- Quinto ensayo, con el respaldo de las 16:51 del 23 de diciembre (mismos conteos que la base activa al revisarla): 10 236 cambios sobre una copia de la foto base, `verificar` OK, 0 casos por revisar y 0 incongruencias. Resultado igual a la base local en 56 de las 57 tablas que se fusionan; en `pcb_inventario` solo falta la fecha de actualización de 11 placas, que no viaja sola. Tampoco incluye lo que producción haya registrado después del 18 de diciembre.
+- Revisión de la base activa el 23 de diciembre por la tarde: `integrity_check` ok, sin referencias rotas, MAC repetidas, placas en dos tarjetas ni registros borrados desde la foto base.
 - Exportación contra el servidor local recién preparado: 0 cambios.
 - Script de la Raspberry en Debian 13 con Python 3.13 y un agente simulado, contra el servidor local real: ida, regreso, huella incorrecta y producción caída, OK.
 - Los comandos del prompt, de principio a fin, en un Compose desechable con una copia de la base del 8: `VERIFICACIÓN OK` en el ensayo y en la fusión final, web sana al arrancar y segundo intento rechazado.
