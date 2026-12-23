@@ -19,16 +19,40 @@ Desde el 2026-12-21. Producción (`https://inventariotqt.site`) no responde y no
 
 `respaldos/` no se sube a GitHub: contiene datos y claves reales.
 
-### Pendientes al 2026-12-23 09:30
+## Acceso desde la red local
 
-- **Respaldo de lo capturado:** desde el 21 de diciembre no se ha hecho ninguno. Lo registrado en local está solo en el volumen de Docker de esta PC y no hay tarea programada: ejecutar `respaldar.ps1` cada día.
+La web está publicada para toda la red `192.168.3.x` (comprobado el 2026-12-23 16:50).
+
+- **Dirección:** `https://192.168.3.36:8443`, desde cualquier PC o celular en la misma red. Cada persona entra con su cuenta.
+- **Aviso de sitio no seguro:** el certificado es propio. En celulares se instala desde `https://192.168.3.36:8443/cert`; en una PC, con `instalar_certificado.ps1`.
+- **Firewall:** la regla «Escaner TQT 8443» solo admite la subred local. No se abre a Internet.
+- **Si un equipo no entra:** comprobar que tenga una IP `192.168.3.x`; otra red o una WiFi de invitados no llega.
+- **La IP viene por DHCP y puede cambiar.** Conviene reservar `192.168.3.36` para esta PC en el módem. Si cambia, dejan de entrar todos, incluida la Raspberry.
+- **No ejecutar `desplegar.ps1` durante la contingencia:** reescribe `.env` con solo tres variables y borra `TQT_PUBLIC_URL` y el acceso a Skytec. Para volver a levantar la web: `docker compose up -d --no-build`.
+
+## Varias sesiones trabajando a la vez
+
+Aplica a toda persona o sesión de IA que haga movimientos en la base de contingencia.
+
+1. **Una sola base:** la del contenedor `escaner-tqt` (`/data/db/tqt_produccion.db`). No levantar otra copia para capturar: la fusión solo exporta esta.
+2. **Los movimientos se hacen desde la web o su API,** nunca con SQL directo. Para consultar, abrir la base en solo lectura (`file:…?mode=ro`).
+3. **No repartir la misma tarjeta** entre dos sesiones: en datos de tarjeta queda lo último que se guarde.
+4. **Antes de reiniciar o actualizar el contenedor,** comprobar que no haya pruebas, campañas ni grabaciones Bluetooth activas y avisar a las demás sesiones.
+5. **Respaldar** con `respaldar.ps1` al terminar el día y antes de instalar una versión.
+6. **Anotar en la Bitácora** fecha, hora, qué se hizo y si viaja en la fusión. Hacer `git pull` antes de editarla y commit y push al terminar, para no pisar la anotación de otra sesión.
+7. **Crear candados** desde aquí los crea de verdad en Skytec.
+8. **No tocar** `respaldos/contingencia-20261221/`: sin la foto base no hay fusión.
+
+### Pendientes al 2026-12-23 16:55
+
+- **Respaldo diario:** el último es `respaldos/tqt_20261223_1651.db`. Está en esta misma PC y no hay tarea programada.
 - **R1 0103:** finalizada el 23 de diciembre con su grabación del STM32 sin confirmar. El inventario dice FW 4.4, aunque la placa aprobó respondiendo 5.0. Volver a grabarla por Bluetooth.
 - **R1 0050:** revisar si trae la base genérica (`docs/R1_APARECE_0000.md`).
 - **R1 0123 y 0098:** vigilarlas por sus pruebas fallidas del 21 de diciembre. Ya están finalizadas.
-- **0064 y 0128:** aprobadas, pero sin R3, gabinete ni fecha de finalizado.
-- **Candados de Skytec:** faltan los de 18 tarjetas: 0029, 0046, 0047, 0048, 0050, 0054, 0059, 0065, 0066, 0068, 0083, 0099, 0101, 0107, 0119, 0121, 0122 y 0128. La 9999 tampoco tiene.
+- **Fecha de la 0064:** se capturó 2026-12-22, pero la app la finalizó con 2026-11-12 (ver Bitácora). Corregirla en la web si no es la real. La 0128 quedó con 2026-12-23.
+- **Candados de Skytec:** faltan los de 17 tarjetas: 0029, 0046, 0047, 0048, 0050, 0054, 0059, 0065, 0066, 0068, 0083, 0099, 0101, 0107, 0119, 0121 y 0122. La 9999 tampoco tiene.
 - **`main` no incluye la 1.4.148.** El prompt de fusión despliega `main`: hay que llevar ahí esta rama antes de usarlo.
-- **«database is locked»** al imprimir solo el cable R3 (22 de diciembre, dos veces): causa sin investigar.
+- **«database is locked»** al imprimir solo el cable R3 (22 de diciembre, dos veces): causa sin investigar. No aparece en el registro del 23 de diciembre, de 09:04 a 16:51. Vigilarlo ahora que habrá más sesiones.
 
 ## Reglas mientras se trabaja en local
 
@@ -155,8 +179,13 @@ Se agrega aquí todo cambio que afecte a la base local, la Raspberry o la fusió
 | 2026-12-22 17:31 | Prueba de la 0058 detenida a mano: «no verificado». Sus aprobadas del 21 de diciembre siguen registradas |
 | 2026-12-23 09:04 | El contenedor local volvió a arrancar, con la misma 1.4.148. No se investigó la causa; `quick_check` ok después |
 | 2026-12-23 09:10–09:12 | Tarjetas 0125, 0123, 0103, 0098, 0076 y 0074: candados R1 y R2 creados en Skytec (12) y finalizadas con gabinete Quintalock. Con la 0058 son 14 candados de 7 tarjetas, **reales en Skytec**. **Viaja en la fusión** |
+| 2026-12-23 11:19–11:24 | Tarjeta 0128: candados R1 y R2 creados en Skytec (reales), gabinete Quintalock y R3 0079. Tarjeta 0064: gabinete Quintalock y R3 0085. Las dos quedan finalizadas e imprimieron su etiqueta de cable. Se les había capturado 2026-12-22 como fecha de finalizado antes de tener R3; la app borra esa fecha mientras la tarjeta no está finalizada y después pone una automática. **Viaja en la fusión** |
+| 2026-12-23 15:59–16:02 | La DYMO compartida imprime 10 etiquetas de tarjeta: 0099, 0122, 0065, 0101, 0121, 0119, 0068, 0066, 0050 y 0107. La cola no viaja en la fusión |
+| 2026-12-23 16:50 | **R1 en `0000` corregidas:** las nueve que lo reportaron (0058, 0064, 0074, 0076, 0098, 0103, 0123, 0125 y 0128) responden con su propio número en su última prueba. La 0050 no tiene pruebas en esta base y no se puede confirmar. El arreglo definitivo en el firmware del STM32 sigue pendiente |
+| 2026-12-23 16:50 | Acceso por la red local comprobado con la 1.4.148. No hizo falta reinstalar ni reiniciar |
+| 2026-12-23 16:51 | Respaldo `respaldos/tqt_20261223_1651.db`, `integrity_check` ok (SHA-256 `dfd7f50a…1779`). La huella de la foto base no cambió |
 
-### Qué tiene la base local que no tiene el respaldo (2026-12-23 09:25)
+### Qué tiene la base local que no tiene el respaldo (2026-12-23 16:50)
 
 Comparación de la base local, en solo lectura, con `base-fusion-20261218.db`; `quick_check` ok. La huella de la foto base sigue siendo la de `SHA256.txt`.
 
@@ -166,13 +195,13 @@ Comparación de la base local, en solo lectura, con `base-fusion-20261218.db`; `
 | Campañas y ciclos | 9 y 32 nuevos |
 | Programación por Bluetooth | 20 trabajos (19 verificados y el STM32 de la 0103 sin confirmar), 9 altas de R1 y 8 claves OTA nuevas |
 | Firmware en inventario | 7 R1 pasan de 4.4 a 5.0: 0058, 0074, 0076, 0098, 0123, 0125 y 0128 |
-| R3 asignadas | 7: 0029, 0040, 0046, 0057, 0066, 0100 y 0107 |
-| Tarjetas | 10 actualizadas: 0058, 0064, 0074, 0076, 0085, 0098, 0103, 0123, 0125 y 0128. De ellas, 7 finalizadas en local (todas menos 0064, 0085 y 0128) |
-| Candados de Skytec | 14 nuevos (148 → 162), de 7 tarjetas |
-| Etiquetas de cable R3 hechas | 7 nuevas |
-| Consumo de materiales | 154 renglones nuevos: 22 por cada tarjeta finalizada en local |
-| Movimientos | 83 nuevos |
-| No viajan | Cola de la DYMO (27 etiquetas), agentes, estaciones, comandos y último acceso de usuarios |
+| R3 asignadas | 9: 0029, 0040, 0046, 0057, 0066, 0079, 0085, 0100 y 0107 |
+| Tarjetas | 10 actualizadas: 0058, 0064, 0074, 0076, 0085, 0098, 0103, 0123, 0125 y 0128. De ellas, 9 finalizadas en local (todas menos la 0085) |
+| Candados de Skytec | 16 nuevos (148 → 164), de 8 tarjetas |
+| Etiquetas de cable R3 hechas | 9 nuevas |
+| Consumo de materiales | 198 renglones nuevos: 22 por cada tarjeta finalizada en local |
+| Movimientos | 89 nuevos |
+| No viajan | Cola de la DYMO (39 etiquetas), agentes, estaciones, comandos y último acceso de usuarios |
 
 No se borró ni se dio de alta ninguna placa o tarjeta en el inventario.
 

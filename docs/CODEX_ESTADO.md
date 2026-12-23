@@ -1,5 +1,13 @@
 # Estado de Codex: TQT-Web
 
+## 2026-12-23 (tarde) — Contingencia: acceso por red local y reglas para varias sesiones (sin cambios de código)
+
+Rama `contingencia-local-fusion`, base `93e0e53`. **Antes de hacer movimientos en la base de contingencia, leer «Varias sesiones trabajando a la vez» en `docs/CONTINGENCIA_LOCAL_20261221.md`.** La web 1.4.148 está en `https://192.168.3.36:8443` para toda la red local. No ejecutar `desplegar.ps1`: borraría variables del `.env`.
+
+Evidencia: puerto publicado en todas las interfaces, regla de firewall para la subred, certificado con esa IP y la Raspberry (192.168.3.244) conectada. No se probó desde un celular. Las nueve R1 que reportaron `0000` responden con su número en su última prueba. Respaldo de las 16:51 íntegro. No se ejecutó la suite ni se repitió el ensayo de fusión.
+
+Pendiente: reservar la IP en el módem; volver a grabar la 0103; revisar la 0050 y la fecha de la 0064; llevar la rama a `main` antes de fusionar.
+
 ## 2026-12-23 — Contingencia: documentación al día (sin cambios de código)
 
 Rama `contingencia-local-fusion`, base `e254947`. `docs/CONTINGENCIA_LOCAL_20261221.md` recoge lo registrado hasta el 23-dic 09:25: 69 pruebas, 7 tarjetas finalizadas con R3 y 14 candados creados en Skytec (reales).
