@@ -79,7 +79,7 @@ Agrega una fila por cada placa. La MAC permite saber si es la misma.
 | — | 0050 | `8C:8C:29:C3:D8:12` | 0050 | **Por revisar**: en FW 5.0 desde el 15 de diciembre, sin prueba posterior. Puede traer la base genérica, como la 0064: comprobar primero |
 | 2026-12-21 | 0064 | `8C:8C:29:C3:D6:72` | 0064 | Corregida: traía la base genérica 4.9 aunque el inventario decía 5.0. FW 5.0 y prueba aprobada a las 12:48 |
 | 2026-12-21 | 0098 | `8C:8C:29:C3:D6:B6` | 0098 | Corregida: FW 5.0 y prueba aprobada a las 13:17, tras tres errores de motor 4 |
-| 2026-12-21 | 0103 | `8C:8C:29:C3:D7:12` | 0103 | Prueba aprobada con FW 5.0 a las 13:35. La OTA del STM32 quedó sin confirmar (`prepared`) y ya venció: el inventario sigue en 4.4. Hay que volver a grabarla por Bluetooth |
+| 2026-12-21 | 0103 | `8C:8C:29:C3:D7:12` | 0103 | Prueba aprobada con FW 5.0 a las 13:35. La OTA del STM32 quedó sin confirmar (`prepared`) y ya venció: el inventario sigue en 4.4. La tarjeta se finalizó así el 23 de diciembre: hay que volver a grabarla por Bluetooth |
 | 2026-12-21 | 0074 | `8C:8C:29:C3:F7:2E` | — | Corregida: alta 14:12, OTA STM32 5.0 verificada 14:35, prueba aprobada a las 14:36 |
 | 2026-12-21 | 0125 | — | 0109 | Corregida: `0000` a las 17:33; alta y OTA 5.0 a las 17:41 |
 | 2026-12-21 | 0123 | — | 0108 | Corregida: `ID 0000` con 4.9 a las 17:58; alta y OTA 5.0 a las 18:04; aprobó a las 18:08, 18:15 y 18:18, con fallos a las 18:05 y 18:17 |

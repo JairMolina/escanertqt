@@ -19,6 +19,17 @@ Desde el 2026-12-21. Producción (`https://inventariotqt.site`) no responde y no
 
 `respaldos/` no se sube a GitHub: contiene datos y claves reales.
 
+### Pendientes al 2026-12-23 09:30
+
+- **Respaldo de lo capturado:** desde el 21 de diciembre no se ha hecho ninguno. Lo registrado en local está solo en el volumen de Docker de esta PC y no hay tarea programada: ejecutar `respaldar.ps1` cada día.
+- **R1 0103:** finalizada el 23 de diciembre con su grabación del STM32 sin confirmar. El inventario dice FW 4.4, aunque la placa aprobó respondiendo 5.0. Volver a grabarla por Bluetooth.
+- **R1 0050:** revisar si trae la base genérica (`docs/R1_APARECE_0000.md`).
+- **R1 0123 y 0098:** vigilarlas por sus pruebas fallidas del 21 de diciembre. Ya están finalizadas.
+- **0064 y 0128:** aprobadas, pero sin R3, gabinete ni fecha de finalizado.
+- **Candados de Skytec:** faltan los de 18 tarjetas: 0029, 0046, 0047, 0048, 0050, 0054, 0059, 0065, 0066, 0068, 0083, 0099, 0101, 0107, 0119, 0121, 0122 y 0128. La 9999 tampoco tiene.
+- **`main` no incluye la 1.4.148.** El prompt de fusión despliega `main`: hay que llevar ahí esta rama antes de usarlo.
+- **«database is locked»** al imprimir solo el cable R3 (22 de diciembre, dos veces): causa sin investigar.
+
 ## Reglas mientras se trabaja en local
 
 1. Entra siempre por `https://192.168.3.36:8443`, no por `localhost`: los instaladores de agentes toman la dirección del navegador.
@@ -61,6 +72,8 @@ La Orange Pi arranca sola al volver la luz y puede empezar a recibir capturas. N
 
 ### 1. Cerrar lo local
 
+Antes, comprueba que `main` tenga la última versión de esta rama: es lo que despliega el prompt de fusión.
+
 Termina o detén campañas, pruebas y programaciones, y deja de capturar en local. Regresa la Raspberry a producción. Después, en Git Bash:
 
 ```sh
@@ -76,6 +89,8 @@ Haz una sola exportación final. Si después se captura algo más en local, vuel
 ### 2. Aplicar en producción
 
 Copia `cambios.db` a `/home/orangepi/fusion/cambios.db` y entrega a la IA del servidor el prompt `C:\Users\SKYGUARDIAN\Desktop\prompt_fusion_produccion.txt` (copia en `docs/PROMPT_FUSION_PRODUCCION.txt`), con el SHA-256 anotado. Hace, en este orden: despliegue de la versión con la herramienta, esquema completo, ensayo en una copia, respaldo, fusión con la web detenida, verificación y arranque.
+
+Los candados de Skytec creados en local ya existen en Skytec. La fusión solo lleva a producción la marca de que están creados.
 
 ### 3. Revisar el reporte
 
@@ -133,20 +148,31 @@ Se agrega aquí todo cambio que afecte a la base local, la Raspberry o la fusió
 | 2026-12-21 17:58–18:18 | R1 0123 con R2 0108: R2 a 4.2, alta y STM32 a 5.0 a las 18:04. Nueve pruebas en total: tres aprobadas (18:08, 18:15 y 18:18), dos fallidas (18:05 y 18:17) y cuatro no verificadas. La última aprobó, pero conviene vigilarla. **Viaja en la fusión** |
 | 2026-12-22 | Skytec conectado en local con una cuenta temporal, solo en `.env`. Comparación sin escribir: 99 tarjetas, las 148 marcas locales coinciden con Skytec y faltan los candados de 25 tarjetas. No se creó ninguno. **Al volver producción:** quitar `TQT_SKYTEC_USER` y `TQT_SKYTEC_PASSWORD` del `.env` local |
 | 2026-12-22 10:58 | Instalada la web 1.4.148. Los conteos de placas, tarjetas, pruebas, candados y claves no cambiaron; `quick_check` ok. El agente de la Raspberry se actualizó solo. Falta probarla con una placa física |
+| 2026-12-21 13:43 | R1 0085 con FW 5.0: prueba aprobada. Etiqueta «Aprobada» impresa a las 13:46. **Viaja en la fusión** |
+| 2026-12-21 15:17–17:01 | La DYMO compartida imprime 4 etiquetas libres y 3 de SpeedLocker (0025, 0032 y 0035). La cola no viaja en la fusión |
+| 2026-12-22 10:00–10:12 | R3 asignadas: 0123 → R3 0040, 0125 → 0100, 0074 → 0107, 0098 → 0057, 0103 → 0046 y 0076 → 0029. Cada una imprimió sola su etiqueta de cable. A las 10:27 se completan los datos de la 0085. **Viaja en la fusión** |
+| 2026-12-22 17:09–17:14 | Tarjeta 0058: candados R1 y R2 creados en Skytec, R3 0066 asignada, gabinete Quintalock y finalizada el 22 de diciembre; su fecha de producción quedó vacía. La etiqueta de cable falló a las 17:10 y a las 17:11 por «database is locked», y salió a las 17:11:19. **Viaja en la fusión** |
+| 2026-12-22 17:31 | Prueba de la 0058 detenida a mano: «no verificado». Sus aprobadas del 21 de diciembre siguen registradas |
+| 2026-12-23 09:04 | El contenedor local volvió a arrancar, con la misma 1.4.148. No se investigó la causa; `quick_check` ok después |
+| 2026-12-23 09:10–09:12 | Tarjetas 0125, 0123, 0103, 0098, 0076 y 0074: candados R1 y R2 creados en Skytec (12) y finalizadas con gabinete Quintalock. Con la 0058 son 14 candados de 7 tarjetas, **reales en Skytec**. **Viaja en la fusión** |
 
-### Qué tiene la base local que no tiene el respaldo (2026-12-21 13:30)
+### Qué tiene la base local que no tiene el respaldo (2026-12-23 09:25)
 
-Comparación de una copia de la base local con `base-fusion-20261218.db`; `quick_check` ok.
+Comparación de la base local, en solo lectura, con `base-fusion-20261218.db`; `quick_check` ok. La huella de la foto base sigue siendo la de `SHA256.txt`.
 
 | Dato | Cambio |
 | --- | --- |
-| Pruebas TQT | 51 nuevas (1831 → 1882) y 5723 eventos |
-| Campañas y ciclos | 8 y 27 nuevos |
-| Programación por Bluetooth | 13 trabajos, 5 altas de R1 y 4 claves OTA nuevas |
-| Inventario PCB | 4 R1 pasan de FW 4.4 a 5.0: 0058, 0076, 0098 y 0128 |
-| Tarjetas | 5 actualizadas: 313, 319, 330, 344 y 367 |
-| Movimientos | 34 nuevos |
-| No viajan | Cola de la DYMO, agentes, estaciones y comandos |
+| Pruebas TQT | 69 nuevas (1831 → 1900): 16 aprobadas, 23 fallidas y 30 no verificadas; 9733 eventos |
+| Campañas y ciclos | 9 y 32 nuevos |
+| Programación por Bluetooth | 20 trabajos (19 verificados y el STM32 de la 0103 sin confirmar), 9 altas de R1 y 8 claves OTA nuevas |
+| Firmware en inventario | 7 R1 pasan de 4.4 a 5.0: 0058, 0074, 0076, 0098, 0123, 0125 y 0128 |
+| R3 asignadas | 7: 0029, 0040, 0046, 0057, 0066, 0100 y 0107 |
+| Tarjetas | 10 actualizadas: 0058, 0064, 0074, 0076, 0085, 0098, 0103, 0123, 0125 y 0128. De ellas, 7 finalizadas en local (todas menos 0064, 0085 y 0128) |
+| Candados de Skytec | 14 nuevos (148 → 162), de 7 tarjetas |
+| Etiquetas de cable R3 hechas | 7 nuevas |
+| Consumo de materiales | 154 renglones nuevos: 22 por cada tarjeta finalizada en local |
+| Movimientos | 83 nuevos |
+| No viajan | Cola de la DYMO (27 etiquetas), agentes, estaciones, comandos y último acceso de usuarios |
 
 No se borró ni se dio de alta ninguna placa o tarjeta en el inventario.
 
@@ -158,6 +184,7 @@ Del respaldo **no** se usaron las contraseñas de correo y Skytec ni el token de
 - Ensayo a escala real en copias desechables: 78 908 cambios (los del 8 al 14 de diciembre) aplicados sobre la base del 8. Resultado igual a la del 14 en todas las tablas que se fusionan, sin casos por revisar y con `verificar` OK.
 - Segundo ensayo con los datos del 14 al 18 de diciembre: 8 186 cambios, con altas, ediciones y borrados. Resultado igual a la base del 18 en todas las tablas que se fusionan, sin casos por revisar y con `verificar` OK.
 - Tercer ensayo, con lo registrado en local hasta las 13:30 del 21 de diciembre, aplicado sobre una copia de la foto base: `verificar` OK. El paquete fue solo de ensayo; la exportación final se hace cuando vuelva producción.
+- Cuarto ensayo, con lo registrado hasta las 09:25 del 23 de diciembre, aplicado sobre una copia de la foto base: `verificar` OK, 0 casos por revisar y 0 combinadas. No incluye lo que producción haya registrado después del 18 de diciembre. El paquete era de ensayo y se borró.
 - Exportación contra el servidor local recién preparado: 0 cambios.
 - Script de la Raspberry en Debian 13 con Python 3.13 y un agente simulado, contra el servidor local real: ida, regreso, huella incorrecta y producción caída, OK.
 - Los comandos del prompt, de principio a fin, en un Compose desechable con una copia de la base del 8: `VERIFICACIÓN OK` en el ensayo y en la fusión final, web sana al arrancar y segundo intento rechazado.

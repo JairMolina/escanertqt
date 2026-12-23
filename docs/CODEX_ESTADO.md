@@ -1,5 +1,13 @@
 # Estado de Codex: TQT-Web
 
+## 2026-12-23 — Contingencia: documentación al día (sin cambios de código)
+
+Rama `contingencia-local-fusion`, base `e254947`. `docs/CONTINGENCIA_LOCAL_20261221.md` recoge lo registrado hasta el 23-dic 09:25: 69 pruebas, 7 tarjetas finalizadas con R3 y 14 candados creados en Skytec (reales).
+
+Evidencia: comparación en solo lectura con la foto base (huella intacta, `quick_check` ok) y cuarto ensayo de fusión sobre una copia, `verificar` OK y 0 casos por revisar. No se ejecutó la suite: solo cambió documentación.
+
+Pendiente (detalle en la guía): respaldar la base local, sin copia desde el 21-dic; volver a grabar la 0103, ya finalizada con el inventario en 4.4; revisar la 0050; investigar «database is locked» en `cable_r3_auto`; llevar la rama a `main` antes de fusionar, porque le falta la 1.4.148.
+
 ## 2026-12-22 — 1.4.148, Bluetooth por placa (instalada en el servidor local)
 
 Rama `contingencia-local-fusion`, base `70ed3ec`. Commit de referencia: el que lleva el título `v1.4.148`. Detalle en `CHANGELOG.md`.
