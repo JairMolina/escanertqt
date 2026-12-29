@@ -16,7 +16,7 @@ Rama `contingencia-local-fusion`, base `93e0e53`. **Antes de hacer movimientos e
 
 Evidencia: puerto publicado en todas las interfaces, regla de firewall para la subred, certificado con esa IP y la Raspberry (192.168.3.244) conectada. No se probó desde un celular. Las nueve R1 que reportaron `0000` responden con su número en su última prueba. Respaldo de las 16:51 íntegro. No se ejecutó la suite ni se repitió el ensayo de fusión.
 
-Pendiente: reservar la IP en el módem; volver a grabar la 0103; revisar la 0050 y la fecha de la 0064; llevar la rama a `main` antes de fusionar.
+Pendiente: reservar la IP en el módem; volver a grabar la 0103; revisar la 0050 y la fecha de la 0064. La rama ya está en `main` (29-dic).
 
 ## 2026-12-23 — Contingencia: documentación al día (sin cambios de código)
 

@@ -53,7 +53,7 @@ Aplica a toda persona o sesión de IA que haga movimientos en la base de conting
 - **R1 0123 y 0098:** vigilarlas por sus pruebas fallidas del 21 de diciembre. Ya están finalizadas.
 - **Fecha de la 0064:** se capturó 2026-12-22, pero la app la finalizó con 2026-11-12 (ver Bitácora). Corregirla en la web si no es la real. La 0128 quedó con 2026-12-23.
 - **Candados de Skytec:** faltan los de 17 tarjetas: 0029, 0046, 0047, 0048, 0050, 0054, 0059, 0065, 0066, 0068, 0083, 0099, 0101, 0107, 0119, 0121 y 0122. La 9999 tampoco tiene.
-- **`main` no incluye la 1.4.148 ni la 1.4.149.** El prompt de fusión despliega `main`: hay que llevar ahí esta rama antes de usarlo.
+- **`main` ya incluye la 1.4.148 y la 1.4.149** (29 de diciembre, avance directo). Si esta rama recibe más cambios, hay que volver a llevarla a `main` antes de fusionar, porque el prompt de fusión despliega `main`.
 - **«database is locked»** al imprimir solo el cable R3 (22 de diciembre, dos veces): causa sin investigar. No aparece en el registro del 23 de diciembre, de 09:04 a 16:51. Vigilarlo ahora que habrá más sesiones.
 
 ## Reglas mientras se trabaja en local
