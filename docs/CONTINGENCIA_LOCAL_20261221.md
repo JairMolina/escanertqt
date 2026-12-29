@@ -187,7 +187,7 @@ Se agrega aquí todo cambio que afecte a la base local, la Raspberry o la fusió
 | 2026-12-23 16:50 | Acceso por la red local comprobado con la 1.4.148. No hizo falta reinstalar ni reiniciar |
 | 2026-12-23 16:51 | Respaldo `respaldos/tqt_20261223_1651.db`, `integrity_check` ok (SHA-256 `dfd7f50a…1779`). La huella de la foto base no cambió |
 | 2026-12-29 15:43–15:46 | Se imprimieron 13 etiquetas R3 en la DYMO compartida, antes de instalar la 1.4.149. Solo constan en la cola, que **no viaja** en la fusión: en producción saldrán como pendientes de imprimir |
-| 2026-12-29 15:56 | Respaldo `respaldos/tqt_20261229_1547.db` (íntegro) e instalación de la web 1.4.149. Mismos conteos antes y después; `quick_check` ok. Desde aquí las R3 impresas quedan en `dymo_r3_impresas`, que sí viaja |
+| 2026-12-29 15:53 | Respaldo `respaldos/tqt_20261229_1547.db` (íntegro) e instalación de la web 1.4.149. Mismos conteos antes y después; `quick_check` ok. Desde aquí las R3 impresas quedan en `dymo_r3_impresas`, que sí viaja |
 
 ### Qué tiene la base local que no tiene el respaldo (2026-12-23 16:50)
 
