@@ -1,5 +1,15 @@
 # Estado de Codex: TQT-Web
 
+## 2026-12-29 — 1.4.149, lote de R3 con aprobadas e impresas (instalada en el servidor local)
+
+Rama `contingencia-local-fusion`, base `4888084`. Commit de referencia: el que lleva el título `v1.4.149`. Detalle en `CHANGELOG.md`.
+
+`app/services/r3_impresas.py` (tabla `dymo_r3_impresas`) y GET/POST `/api/dymo/r3/impresas`; `hojaLoteR3` en `dymo.js`. La lista une esa tabla con los trabajos impresos de la DYMO compartida. Con el cuadro de impresión del navegador se pregunta si salieron antes de registrar.
+
+Evidencia: suite completa de Python por archivo, sin fallos; Chrome con base aislada y DYMO simulada, 52 comprobaciones a 1280 y 375 px. Tras instalar: web sana, mismos conteos, 82 R3 aprobadas (67 impresas y 15 pendientes). No se imprimió ninguna etiqueta física como prueba.
+
+Pendiente: `veces` puede contar de menos si se mezclan impresiones antiguas de la cola con locales; el lote de tarjetas R1/R2 sigue marcando como impresas aunque se cancele el cuadro del navegador (ya era así).
+
 ## 2026-12-23 (tarde) — Contingencia: acceso por red local y reglas para varias sesiones (sin cambios de código)
 
 Rama `contingencia-local-fusion`, base `93e0e53`. **Antes de hacer movimientos en la base de contingencia, leer «Varias sesiones trabajando a la vez» en `docs/CONTINGENCIA_LOCAL_20261221.md`.** La web 1.4.148 está en `https://192.168.3.36:8443` para toda la red local. No ejecutar `desplegar.ps1`: borraría variables del `.env`.

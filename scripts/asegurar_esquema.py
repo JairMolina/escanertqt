@@ -7,7 +7,7 @@ Usa las mismas funciones que la web, no toca datos y puede repetirse. Ver docs/C
 import importlib
 
 SERVICIOS = ("activos antijammer caiquen caiquen_parejas costeo etiquetas_libres inventario_tqtr materiales sigfox speedlocker "
-             "tpms dymo_remoto native_ble pruebas_auto stm32_programming test_station").split()
+             "tpms dymo_remoto r3_impresas native_ble pruebas_auto stm32_programming test_station").split()
 CON_CONEXION = {"antijammer_parejas": "_asegurar", "cable_r3_auto": "_init", "usuarios": "_asegurar_tabla", "esp32_firmware": "ensure",
                 "esp32_ota": "ensure", "r2_enrollment": "ensure", "r2_programming": "ensure"}
 

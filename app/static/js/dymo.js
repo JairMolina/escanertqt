@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const NS = 'http://www.w3.org/2000/svg';
     const state = { tarjetas: [], cur: null, zoom: 3, dymo: { estado: 'buscando', printers: [], preferred: null }, busy: false, remota: { disponible: false, agentes: [], en_cola: 0 } };
     const ESC = { tarjetas: new Map(), r3: [], token: null, id: null, moviles: 0, est: null, ultN: 0 };   // v1.3.45: lote escaneado
+    let r3Modal = null;   // v1.4.149: ventana de R3 abierta (o null)
 
     // ------------------------------------------------------------------ trama y modo
     const pcbDe = (t, s) => t[s] || (t[`nombre_${s}`] ? { nombre: t[`nombre_${s}`], mac: t[`mac_${s}`], estado_pcb: t[`estado_pcb_${s}`] } : null);
@@ -167,7 +168,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ------------------------------------------------------------------ estado de botones y avisos
     function refrescarBotones() {
         const t = state.cur; const ok = Boolean(t) && modo(t).k !== 'NO';
-        const pr = state.dymo.estado === 'listo' ? impresora() : null; const dym = remota() ? state.remota.disponible : Boolean(pr && pr.isConnected) || navegador();   // v1.3.90: sin DYMO Connect se imprime con el navegador
+        const dym = hayDymo();
         $('btnPrint').disabled = state.busy || !ok || !dym;
         $('btnPrintAprob').disabled = state.busy || !ok || !dym;
         $('btnOpen').disabled = state.busy || !t;
@@ -175,6 +176,19 @@ document.addEventListener('DOMContentLoaded', () => {
         $('btnDownAll').disabled = state.busy || !state.tarjetas.some((x) => modo(x).k !== 'NO');
         $('btnPrint').title = dym ? '' : remota() ? 'La DYMO compartida no está en línea' : 'Requiere DYMO Connect y una impresora conectada en esta PC';
         $('btnEscPrint').disabled = state.busy || !dym || !(ESC.tarjetas.size + ESC.r3.length);
+        if (r3Modal) r3Modal.actualizar();   // v1.4.149: la ventana sigue el estado de la impresora
+    }
+    function hayDymo() {
+        if (remota()) return state.remota.disponible;
+        const pr = state.dymo.estado === 'listo' ? impresora() : null;
+        return Boolean(pr && pr.isConnected) || navegador();   // v1.3.90: sin DYMO Connect se imprime con el navegador
+    }
+    function motivoSinDymo() {
+        if (hayDymo()) return '';
+        if (remota()) return 'La DYMO compartida no está en línea o no tiene impresora lista.';
+        if (state.dymo.estado === 'buscando') return 'Buscando la impresora…';
+        if (state.dymo.estado === 'movil') return 'Desde el celular solo se imprime con la DYMO compartida.';
+        return 'La impresora elegida está desconectada: enciéndela y pulsa Actualizar, o elige otra.';
     }
     async function refresh() {
         const t = state.cur; const box = $('dymoLabelContainer'); box.replaceChildren();
@@ -208,6 +222,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // si la tarjeta cambia después de imprimir, vuelve a figurar pendiente.
     const firma = (t) => `${modo(t).k}|${t.nombre_r1 || ''}|${t.nombre_r2 || ''}`;
     const yaImpresa = (t) => !!t.etiqueta_firma && t.etiqueta_firma === firma(t);
+    // v1.4.149: fila de las ventanas de selección; azul = ya impresa (igual en tarjetas y en R3)
+    const estiloFila = (ya) => (ya ? 'border:1px solid var(--info,#4C8DFF);background:color-mix(in srgb, var(--info,#4C8DFF) 16%, transparent)' : 'border:1px solid var(--line);background:var(--surface-2,transparent)');
     /** Marca la tarjeta como impresa. Se espera la respuesta: el servidor devuelve la firma que guardó (calculada con el estado
      *  actual de la base) y se aplica a TODAS las copias locales (lista del lote, escaneo) para que la vista cambie al instante. */
     async function marcarImpresa(t) {
@@ -358,7 +374,7 @@ html, body { margin: 0; padding: 0; background: #fff; }
                     onchange: (e) => { if (e.target.checked) marcadas.add(t.id); else marcadas.delete(t.id); actualizarCuenta(); } });
                 cajas.set(t.id, cb);
                 const ya = yaImpresa(t);
-                const estilo = ya ? 'border:1px solid var(--info,#4C8DFF);background:color-mix(in srgb, var(--info,#4C8DFF) 16%, transparent)' : 'border:1px solid var(--line);background:var(--surface-2,transparent)';
+                const estilo = estiloFila(ya);
                 lista.append(h('label', { title: ya ? 'Ya impresa' : '', style: `display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;cursor:pointer;${estilo}` },
                     cb, h('b', { class: 'mono', style: 'min-width:54px' }, `#${t.id_tarjeta_num}`),
                     h('span', { class: 'mono muted grow', style: 'font-size:12px' }, `${t.nombre_r1 || ''} · ${t.nombre_r2 || ''}`),
@@ -445,7 +461,7 @@ html, body { margin: 0; padding: 0; background: #fff; }
     // Origen: las R3 de las tarjetas de un lote (como el lote de R1/R2) o un rango de series.
     const soloDig = (e) => { e.target.value = e.target.value.replace(/\D/g, ''); };
     const r3Serie = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) && n >= 0 && n <= 9999 ? n : null; };
-    const r3st = { lote: [], cargando: false, error: '', aprob: new Set() };   // v1.4.94: aprob = nombres de R3 aprobadas (celular)
+    const r3st = { lote: [], cargando: false, error: '', aprob: new Set(), marcas: new Map() };   // v1.4.94: aprob = nombres de R3 aprobadas (celular) · v1.4.149: marcas = impresas
     const r3Aprob = (nombre) => r3st.aprob.has(nombre);
     const esLote = () => $('r3Origen').value === 'lote';
     function r3Nombres() {
@@ -539,9 +555,77 @@ html, body { margin: 0; padding: 0; background: #fff; }
     ['r3Ver', 'r3Desde', 'r3Hasta', 'r3Copias'].forEach((id) => $(id).addEventListener('input', (e) => { soloDig(e); r3Vista(); }));
     $('selZoom').addEventListener('change', r3Vista);
     const qsR3 = (it) => `nombre=${encodeURIComponent(it.nombre)}`;
+    // v1.4.149: registro de R3 impresas. las marcas no se filtran por lote.
+    async function apiR3(path, body) {
+        const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 20000);
+        try {
+            const res = await fetch(path, { method: body ? 'POST' : 'GET', cache: 'no-store', signal: ctrl.signal,
+                headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+            const data = await res.json().catch(() => null);
+            const error = res.ok ? '' : res.status === 401 ? 'La sesión venció; vuelve a iniciar sesión.' : (data && typeof data.detail === 'string' && data.detail) || `El servidor respondió ${res.status}.`;
+            return { ok: res.ok, status: res.status, data, error };
+        } catch (e) { return { ok: false, status: 0, data: null, error: 'Sin conexión con el servidor.' }; }
+        finally { clearTimeout(timer); }
+    }
+    function aplicarMarcas(marcas) {
+        Object.entries(marcas).forEach(([nombre, m]) => r3st.marcas.set(nombre, m));
+        if (r3Modal) r3Modal.marcar(marcas);
+    }
+    async function pedirMarcas() {
+        const r = await apiR3('/api/dymo/r3/impresas');
+        if (r.ok && !(r.data && r.data.marcas)) return { ok: false, error: 'El servidor no devolvió las marcas de impresión.' };
+        if (r.ok) r3st.marcas = new Map(Object.entries(r.data.marcas).filter(([, m]) => m.impresa));
+        return r;
+    }
+    async function pedirAprob() {
+        const r = await api('/api/pcb?tipo=R3&limit=5000', { timeout: 20000 });
+        if (!r.ok || !(r.data && r.data.items)) return { ok: false, error: r.status === 401 ? 'La sesión venció; vuelve a iniciar sesión.' : r.error || 'El servidor no devolvió las R3.' };
+        r3st.aprob = new Set(r.data.items.filter((p) => p.aprobada).map((p) => p.nombre));
+        return r;
+    }
+    const pendMarcas = {};   // las R3 que salen juntas (un solo cuadro del navegador) van en una sola petición
+    function marcarR3(nombre, aprobada) {
+        if (!/^TQT-R3-/.test(nombre)) return Promise.resolve();   // las R1/R2 sueltas no se registran
+        const k = aprobada ? 'aprobada' : 'normal';
+        if (!pendMarcas[k]) {
+            const nombres = [];
+            pendMarcas[k] = { nombres, fin: Promise.resolve().then(() => { delete pendMarcas[k]; return enviarMarcas(nombres, Boolean(aprobada)); }) };
+        }
+        pendMarcas[k].nombres.push(nombre);
+        return pendMarcas[k].fin;
+    }
+    async function enviarMarcas(nombres, aprobada) {
+        for (let i = 0; i < nombres.length; i += 500) {
+            const body = { nombres: nombres.slice(i, i + 500), aprobada };
+            let r = await apiR3('/api/dymo/r3/impresas', body);
+            if (!r.ok) r = await apiR3('/api/dymo/r3/impresas', body);   // un reintento
+            if (r.ok) { if (r.data && r.data.marcas) aplicarMarcas(r.data.marcas); continue; }
+            $('aviso').prepend(T.banner('warn', 'alert', h('b', null, 'La etiqueta salió, pero no se pudo registrar como impresa. '), `${body.nombres.slice(0, 6).join(', ')}${body.nombres.length > 6 ? '…' : ''} (${r.error})`));
+            toast('No se pudo registrar la impresión de la R3; revisa el aviso de la página.', { kind: 'warn', ms: 6000 });
+        }
+    }
+    // v1.4.149: el navegador no dice si se canceló el cuadro de impresión: se pregunta una vez por tanda antes de registrar
+    let porConfirmar = null;
+    function confirmarR3(nombre, aprobada) {
+        if (!/^TQT-R3-/.test(nombre)) return;
+        if (porConfirmar) { porConfirmar.push([nombre, aprobada]); return; }
+        porConfirmar = [[nombre, aprobada]];
+        Promise.resolve().then(() => {
+            const tanda = porConfirmar; porConfirmar = null; const n = tanda.length;
+            T.sheet({
+                title: n === 1 ? '¿Salió la etiqueta R3?' : `¿Salieron las ${n} etiquetas R3?`,
+                body: h('p', { class: 'muted', style: 'margin:0' }, 'Si cancelaste el cuadro de impresión, elige «No»: seguirán como pendientes.'),
+                actions: [
+                    { label: 'No, dejar pendientes', onClick: () => true },
+                    { label: 'Sí, marcar como impresas', kind: 'primary', icon: 'check', onClick: () => { tanda.forEach(([x, a]) => marcarR3(x, a)); return true; } },
+                ],
+            });
+        });
+    }
     async function xmlR3(it, tipo, aprobada) {
         let res;
         try { res = await fetch(`/api/dymo/r3/xml?${qsR3(it)}&tipo=${tipo}${aprobada ? '&aprobada=true' : ''}`, { cache: 'no-store' }); } catch (e) { throw new Error('Sin conexión con el servidor.'); }
+        if (res.status === 401) throw new Error('La sesión venció; vuelve a iniciar sesión.');
         if (res.status === 403) throw new Error('La R3 no está aprobada; apruébala escaneándola en el celular.');
         if (!res.ok) throw new Error(`El servidor respondió ${res.status}.`);
         const txt = await res.text();
@@ -549,88 +633,176 @@ html, body { margin: 0; padding: 0; background: #fff; }
         return txt;
     }
     async function imprimirR3(printer, it, c, aprobada) {
-        if (printer === REMOTA) { await R.imprimir({ tipo: aprobada ? 'r3_aprobada' : 'r3', nombres: [it.nombre], copias: c }); return; }
-        if (navegador()) { encolar(nodoR3(it, aprobada), c); return; }
+        if (printer === REMOTA) { await R.imprimir({ tipo: aprobada ? 'r3_aprobada' : 'r3', nombres: [it.nombre], copias: c }); await marcarR3(it.nombre, aprobada); return; }
+        if (navegador()) { encolar(nodoR3(it, aprobada), c, () => confirmarR3(it.nombre, aprobada)); return; }
         let primero = null;
         for (const tipo of ['label', 'dymo']) {
-            try { await D.print(printer, await xmlR3(it, tipo, aprobada), c); return; }
+            try { await D.print(printer, await xmlR3(it, tipo, aprobada), c); await marcarR3(it.nombre, aprobada); return; }
             catch (e) { if (/no respondi|no encuentra|Elige|cargó|Sin conexión/i.test(e.message)) throw e; if (!primero) primero = e; }
         }
         throw primero;
     }
     async function imprimirParesR3(lista, aprobada) {
+        if (state.busy) return;   // v1.4.149: nunca dos tandas a la vez (cada etiqueta cuesta)
         const etiquetas = lista; const tq = lista.every((x) => /-R3-/.test(x.nombre)) ? 'R3' : 'individual';
         const printer = $('selPrinter').value; const c = Math.max(1, Math.min(99, parseInt($('r3Copias').value || '1', 10) || 1));
         state.busy = true; refrescarBotones(); r3Vista(); let hechas = 0; const fallos = [];
+        const porNavegador = printer !== REMOTA && navegador();
+        let vigentes = null, sinRevisar = '';
+        if (aprobada && porNavegador) {   // v1.4.149: con el navegador no hay 403 del servidor: se vuelve a consultar antes de imprimir
+            progreso(0, etiquetas.length, 'Comprobando que sigan aprobadas…');
+            const r = await pedirAprob();
+            if (r.ok) vigentes = r3st.aprob; else sinRevisar = r.error;
+        }
         for (const it of etiquetas) {
             progreso(hechas, etiquetas.length, `Imprimiendo ${hechas + 1} de ${etiquetas.length}: ${it.nombre}…`);
+            if (sinRevisar) { fallos.push(`${it.nombre}: no se pudo comprobar la aprobación (${sinRevisar})`); continue; }
+            if (vigentes && !vigentes.has(it.nombre)) { fallos.push(`${it.nombre}: ya no está aprobada`); continue; }
             try { await imprimirR3(printer, it, c, aprobada); hechas++; }
-            catch (e) { fallos.push(`${it.nombre}: ${e.message}`); if (/no respondió|DYMO Connect|servicio|compartida/i.test(e.message)) break; }
+            catch (e) { fallos.push(`${it.nombre}: ${e.message}`); if (/no respondió|DYMO Connect|servicio|compartida|sesión venció/i.test(e.message)) break; }
         }
+        if (porNavegador) await new Promise((r) => setTimeout(r, 800));   // v1.4.149: un doble clic no abre un segundo cuadro
         progreso(hechas, etiquetas.length, `${hechas} de ${etiquetas.length} etiquetas ${tq} enviadas.`);
-        if (fallos.length) $('aviso').prepend(T.banner('bad', 'alert', h('b', null, `${fallos.length} etiqueta${fallos.length === 1 ? '' : 's'} ${tq} sin imprimir. `), fallos.slice(0, 4).join(' · ')));
-        else toast(`${hechas} etiqueta${hechas === 1 ? '' : 's'} ${tq} enviada${hechas === 1 ? '' : 's'} a la DYMO. Las etiquetas de placas sueltas no quedan registradas como impresas.`, { kind: 'ok', ms: 5000 });
+        const faltan = etiquetas.length - hechas;   // v1.4.149: también las que ya no se intentaron porque la tanda se detuvo
+        if (faltan) {
+            const texto = `${faltan} etiqueta${faltan === 1 ? '' : 's'} ${tq} sin imprimir`;
+            $('aviso').prepend(T.banner('bad', 'alert', h('b', null, `${texto}. `), fallos.slice(0, 4).join(' · ') + (faltan > fallos.length ? ` · La tanda se detuvo: ${faltan - fallos.length} más sin enviar.` : '')));
+            toast(`${texto}: ${fallos[0]}`, { kind: 'bad', ms: 9000 });   // el aviso queda arriba de la página y puede no verse
+        } else toast(`${hechas} etiqueta${hechas === 1 ? '' : 's'} ${tq} enviada${hechas === 1 ? '' : 's'} a la DYMO.${tq === 'R3' ? '' : ' Las etiquetas R1/R2 sueltas no quedan registradas como impresas.'}`, { kind: 'ok', ms: 5000 });
         ocultarProg(4000); state.busy = false; refrescarBotones(); r3Vista();
     }
+    // v1.4.149: piezas de la ventana de lote de R3
+    const sinCeros = (v) => String(v || '').replace(/^0+/, '');
+    const coincideR3 = (nombre, num, texto) => { const f = sinCeros(texto.replace(/\D/g, '')); return !f || sinCeros(nombre.slice(-4)).includes(f) || sinCeros(num).includes(f); };
+    const listaR3 = () => h('div', { role: 'group', 'aria-label': 'R3 a imprimir', style: 'display:flex;flex-direction:column;gap:6px;max-height:min(52vh,420px);overflow-y:auto;overflow-x:hidden;padding:2px' });
+    const fechaHora = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/.exec(v || ''); return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}` : ''; };
+    function insigniaImpresa(m) { const f = fechaHora(m && m.impresa_en); return m ? T.badge(f ? `Impresa ${f}` : 'Impresa', 'info') : null; }
+    function detalleImpresa(m) {
+        if (!m) return '';
+        const n = m.veces || 1;
+        return `Impresa ${n} ${n === 1 ? 'vez' : 'veces'}; la última por ${m.impresa_por || 'usuario desconocido'}${m.impresa_en ? ` el ${fechaHora(m.impresa_en)}` : ''}${m.impresa_aprobada ? ', con la leyenda «Aprobada»' : ', sin la leyenda «Aprobada»'}`;
+    }
+    /** Fila con casilla. {nombre, num, suelta, marca, marcada, extra, alCambiar} -> {fila, cb} */
+    function filaR3(o) {
+        const cb = h('input', { type: 'checkbox', checked: o.marcada ? '' : null, style: 'width:22px;height:22px;flex:none;accent-color:var(--accent,#D9A441)', onchange: (e) => o.alCambiar(e.target.checked) });
+        const fila = h('label', { title: detalleImpresa(o.marca), style: `display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:44px;flex:none;padding:10px 12px;border-radius:8px;cursor:pointer;${estiloFila(Boolean(o.marca))}` },
+            cb, o.num ? h('b', { class: 'mono', style: 'min-width:54px' }, `#${o.num}`) : o.suelta ? T.badge('Suelta', 'info') : h('b', { class: 'mono', style: 'min-width:54px' }, '—'),
+            h('span', { class: 'mono grow', style: 'flex:1 1 170px;min-width:0;overflow-wrap:anywhere' }, o.nombre),
+            insigniaImpresa(o.marca), o.extra || null);
+        return { fila, cb };
+    }
+
     // Lote: hoja con TODAS las R3 del lote para marcar cuáles imprimir (igual que "Imprimir lote en DYMO…" de R1/R2)
+    // v1.4.149: al abrir pide marcas y aprobaciones frescas; azul = ya impresa; vienen marcadas las aprobadas sin imprimir.
     function hojaLoteR3(aprobada) {
-        const todas = r3st.lote.filter((x) => !aprobada || r3Aprob(x.nombre));   // v1.4.94: con «aprobada» solo las R3 aprobadas
-        if (!todas.length) { toast(aprobada ? 'Ninguna R3 del lote está aprobada; apruébalas escaneándolas en el celular' : 'No hay R3 en el lote ni sueltas', { kind: 'bad' }); return; }
-        const marcadas = new Set(todas.map((x) => x.nombre));
-        const cajas = new Map();
-        const cuenta = h('b', { 'aria-live': 'polite' });
-        const filtro = h('input', { class: 'input mono', type: 'search', inputmode: 'numeric', placeholder: 'Buscar (ej. 21)', 'aria-label': 'Buscar R3 o tarjeta', autocomplete: 'off', maxlength: '4' });
-        const lista = h('div', { role: 'group', 'aria-label': 'R3 a imprimir', style: 'display:flex;flex-direction:column;gap:6px;max-height:min(52vh,420px);overflow:auto;padding:2px' });
-        const sinCeros = (v) => String(v || '').replace(/^0+/, '');
-        const visibles = () => { const f = sinCeros(filtro.value.replace(/\D/g, '')); return todas.filter((x) => !f || sinCeros(x.nombre.slice(-4)).includes(f) || sinCeros(x.num).includes(f)); };
-        let btnImp = null;
-        const actualizarCuenta = () => {
-            const n = marcadas.size, et = n;
-            cuenta.textContent = `${n} de ${todas.length} R3 seleccionada${n === 1 ? '' : 's'} → ${et} etiqueta${et === 1 ? '' : 's'}`;
-            if (btnImp) btnImp.disabled = !n;
-        };
+        if (r3Modal) return;
+        if (!r3st.lote.length) { toast('No hay R3 en el lote ni sueltas', { kind: 'bad' }); return; }
+        let todas = [], estado = 'cargando', vista = 'todas', errorMarcas = '', errorAprob = '', btnImp = null, cerrada = false;
+        const marcadas = new Set(), cajas = new Map();
+        const cuenta = h('b', { id: 'r3Cuenta', role: 'status', 'aria-live': 'polite' });
+        const motivo = h('p', { id: 'r3Motivo', class: 'hint', role: 'status', style: 'margin:0' });
+        const avisoCarga = h('div', { id: 'r3ErrorCarga' });
+        const filtro = h('input', { id: 'r3Buscar', class: 'input mono', type: 'search', inputmode: 'numeric', placeholder: 'Buscar (ej. 21)', 'aria-label': 'Buscar R3 o tarjeta', autocomplete: 'off', maxlength: '4' });
+        const lista = listaR3();
+        const esAprobada = (x) => r3Aprob(x.nombre), esImpresa = (x) => r3st.marcas.has(x.nombre);
+        const pendienteAprobada = (x) => esAprobada(x) && !esImpresa(x);
+        const VISTAS = { todas: () => true, aprobadas: esAprobada, pendientes: pendienteAprobada, impresas: esImpresa };
+        const sinDatos = (k) => (k !== 'todas' && errorAprob && k !== 'impresas') || (errorMarcas && (k === 'pendientes' || k === 'impresas'));
+        const botonesVista = [['todas', 'Todas'], ['aprobadas', 'Aprobadas'], ['pendientes', 'Aprobadas pendientes'], ['impresas', 'Ya impresas']].map(([k, texto]) =>
+            h('button', { type: 'button', 'aria-pressed': String(k === vista), style: 'min-height:44px;padding:4px 8px;white-space:normal', dataset: { vista: k, texto }, onclick: () => { vista = k; pintarLista(); } }, texto));
+        const visibles = () => todas.filter((x) => VISTAS[vista](x) && coincideR3(x.nombre, x.num, filtro.value));
+        function actualizarCuenta() {
+            const listo = estado === 'lista';
+            const n = marcadas.size, ocultas = n - visibles().filter((x) => marcadas.has(x.nombre)).length, ya = todas.filter(esImpresa).length;
+            const texto = !listo ? '' : `${n} de ${todas.length} seleccionada${n === 1 ? '' : 's'}` + (errorMarcas ? ' · ya impresas: sin datos' : ` · ${ya} ya impresa${ya === 1 ? '' : 's'}`)
+                + (ocultas ? ` · ojo: ${ocultas} seleccionada${ocultas === 1 ? '' : 's'} no se ve${ocultas === 1 ? '' : 'n'} con este filtro y también se imprime${ocultas === 1 ? '' : 'n'}` : '');
+            if (cuenta.textContent !== texto) cuenta.textContent = texto;
+            const porque = state.busy ? 'Hay una impresión en curso; espera a que termine.' : motivoSinDymo();
+            if (motivo.textContent !== porque) motivo.textContent = porque;
+            botonesVista.forEach((b) => {
+                const k = b.dataset.vista;
+                b.textContent = !listo ? b.dataset.texto : `${b.dataset.texto} (${sinDatos(k) ? '?' : todas.filter(VISTAS[k]).length})`;
+                b.disabled = !listo || Boolean(sinDatos(k)); b.setAttribute('aria-pressed', String(k === vista));
+            });
+            rapidos.forEach((b) => { b.disabled = !listo || (b.dataset.pendientes === '1' && Boolean(errorMarcas || errorAprob)); });
+            if (btnImp) btnImp.disabled = state.busy || !hayDymo() || !listo || !n;
+        }
         function pintarLista() {
+            const scroll = lista.scrollTop;
             lista.replaceChildren(); cajas.clear();
             const v = visibles();
-            if (!v.length) { lista.append(h('p', { class: 'muted' }, 'Ninguna R3 coincide.')); return; }
-            v.forEach((x) => {
-                const cb = h('input', { type: 'checkbox', checked: marcadas.has(x.nombre) ? '' : null, style: 'width:22px;height:22px;flex:none;accent-color:var(--accent,#D9A441)',
-                    onchange: (e) => { if (e.target.checked) marcadas.add(x.nombre); else marcadas.delete(x.nombre); actualizarCuenta(); } });
+            if (estado === 'cargando') lista.append(h('p', { class: 'muted', role: 'status' }, 'Cargando las R3…'));
+            else if (!todas.length) lista.append(h('p', { class: 'muted' }, errorAprob ? 'No se pudo comprobar cuáles están aprobadas.' : 'Ninguna R3 del lote está aprobada; apruébalas escaneándolas en el celular.'));
+            else if (!v.length) lista.append(h('p', { class: 'muted' }, 'Ninguna R3 coincide con el filtro y la búsqueda.'));
+            else v.forEach((x) => {
+                const { fila, cb } = filaR3({ nombre: x.nombre, num: x.num, suelta: x.suelta, marca: r3st.marcas.get(x.nombre), marcada: marcadas.has(x.nombre),
+                    extra: [esAprobada(x) ? T.badge('Aprobada', 'ok') : null, T.badge(x.prog ? 'Programada' : 'Sin programar', x.prog ? 'ok' : 'warn')],
+                    alCambiar: (on) => { if (on) marcadas.add(x.nombre); else marcadas.delete(x.nombre); actualizarCuenta(); } });
                 cajas.set(x.nombre, cb);
-                lista.append(h('label', { style: 'display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;cursor:pointer;border:1px solid var(--line);background:var(--surface-2,transparent)' },
-                    cb, h('b', { class: 'mono', style: 'min-width:54px' }, x.num ? `#${x.num}` : '—'), h('span', { class: 'mono grow' }, x.nombre),
-                    x.suelta ? T.badge('Suelta', 'info') : null,
-                    T.badge(x.prog ? 'Programada' : 'Sin programar', x.prog ? 'ok' : 'warn')));
+                lista.append(fila);
             });
+            lista.scrollTop = scroll;
+            actualizarCuenta();
         }
         const marcarVisibles = (on) => { visibles().forEach((x) => { if (on) marcadas.add(x.nombre); else marcadas.delete(x.nombre); const cb = cajas.get(x.nombre); if (cb) cb.checked = on; }); actualizarCuenta(); };
+        const soloLas = (fn) => { marcadas.clear(); todas.filter(fn).forEach((x) => marcadas.add(x.nombre)); pintarLista(); };
+        const boton = (texto, onclick, extra) => h('button', Object.assign({ class: 'btn btn-sm', type: 'button', onclick }, extra), texto);
+        const rapidos = [
+            boton('Solo aprobadas sin imprimir', () => soloLas(pendienteAprobada), { dataset: { pendientes: '1' } }),
+            boton('Marcar todas', () => marcarVisibles(true)),
+            boton('Quitar todas', () => marcarVisibles(false)),
+            boton('Solo programadas', () => soloLas((x) => x.prog)),
+            boton('Solo de tarjetas', () => soloLas((x) => !x.suelta)),
+            boton('Solo sueltas', () => soloLas((x) => x.suelta)),
+        ];
         filtro.addEventListener('input', pintarLista);
+        async function cargar() {
+            estado = 'cargando'; todas = []; marcadas.clear(); avisoCarga.replaceChildren(); pintarLista();
+            const [rm, ra] = await Promise.all([pedirMarcas(), pedirAprob()]);
+            if (cerrada) return;
+            if (!rm.ok) r3st.marcas = new Map();   // sin datos frescos no se muestran insignias viejas
+            errorMarcas = rm.ok ? '' : rm.error; errorAprob = ra.ok ? '' : ra.error;
+            estado = 'lista'; vista = 'todas';
+            todas = r3st.lote.filter((x) => !aprobada || esAprobada(x));   // v1.4.94: con «aprobada» solo las R3 aprobadas
+            if (errorMarcas || errorAprob) {
+                const sesion = /sesión/i.test(errorMarcas + errorAprob);
+                avisoCarga.append(T.banner('bad', 'alert', h('b', null, errorMarcas ? 'No se pudo saber cuáles ya se imprimieron. ' : 'No se pudo comprobar cuáles están aprobadas. '),
+                    `${errorMarcas || errorAprob} No se marcó ninguna.`), boton(sesion ? 'Iniciar sesión' : 'Reintentar', () => (sesion ? location.reload() : cargar())));
+            } else todas.filter(pendienteAprobada).forEach((x) => marcadas.add(x.nombre));
+            pintarLista();
+        }
         const c = Math.max(1, Math.min(99, parseInt($('r3Copias').value || '1', 10) || 1));
         const nomLote = $('r3Lote').selectedOptions[0] ? $('r3Lote').selectedOptions[0].textContent : '';
-        const cuerpo = h('div', { class: 'stack', style: 'display:flex;flex-direction:column;gap:12px' },
-            h('p', { class: 'muted' }, `Lote ${nomLote}. Aparecen las R3 de sus tarjetas y las R3 sueltas (sin emparejar). Marca las que quieres imprimir: cada una lleva su número R3 repetido abajo (${c} copia${c === 1 ? '' : 's'} de cada etiqueta).`),
-            h('div', { class: 'row wrap', style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, filtro,
-                h('button', { class: 'btn btn-sm', type: 'button', onclick: () => marcarVisibles(true) }, 'Marcar todas'),
-                h('button', { class: 'btn btn-sm', type: 'button', onclick: () => marcarVisibles(false) }, 'Quitar todas'),
-                h('button', { class: 'btn btn-sm', type: 'button', onclick: () => { todas.forEach((x) => { if (x.prog) marcadas.add(x.nombre); else marcadas.delete(x.nombre); }); pintarLista(); actualizarCuenta(); } }, 'Solo programadas'),
-                h('button', { class: 'btn btn-sm', type: 'button', onclick: () => { todas.forEach((x) => { if (!x.suelta) marcadas.add(x.nombre); else marcadas.delete(x.nombre); }); pintarLista(); actualizarCuenta(); } }, 'Solo de tarjetas'),
-                h('button', { class: 'btn btn-sm', type: 'button', onclick: () => { todas.forEach((x) => { if (x.suelta) marcadas.add(x.nombre); else marcadas.delete(x.nombre); }); pintarLista(); actualizarCuenta(); } }, 'Solo sueltas')),
-            cuenta, lista);
-        pintarLista();
+        const cuerpo = h('div', { class: 'stack', style: 'display:flex;flex-direction:column;gap:12px;min-width:0' },
+            h('p', { class: 'muted', style: 'margin:0' }, `Lote ${nomLote}. Aparecen las R3 de sus tarjetas y las R3 sueltas (sin emparejar). Vienen marcadas las aprobadas sin imprimir; en azul, las ya impresas (${c} copia${c === 1 ? '' : 's'} de cada etiqueta).`),
+            avisoCarga,
+            h('div', { class: 'seg', role: 'group', 'aria-label': 'Filtrar la lista', style: 'grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));flex:none' }, ...botonesVista),
+            filtro,
+            h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, ...rapidos),
+            cuenta, lista, motivo);
+        r3Modal = {
+            actualizar: actualizarCuenta,
+            marcar(marcas) { Object.keys(marcas).forEach((nombre) => marcadas.delete(nombre)); if (estado === 'lista') pintarLista(); },
+        };
         const hoja = T.sheet({
-            title: aprobada ? 'Imprimir lote de R3 como aprobadas' : 'Imprimir lote de R3 en DYMO', body: cuerpo,
+            title: aprobada ? 'Imprimir lote de R3 como aprobadas' : 'Imprimir lote de R3 en DYMO', body: cuerpo, focus: false,
+            onClose: () => { cerrada = true; r3Modal = null; },
             actions: [
                 { label: 'Cancelar', onClick: () => true },
                 { label: 'Imprimir seleccionadas', kind: 'primary', icon: 'layers', onClick: () => {
                     const elegidas = todas.filter((x) => marcadas.has(x.nombre)).map((x) => ({ nombre: x.nombre }));
-                    if (!elegidas.length) return false;
-                    imprimirParesR3(elegidas, aprobada);
+                    if (!elegidas.length || state.busy || !hayDymo()) { actualizarCuenta(); return false; }
+                    imprimirParesR3(elegidas, aprobada);   // pone state.busy antes de cerrar: un doble clic no repite
                     return true;
                 } },
             ],
         });
         btnImp = hoja.el.querySelector('.actions .btn-primary');
-        actualizarCuenta();
+        btnImp.setAttribute('aria-describedby', 'r3Motivo');
+        btnImp.parentElement.style.cssText = 'position:sticky;bottom:-20px;z-index:1;margin-bottom:-20px;padding:10px 0 20px;background:var(--surface)';   // siempre a la vista
+        const cancelar = hoja.el.querySelector('.actions .btn');
+        cancelar.focus();
+        cargar().then(() => { if (!cerrada && document.activeElement === cancelar) botonesVista[0].focus(); });
     }
     $('btnR3Print').addEventListener('click', () => {
         if (esLote()) { hojaLoteR3(); return; }

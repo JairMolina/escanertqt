@@ -1,5 +1,13 @@
 # Historial de versiones — Escáner TQT
 
+## 1.4.149 — 2026-12-29 · DYMO: el lote de R3 muestra las aprobadas y las que ya se imprimieron
+
+- En «Imprimir lote R3 en DYMO…» cada R3 lleva la insignia **Aprobada** y, si ya salió su etiqueta, **Impresa** con la fecha (al pasar el cursor: quién y cuántas veces).
+- Filtros con conteo: Todas, Aprobadas, Aprobadas pendientes y Ya impresas. Botón «Solo aprobadas sin imprimir».
+- La ventana abre con solo las aprobadas sin imprimir marcadas; antes venían todas. Las impresas se pueden volver a marcar.
+- Toda etiqueta R3 impresa queda registrada (lote, rango o escaneo). También cuentan las que ya había impreso la DYMO compartida.
+- Tabla nueva `dymo_r3_impresas`, con regla en la herramienta de fusión. Sin cambios de firmware.
+
 ## 1.4.148 — 2026-12-22 · Bluetooth: una grabación pendiente ya no bloquea las demás placas
 
 - **Pendientes por placa:** una actualización por Bluetooth sin comprobar bloquea solo su placa. Antes una sola (R1 0103) dejaba gris el botón de todas en esa pestaña. Un pendiente guardado con el formato anterior se sigue leyendo.

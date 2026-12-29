@@ -2,18 +2,20 @@
 import logging
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 
 from app.services.admin_dep import admin_si_habilitado, admin_token
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.config import settings
 from app.database import db
+from app.routers.stm32 import operator
 from app.routers.ws import manager
+from app.services import r3_impresas
 from app.services.dymo_service import DymoService, LabelFormat, obtener_formato
 from app.services.excel_sync import ExcelBloqueadoError, ExcelIntegrityError, ExcelSyncEngine
 
@@ -384,6 +386,22 @@ def get_dymo_r3_archivo(
         _exigir_r3_aprobada(nombres[0])
     datos, archivo = DymoService.archivo_r3(nombres, _formato_o_400(label_format), tipo, aprobada)
     return _adjunto(datos, archivo)
+
+
+# ---------------------------------------------------------------- v1.4.149: etiquetas R3 ya impresas
+class R3ImpresasRequest(BaseModel):
+    nombres: List[Annotated[str, StringConstraints(pattern=r"^TQT-R3-V[0-9]{1,3}-[0-9]{4}$")]] = Field(..., min_length=1, max_length=500)
+    aprobada: bool = Field(False, description="La etiqueta llevaba la leyenda «Aprobada»")
+
+
+@router.get("/dymo/r3/impresas", summary="Etiquetas R3 ya impresas: fecha, quién y cuántas veces")
+def get_r3_impresas():
+    return r3_impresas.listar()
+
+
+@router.post("/dymo/r3/impresas", summary="Registrar etiquetas R3 impresas")
+def marcar_r3_impresas(payload: R3ImpresasRequest, request: Request):
+    return r3_impresas.marcar(payload.nombres, payload.aprobada, operator(request))
 
 
 # ---------------------------------------------------------------- etiqueta de cable (v1.3.83): solo el número, mitad izquierda

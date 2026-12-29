@@ -93,6 +93,17 @@ class Fusion(unittest.TestCase):
                 if padre in fc.ORDEN:
                     self.assertLess(fc.ORDEN.index(padre), fc.ORDEN.index(hija))
 
+    def test_r3_impresas_sin_tabla_en_la_base_y_misma_fila_en_produccion(self):
+        ins = "INSERT INTO dymo_r3_impresas(nombre,impresa_en,impresa_por,veces) VALUES"
+        self.sql(self.base, "DROP TABLE dymo_r3_impresas")   # la foto base es anterior a la tabla
+        self.sql(self.local, ins + "('TQT-R3-V30-0001','2026-12-29 10:00:00','local',1)",
+                 ins + "('TQT-R3-V30-0002','2026-12-29 10:00:00','local',1)")
+        self.sql(self.prod, ins + "('TQT-R3-V30-0002','2026-12-28 09:00:00','prod',3)")
+        rep = self.fusionar()
+        self.assertEqual(self.uno(self.prod, "SELECT nombre,impresa_por,veces FROM dymo_r3_impresas ORDER BY nombre"),
+                         [("TQT-R3-V30-0001", "local", 1), ("TQT-R3-V30-0002", "prod", 3)])   # gana producción
+        self.assertTrue(rep["resumen"])
+
     def test_llaves_declaradas_estan_en_refs(self):
         c = sqlite3.connect(self.molde)
         for t in fc.ORDEN:

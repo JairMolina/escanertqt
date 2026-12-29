@@ -8,7 +8,7 @@ Desde el 2026-12-21. Producción (`https://inventariotqt.site`) no responde y no
 
 | Qué | Dónde |
 | --- | --- |
-| Web local | `https://192.168.3.36:8443`, contenedor `escaner-tqt`, versión 1.4.148 |
+| Web local | `https://192.168.3.36:8443`, contenedor `escaner-tqt`, versión 1.4.149 |
 | Datos de partida | Respaldo de la Orange Pi del 2026-12-18 03:00 (web 1.4.140), migrado a 1.4.144 |
 | Foto base de la fusión | `respaldos/contingencia-20261221/base-fusion-20261218.db`. **No borrarla ni cambiarla**: sin ella no se puede fusionar |
 | Base local anterior | `respaldos/contingencia-20261221/base-inicial.db` |
@@ -53,7 +53,7 @@ Aplica a toda persona o sesión de IA que haga movimientos en la base de conting
 - **R1 0123 y 0098:** vigilarlas por sus pruebas fallidas del 21 de diciembre. Ya están finalizadas.
 - **Fecha de la 0064:** se capturó 2026-12-22, pero la app la finalizó con 2026-11-12 (ver Bitácora). Corregirla en la web si no es la real. La 0128 quedó con 2026-12-23.
 - **Candados de Skytec:** faltan los de 17 tarjetas: 0029, 0046, 0047, 0048, 0050, 0054, 0059, 0065, 0066, 0068, 0083, 0099, 0101, 0107, 0119, 0121 y 0122. La 9999 tampoco tiene.
-- **`main` no incluye la 1.4.148.** El prompt de fusión despliega `main`: hay que llevar ahí esta rama antes de usarlo.
+- **`main` no incluye la 1.4.148 ni la 1.4.149.** El prompt de fusión despliega `main`: hay que llevar ahí esta rama antes de usarlo.
 - **«database is locked»** al imprimir solo el cable R3 (22 de diciembre, dos veces): causa sin investigar. No aparece en el registro del 23 de diciembre, de 09:04 a 16:51. Vigilarlo ahora que habrá más sesiones.
 
 ## Reglas mientras se trabaja en local
@@ -186,6 +186,8 @@ Se agrega aquí todo cambio que afecte a la base local, la Raspberry o la fusió
 | 2026-12-23 16:50 | **R1 en `0000` corregidas:** las nueve que lo reportaron (0058, 0064, 0074, 0076, 0098, 0103, 0123, 0125 y 0128) responden con su propio número en su última prueba. La 0050 no tiene pruebas en esta base y no se puede confirmar. El arreglo definitivo en el firmware del STM32 sigue pendiente |
 | 2026-12-23 16:50 | Acceso por la red local comprobado con la 1.4.148. No hizo falta reinstalar ni reiniciar |
 | 2026-12-23 16:51 | Respaldo `respaldos/tqt_20261223_1651.db`, `integrity_check` ok (SHA-256 `dfd7f50a…1779`). La huella de la foto base no cambió |
+| 2026-12-29 15:43–15:46 | Se imprimieron 13 etiquetas R3 en la DYMO compartida, antes de instalar la 1.4.149. Solo constan en la cola, que **no viaja** en la fusión: en producción saldrán como pendientes de imprimir |
+| 2026-12-29 15:56 | Respaldo `respaldos/tqt_20261229_1547.db` (íntegro) e instalación de la web 1.4.149. Mismos conteos antes y después; `quick_check` ok. Desde aquí las R3 impresas quedan en `dymo_r3_impresas`, que sí viaja |
 
 ### Qué tiene la base local que no tiene el respaldo (2026-12-23 16:50)
 
