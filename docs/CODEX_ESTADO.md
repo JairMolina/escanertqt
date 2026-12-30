@@ -8,7 +8,9 @@ Rama `contingencia-local-fusion`, base `eadcb4f`. Detalle en `CHANGELOG.md`.
 
 Evidencia: suite completa de 1346 pruebas de Python en 129 archivos, sin fallos; Chrome con una copia de la base en un contenedor desechable: 0019 devuelta con su motivo, y botón con contraste 7,1 (oscuro) y 5,1 (claro). Tras instalar: web sana y mismos conteos.
 
-Pendiente: R3 y gabinete de la 0049 y la 0056; llevar la 1.4.150 a `main` antes de fusionar.
+Migración: lista de control en `docs/CONTINGENCIA_LOCAL_20261221.md` («Cuando vuelva producción») y cambios en `docs/CONTINGENCIA_CAMBIOS.md`, corte 30-dic 10:45. Séptimo ensayo de fusión: 59 654 cambios, `verificar` OK y 0 por revisar.
+
+Pendiente: llevar la 1.4.150 a `main` antes de fusionar.
 
 ## 2026-12-29 (tarde) — Contingencia: base local comparada con la anterior (sin cambios de código)
 

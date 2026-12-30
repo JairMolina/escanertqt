@@ -1,6 +1,6 @@
 # Cambios hechos durante la contingencia
 
-Corte: **2026-12-29 17:58**. Compara la base local con la de antes de la contingencia (respaldo de producción del 2026-12-18 03:00). Las dos se revisaron en solo lectura.
+Corte: **2026-12-30 10:45**. Compara la base local con la de antes de la contingencia (respaldo de producción del 2026-12-18 03:00). Las dos se revisaron en solo lectura.
 
 La guía de trabajo y de fusión está en `docs/CONTINGENCIA_LOCAL_20261221.md`; el detalle hora por hora, en su Bitácora.
 
@@ -18,7 +18,7 @@ La guía de trabajo y de fusión está en `docs/CONTINGENCIA_LOCAL_20261221.md`;
 
 La foto base no ha cambiado: su huella coincide con `SHA256.txt`.
 
-**Ensayo de fusión (el sexto),** en copias desechables: 58 705 cambios aplicados sobre la foto base, `verificar` OK, 0 casos por revisar y 0 incongruencias. El resultado es igual a la base local en 57 de las 58 tablas que se fusionan; en la otra (`pcb_inventario`) solo difiere la fecha de actualización de 19 placas, que no viaja sola.
+**Ensayo de fusión (el séptimo),** en copias desechables y con la web 1.4.150: 59 654 cambios aplicados sobre la foto base, `verificar` OK, 0 casos por revisar y 0 incongruencias. El resultado es igual a la base local en todas las tablas que se fusionan (sin contar fechas de actualización y contadores de impresión), también después de que la app concilia fechas y materiales.
 
 **Límite del ensayo:** no incluye lo que producción haya registrado después del 18 de diciembre a las 03:00. Eso solo se sabrá al fusionar, y ahí sí pueden salir casos por revisar.
 
@@ -26,53 +26,61 @@ La foto base no ha cambiado: su huella coincide con `SHA256.txt`.
 
 | Dato | Antes | Ahora | Diferencia |
 | --- | --- | --- | --- |
-| Tarjetas finalizadas | 65 | 76 | +11 |
-| Tarjetas con algún dato cambiado | | | 26 |
-| R3 asignadas a una tarjeta | | | 13 |
+| Tarjetas finalizadas | 65 | 81 | +16 |
+| Tarjetas con algún dato cambiado | | | 27 |
+| R3 asignadas a una tarjeta | | | 15 |
 | R3 aprobadas | 62 | 82 | +20 |
-| R1 que pasan de FW 4.4 a 5.0 en el inventario | | | 7 |
-| Pruebas TQT | 1831 | 2118 | +287 |
-| Eventos de prueba | 480 201 | 537 827 | +57 626 |
+| R1 que pasan a FW 5.0 en el inventario | | | 8 |
+| Pruebas TQT | 1831 | 2121 | +290 |
+| Eventos de prueba | 480 201 | 538 659 | +58 458 |
 | Campañas de resistencia | 121 | 167 | +46 |
 | Ciclos de campaña | 1539 | 1781 | +242 |
-| Candados de Skytec registrados | 148 | 164 | +16, de 8 tarjetas |
-| Renglones de consumo de materiales | 1200 | 1437 | +237 |
+| Candados de Skytec registrados | 148 | 168 | +20, de 10 tarjetas |
+| Renglones de consumo de materiales | 1200 | 1521 | +321 |
 | Altas de ESP32 de R1 | 75 | 84 | +9 |
 | Claves OTA | 78 | 86 | +8 |
 | Trabajos de programación por Bluetooth | 113 | 133 | +20 (19 verificados) |
-| Etiquetas de cable R3 hechas | 60 | 73 | +13 |
-| Movimientos (`escaneos`) | 3047 | 3174 | +127 |
+| Etiquetas de cable R3 hechas | 60 | 75 | +15 |
+| Movimientos (`escaneos`) | 3047 | 3194 | +147 |
+| Devoluciones cerradas | | | 1 (tarjeta 0019) |
 
-**No viaja a producción:** la cola de la DYMO (64 etiquetas), agentes, estaciones y comandos. No se crearon cuentas.
+**No viaja a producción:** la cola de la DYMO (66 etiquetas), agentes, estaciones y comandos. No se crearon cuentas.
 
 ## Tarjetas
 
-### Finalizadas en local (11)
+### Finalizadas en local (16)
 
 | Tarjeta | R3 | Finalizado | Entrega | Gabinete | FW R1 en inventario | Candados R1 y R2 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0052 | 0055 | 2026-10-28 | — | Translock | 4.3 | ya existían |
+| 0019 | 0022 (ya la tenía) | 2026-12-30 | 2026-12-30 | Translock | 4.2 | ya existían |
+| 0029 | 0065 | 2026-12-30 | 2026-12-30 | Translock | 4.4 | creados en local |
+| 0048 | 0024 | 2026-12-30 | 2026-12-30 | Translock | 4.3 | creados en local |
+| 0049 | 0097 | 2026-10-27 | 2026-12-30 | Translock | 4.3 | ya existían |
+| 0052 | 0055 | 2026-10-28 | 2026-12-30 | Translock | 4.3 | ya existían |
+| 0056 | 0076 | 2026-10-27 | — | Translock | 4.4 | ya existían |
 | 0058 | 0066 | 2026-12-22 | — | Quintalock | 5.0 | creados en local |
 | 0064 | 0085 | 2026-11-12 | — | Quintalock | 5.0 | ya existían |
 | 0074 | 0107 | 2026-12-23 | 2026-12-22 | Quintalock | 5.0 | creados en local |
 | 0076 | 0029 | 2026-12-23 | 2026-12-22 | Quintalock | 5.0 | creados en local |
 | 0098 | 0057 | 2026-12-23 | 2026-12-22 | Quintalock | 5.0 | creados en local |
-| 0103 | 0046 | 2026-12-23 | 2026-12-22 | Quintalock | **4.4** | creados en local |
-| 0104 | 0090 | 2026-12-08 | — | **sin capturar** | sin cambio | ya existían |
+| 0103 | 0046 | 2026-12-23 | 2026-12-22 | Quintalock | 5.0 | creados en local |
+| 0104 | 0090 | 2026-12-08 | 2026-12-30 | Translock | 4.4 | ya existían |
 | 0123 | 0040 | 2026-12-23 | 2026-12-22 | Quintalock | 5.0 | creados en local |
 | 0125 | 0100 | 2026-12-23 | 2026-12-22 | Quintalock | 5.0 | creados en local |
 | 0128 | 0079 | 2026-12-23 | — | Quintalock | 5.0 | creados en local |
 
-Los 16 candados creados en local son **reales en Skytec**.
+Los 20 candados registrados en local ya existen **de verdad en Skytec**: la fusión solo lleva la marca. No volver a crearlos.
 
-**Fechas anteriores a la contingencia (0052, 0064 y 0104).** No es un daño de la base. Cuando la app pone la fecha sola, usa la más reciente entre la primera prueba aprobada y el candado, no el día en que se asigna la R3. La de la 0052 se guardó a mano. Las tres se completaron en local entre el 23 y el 28 de diciembre, así que no salen como finalizadas en el reporte de esos días.
+**0019:** estaba devuelta por almacén desde el 7 de diciembre. Aprobó el 30 de diciembre a las 09:52, eso cerró la devolución y se entregó otra vez. En producción todavía aparece como devuelta; la fusión la actualiza.
 
-### Con otros cambios (15)
+**0103:** su FW 5.0 se corrigió a mano el 30 de diciembre, porque es lo que respondió la placa al aprobar. La grabación por Bluetooth sigue sin confirmar (`prepared`).
+
+**Fechas anteriores a la contingencia (0049, 0052, 0056, 0064 y 0104).** No es un daño de la base. Cuando la app pone la fecha sola, usa la más reciente entre la primera prueba aprobada y el candado, no el día en que se asigna la R3. La de la 0052 se guardó a mano. Todas se completaron en local entre el 23 y el 30 de diciembre, así que no salen como finalizadas en el reporte de esos días.
+
+### Con otros cambios
 
 | Tarjeta | Cambio |
 | --- | --- |
-| 0029 | R3 0065 y gabinete Translock. No quedó finalizada: le faltan los candados |
-| 0048 | R3 0024. No quedó finalizada: le faltan los candados |
 | 0085 | Fecha de entrega: de 2026-11-27 a 2026-12-22 |
 | 0029, 0048, 0049, 0052, 0056 y 0085 | Etiqueta «Aprobada» impresa |
 | 0050, 0065, 0066, 0068, 0099, 0101, 0107, 0119, 0121 y 0122 | Etiqueta de tarjeta impresa el 23 de diciembre |
@@ -83,7 +91,7 @@ El 23 de diciembre, de 17:31 a 17:37: 0033, 0035, 0042, 0047, 0052, 0056, 0058, 
 
 ## Pruebas
 
-287 en total: 89 aprobadas, 20 aprobadas con advertencias, 93 fallidas y 85 no verificadas. De las 46 campañas, 5 terminaron, 9 fallaron y 32 se detuvieron.
+290 en total: 90 aprobadas, 21 aprobadas con advertencias, 93 fallidas y 86 no verificadas. De las 46 campañas, 5 terminaron, 9 fallaron y 32 se detuvieron.
 
 | Tarjeta | Días | Aprobadas | Con advertencias | Fallidas | No verificadas | Última |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -99,7 +107,8 @@ El 23 de diciembre, de 17:31 a 17:37: 0033, 0035, 0042, 0047, 0052, 0056, 0058, 
 | 0123 | 21-dic | 3 | 0 | 2 | 4 | aprobada |
 | 0052 | 23 al 28-dic | 26 | 0 | 5 | 6 | aprobada |
 | 0029 | 23 al 28-dic | 14 | 0 | 1 | 7 | no verificada |
-| 0056 | 24 al 28-dic | 7 | 20 | 26 | 20 | **fallida** |
+| 0056 | 24 al 30-dic | 7 | 21 | 26 | 20 | aprobada con advertencias |
+| 0019 | 30-dic | 1 | 0 | 0 | 1 | aprobada |
 | 0049 | 24 al 28-dic | 18 | 0 | 36 | 21 | **no verificada** |
 | 0048 | 28-dic | 8 | 0 | 2 | 1 | aprobada |
 
@@ -109,17 +118,14 @@ Varias campañas del 28 de diciembre dicen «FW 5.0» en su nombre, pero las R1 
 
 ## Por revisar
 
-Ninguno impide la fusión. Se corrigen en la web, no con SQL. Actualizado el 30 de diciembre a las 10:00.
+Ninguno impide la fusión. Se corrigen en la web, no con SQL.
 
-1. **0104:** resuelta. Tiene gabinete Translock y sus 22 materiales descontados.
-2. **0103:** resuelta en el inventario, que ya dice FW 5.0 como respondió la placa.
-3. **0029 y 0048:** resueltas. Tienen sus candados y están finalizadas y entregadas.
-4. **0056:** aprobó con advertencias el 30 de diciembre. Falta asignarle R3 y gabinete.
-5. **0049:** su última prueba concluyente está aprobada. Falta asignarle R3 y gabinete.
-6. **R3 0107 (tarjeta 0074) y R3 0040 (tarjeta 0123):** se asignaron sin estar marcadas como aprobadas. La app no lo exige para finalizar; marcarlas si están bien.
-7. **0052, 0064 y 0104:** confirmar si se quiere conservar su fecha de finalizado.
-8. **0058, 0064 y 0128:** no tenían fecha de entrega el 29 de diciembre. Capturarla si ya se entregaron.
-9. **13 etiquetas R3 impresas el 29 de diciembre antes de la 1.4.149:** en producción saldrán como pendientes de imprimir.
+1. **Entrega sin capturar:** 0056, 0058, 0064 y 0128 están finalizadas sin fecha de entrega. Capturarla si ya se entregaron.
+2. **Fechas de finalizado:** confirmar las de 0049, 0052, 0056, 0064 y 0104, anteriores al día en que se completaron.
+3. **R3 0107 (tarjeta 0074) y R3 0040 (tarjeta 0123):** se asignaron sin estar marcadas como aprobadas. La app no lo exige; marcarlas si están bien.
+4. **Etiquetas R3 ya impresas:** la tabla `dymo_r3_impresas` sigue vacía. Las impresas en local antes de la 1.4.149, incluidas 13 del 29 de diciembre, solo constan en la cola de la DYMO, que no viaja: en producción pueden salir como pendientes. No reimprimirlas sin comprobar.
+
+Resueltos el 30 de diciembre: gabinete de la 0104, firmware de la 0103, candados de la 0029 y la 0048, devolución de la 0019, y R3 y gabinete de la 0049 y la 0056.
 
 ## Versiones instaladas en local
 
@@ -133,11 +139,11 @@ La foto base se preparó con la 1.4.144. Detalle en `CHANGELOG.md`.
 | 1.4.149 | 29-dic | El lote de R3 muestra las aprobadas y las ya impresas. Agrega la tabla `dymo_r3_impresas`, todavía vacía |
 | 1.4.150 | 30-dic | Las tarjetas devueltas dicen qué les falta y se fechan con la prueba nueva; botón Reporte Externo legible. Sin tablas nuevas |
 
-Todas están en `main`. Producción debe recibir la 1.4.149 antes de la fusión.
+`main` llega hasta la 1.4.149: **falta llevar ahí la 1.4.150** antes de fusionar. Producción debe recibir la 1.4.150 o posterior antes de aplicar el paquete.
 
 ## Respaldo de este corte
 
-`respaldos/tqt_20261229_1758.db`, `integrity_check` ok.
-SHA-256: `0e2e634a8ca9662ba60a92663785b671cd2fff38457929a9b92b03155a2e4756`
+`respaldos/tqt_20261230_1045.db`, `integrity_check` ok.
+SHA-256: `94f2fa2a00cffe243b77a17f42773015fe4c25a4f5076ad5e6c1bb21431af827`
 
 Está en esta misma PC y no se sube a GitHub. Conviene guardar otra copia fuera de ella, junto con la carpeta `respaldos/contingencia-20261221/`.
