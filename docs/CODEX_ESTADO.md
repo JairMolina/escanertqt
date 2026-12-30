@@ -1,5 +1,11 @@
 # Estado de Codex: TQT-Web
 
+## 2026-12-29 (tarde) — Contingencia: base local comparada con la anterior (sin cambios de código)
+
+Detalle en `docs/CONTINGENCIA_CAMBIOS.md`. Base íntegra, sin altas ni bajas de placas o tarjetas; sexto ensayo de fusión con 58 705 cambios, `verificar` OK y 0 casos por revisar. No incluye lo que producción registró después del 18-dic. No se corrigió ningún dato.
+
+Pendiente: los puntos de «Por revisar» de ese documento (0104, 0103, 0029, 0048, 0049, 0056, R3 0107 y 0040, fechas).
+
 ## 2026-12-29 — 1.4.149, lote de R3 con aprobadas e impresas (instalada en el servidor local)
 
 Rama `contingencia-local-fusion`, base `4888084`. Commit de referencia: el que lleva el título `v1.4.149`. Detalle en `CHANGELOG.md`.

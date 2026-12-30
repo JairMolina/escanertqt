@@ -4,6 +4,8 @@ Desde el 2026-12-21. Producción (`https://inventariotqt.site`) no responde y no
 
 **Nunca reemplaces la base de producción con la local.** Se perdería todo lo registrado en producción entre el 18 de diciembre a las 03:00 y el corte.
 
+**Qué ha cambiado en la base desde que empezó la contingencia:** `docs/CONTINGENCIA_CAMBIOS.md` (corte del 2026-12-29 17:58).
+
 ## Estado
 
 | Qué | Dónde |
@@ -43,9 +45,11 @@ Aplica a toda persona o sesión de IA que haga movimientos en la base de conting
 7. **Crear candados** desde aquí los crea de verdad en Skytec.
 8. **No tocar** `respaldos/contingencia-20261221/`: sin la foto base no hay fusión.
 
-### Pendientes al 2026-12-23 16:55
+### Pendientes al 2026-12-29 18:10
 
-- **Respaldo diario:** el último es `respaldos/tqt_20261223_1651.db`. Está en esta misma PC y no hay tarea programada.
+- **Tarjetas por corregir** (0104 sin gabinete, 0029 y 0048 sin candados, 0049 y 0056 con fallas, entre otras): ver «Por revisar» en `docs/CONTINGENCIA_CAMBIOS.md`.
+
+- **Respaldo diario:** el último es `respaldos/tqt_20261229_1758.db`. Está en esta misma PC y no hay tarea programada.
 - **R1 0103:** finalizada el 23 de diciembre con su grabación del STM32 sin confirmar. El inventario dice FW 4.4, aunque la placa aprobó respondiendo 5.0. Volver a grabarla por Bluetooth.
 - **Fechas de 0074, 0076, 0098, 0103, 0123 y 0125:** entregadas el 22 de diciembre y finalizadas el 23. Confirmar si el orden es correcto.
 - **Firmware de 0018, 0036 y 0083:** la R1 reportó otra versión en su última prueba (4.2, 4.3 y 4.4; el inventario dice 4.3, 4.2 y 5.0). Ya estaba así antes de la contingencia. Puede que se hayan reprogramado después de esa prueba.
@@ -186,10 +190,16 @@ Se agrega aquí todo cambio que afecte a la base local, la Raspberry o la fusió
 | 2026-12-23 16:50 | **R1 en `0000` corregidas:** las nueve que lo reportaron (0058, 0064, 0074, 0076, 0098, 0103, 0123, 0125 y 0128) responden con su propio número en su última prueba. La 0050 no tiene pruebas en esta base y no se puede confirmar. El arreglo definitivo en el firmware del STM32 sigue pendiente |
 | 2026-12-23 16:50 | Acceso por la red local comprobado con la 1.4.148. No hizo falta reinstalar ni reiniciar |
 | 2026-12-23 16:51 | Respaldo `respaldos/tqt_20261223_1651.db`, `integrity_check` ok (SHA-256 `dfd7f50a…1779`). La huella de la foto base no cambió |
+| 2026-12-23 17:31–17:37 | 20 R3 marcadas como aprobadas. **Viaja en la fusión** |
+| 2026-12-23 17:48 – 2026-12-28 15:42 | Pruebas y campañas de las tarjetas 0029, 0048, 0049, 0052 y 0056: 218 pruebas. **Viaja en la fusión** |
+| 2026-12-28 16:27–16:46 | R3 asignadas: 0104 → R3 0090, 0048 → 0024, 0029 → 0065 y 0052 → 0055, con su etiqueta de cable. La 0104 y la 0052 quedan finalizadas; la 0029 y la 0048 no, porque les faltan candados. **Viaja en la fusión** |
 | 2026-12-29 15:43–15:46 | Se imprimieron 13 etiquetas R3 en la DYMO compartida, antes de instalar la 1.4.149. Solo constan en la cola, que **no viaja** en la fusión: en producción saldrán como pendientes de imprimir |
 | 2026-12-29 15:53 | Respaldo `respaldos/tqt_20261229_1547.db` (íntegro) e instalación de la web 1.4.149. Mismos conteos antes y después; `quick_check` ok. Desde aquí las R3 impresas quedan en `dymo_r3_impresas`, que sí viaja |
+| 2026-12-29 17:58 | Revisión completa contra la foto base, respaldo `respaldos/tqt_20261229_1758.db` (íntegro) y sexto ensayo de fusión OK. Detalle en `docs/CONTINGENCIA_CAMBIOS.md` |
 
-### Qué tiene la base local que no tiene el respaldo (2026-12-23 16:50)
+### Qué tenía la base local el 2026-12-23 a las 16:50
+
+Corte anterior, se conserva como historial. El vigente está en `docs/CONTINGENCIA_CAMBIOS.md`.
 
 Comparación de la base local, en solo lectura, con `base-fusion-20261218.db`; `quick_check` ok. La huella de la foto base sigue siendo la de `SHA256.txt`.
 
@@ -219,6 +229,7 @@ Del respaldo **no** se usaron las contraseñas de correo y Skytec ni el token de
 - Tercer ensayo, con lo registrado en local hasta las 13:30 del 21 de diciembre, aplicado sobre una copia de la foto base: `verificar` OK. El paquete fue solo de ensayo; la exportación final se hace cuando vuelva producción.
 - Cuarto ensayo, con lo registrado hasta las 09:25 del 23 de diciembre, aplicado sobre una copia de la foto base: `verificar` OK, 0 casos por revisar y 0 combinadas. No incluye lo que producción haya registrado después del 18 de diciembre. El paquete era de ensayo y se borró.
 - Quinto ensayo, con el respaldo de las 16:51 del 23 de diciembre (mismos conteos que la base activa al revisarla): 10 236 cambios sobre una copia de la foto base, `verificar` OK, 0 casos por revisar y 0 incongruencias. Resultado igual a la base local en 56 de las 57 tablas que se fusionan; en `pcb_inventario` solo falta la fecha de actualización de 11 placas, que no viaja sola. Tampoco incluye lo que producción haya registrado después del 18 de diciembre.
+- Sexto ensayo, con el respaldo de las 17:58 del 29 de diciembre: 58 705 cambios sobre una copia de la foto base, `verificar` OK, 0 casos por revisar y 0 incongruencias. Al conciliar después fechas y materiales con el código de la web 1.4.149, no cambió nada. Tampoco incluye lo que producción haya registrado después del 18 de diciembre.
 - Revisión de la base activa el 23 de diciembre por la tarde: `integrity_check` ok, sin referencias rotas, MAC repetidas, placas en dos tarjetas ni registros borrados desde la foto base.
 - Exportación contra el servidor local recién preparado: 0 cambios.
 - Script de la Raspberry en Debian 13 con Python 3.13 y un agente simulado, contra el servidor local real: ida, regreso, huella incorrecta y producción caída, OK.
