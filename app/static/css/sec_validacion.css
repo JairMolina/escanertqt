@@ -619,9 +619,10 @@
 
 /* v1.4.92: selector de puerto (este equipo / Raspberry del banco) */
 .tqt-origen { min-height: 40px; max-width: 220px; }
-/* v1.4.120: Reporte Externo (lenguaje sencillo) y su botón amarillo */
-.tqt-report .tqt-btn-externo{background:#F2B33D;border-color:#F2B33D;color:#1b1300;font-weight:600}
-.tqt-report .tqt-btn-externo:hover{filter:brightness(1.08)}
+/* v1.4.120: Reporte Externo (lenguaje sencillo) y su botón (v1.4.150: ámbar suave; con #sec-validacion para ganarle a .btn) */
+#sec-validacion .tqt-btn-externo{background:color-mix(in srgb,var(--accent) 14%,var(--surface));border-color:color-mix(in srgb,var(--accent) 60%,var(--line));color:var(--accent-text);font-weight:700}
+#sec-validacion .tqt-btn-externo:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 24%,var(--surface));border-color:var(--accent)}
+#sec-validacion .tqt-btn-externo .svg-i{width:16px;height:16px;flex:none}
 .tqt-ext-res{font-size:1.1rem;padding:10px 12px;border-radius:8px;border:1px solid var(--line,#444)}
 .tqt-ext-res[data-k=ok]{border-color:#2e9e5b;color:#3fcf7d}.tqt-ext-res[data-k=warn]{border-color:#d5a436;color:#e9bb4f}
 .tqt-ext-res[data-k=bad]{border-color:#c0392b;color:#ef6b5b}.tqt-ext-res[data-k=muted]{color:var(--muted,#aaa)}

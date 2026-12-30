@@ -109,16 +109,16 @@ Varias campañas del 28 de diciembre dicen «FW 5.0» en su nombre, pero las R1 
 
 ## Por revisar
 
-Ninguno impide la fusión. Se corrigen en la web, no con SQL.
+Ninguno impide la fusión. Se corrigen en la web, no con SQL. Actualizado el 30 de diciembre a las 10:00.
 
-1. **0104:** está finalizada sin gabinete. Por eso se le descontaron 17 materiales y no 22: faltan la caja, el actuador, el silicón, el catalizador y las abrazaderas. Al capturar el gabinete, revisar que se agreguen.
-2. **0103:** el inventario dice FW 4.4, pero la placa respondió 5.0. Su grabación quedó sin confirmar; volver a grabarla por Bluetooth.
-3. **0029 y 0048:** crear sus candados en Skytec para que se finalicen. En la 0029 se capturó 2026-12-28 como fecha de finalizado y la app la quitó por esa razón.
-4. **0056:** su última prueba concluyente falló (28 de diciembre, 13:01). La app no la finalizará, aunque se le asigne R3, hasta que apruebe otra vez.
-5. **0049:** tiene 36 fallas y 18 aprobadas. Como su última prueba concluyente fue aprobada y ya tiene candados, quedará finalizada en cuanto se le asigne R3. Conviene repetir la prueba antes.
+1. **0104:** resuelta. Tiene gabinete Translock y sus 22 materiales descontados.
+2. **0103:** resuelta en el inventario, que ya dice FW 5.0 como respondió la placa.
+3. **0029 y 0048:** resueltas. Tienen sus candados y están finalizadas y entregadas.
+4. **0056:** aprobó con advertencias el 30 de diciembre. Falta asignarle R3 y gabinete.
+5. **0049:** su última prueba concluyente está aprobada. Falta asignarle R3 y gabinete.
 6. **R3 0107 (tarjeta 0074) y R3 0040 (tarjeta 0123):** se asignaron sin estar marcadas como aprobadas. La app no lo exige para finalizar; marcarlas si están bien.
 7. **0052, 0064 y 0104:** confirmar si se quiere conservar su fecha de finalizado.
-8. **0052, 0058, 0064, 0104 y 0128:** no tienen fecha de entrega. Capturarla si ya se entregaron.
+8. **0058, 0064 y 0128:** no tenían fecha de entrega el 29 de diciembre. Capturarla si ya se entregaron.
 9. **13 etiquetas R3 impresas el 29 de diciembre antes de la 1.4.149:** en producción saldrán como pendientes de imprimir.
 
 ## Versiones instaladas en local
@@ -131,6 +131,7 @@ La foto base se preparó con la 1.4.144. Detalle en `CHANGELOG.md`.
 | 1.4.146 y 1.4.147 | 21-dic | La R1 ya no queda como `0000` al programarla por Bluetooth; la corrección es automática |
 | 1.4.148 | 22-dic | Una grabación Bluetooth pendiente ya no bloquea las demás placas |
 | 1.4.149 | 29-dic | El lote de R3 muestra las aprobadas y las ya impresas. Agrega la tabla `dymo_r3_impresas`, todavía vacía |
+| 1.4.150 | 30-dic | Las tarjetas devueltas dicen qué les falta y se fechan con la prueba nueva; botón Reporte Externo legible. Sin tablas nuevas |
 
 Todas están en `main`. Producción debe recibir la 1.4.149 antes de la fusión.
 

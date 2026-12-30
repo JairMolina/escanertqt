@@ -95,15 +95,16 @@
                 const fecha = (id, etq, v) => h('div', { class: 'field' }, h('label', { for: id }, etq), h('input', { class: 'input mono', type: 'date', id, value: v || '' }));
                 const iLle = fecha('entLle', 'Llegada', t.fecha_llegada), iFin = fecha('entFin', 'Finalizado', t.fecha_finalizado), iEnt = fecha('entEnt', 'Entregada (almacén)', t.fecha_real);
                 // v1.4.112: la entrega a almacén solo se registra con la tarjeta FINALIZADA
-                if (!t.finalizada) { const ie = iEnt.querySelector('input'); ie.disabled = true; ie.title = 'Se habilita cuando la tarjeta queda FINALIZADA'; }
+                // v1.4.150: tampoco la de finalizado (el servidor la borraba y aun así decía «Entrega guardada»)
+                if (!t.finalizada) [iFin, iEnt].forEach((f) => { const ie = f.querySelector('input'); ie.disabled = true; ie.title = 'Se habilita cuando la tarjeta queda FINALIZADA'; });
                 const gab = h('select', { class: 'input', id: 'entGab', 'aria-label': 'Gabinete' }, h('option', { value: '' }, 'Sin definir'),
                     ['Quintalock', 'Translock'].map((g) => h('option', { value: g, selected: t.gabinete === g ? '' : null }, g)));
                 async function guardar(extra) {
                     const val = (el) => el.querySelector('input').value;
-                    const body = Object.assign({ fecha_llegada: val(iLle), fecha_finalizado: val(iFin), gabinete: gab.value }, t.finalizada ? { fecha_real: val(iEnt) } : {}, extra || {});
+                    const body = Object.assign({ fecha_llegada: val(iLle), gabinete: gab.value }, t.finalizada ? { fecha_finalizado: val(iFin), fecha_real: val(iEnt) } : {}, extra || {});
                     const r = await api(`/api/tarjetas/${t.id}`, { method: 'PATCH', body });
                     if (!r.ok) { toast(r.error, { kind: 'bad' }); return; }
-                    toast('Entrega guardada', { kind: 'ok' }); ctx.actualizar();
+                    toast(t.finalizada ? 'Fechas y entrega guardadas' : 'Llegada y gabinete guardados', { kind: 'ok' }); ctx.actualizar();
                 }
                 return h('section', { class: 'esc-entrega', 'aria-label': 'Fechas y entrega', style: 'display:flex;flex-direction:column;gap:10px;margin:12px 0' },
                     h('div', { class: 'silk' }, 'Fechas y entrega'),
@@ -111,7 +112,7 @@
                     h('div', { class: 'field' }, h('label', { for: 'entGab' }, 'Se entrega como'), gab),
                     h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
                         h('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => guardar() }, icon('check'), 'Guardar'),
-                        t.finalizada ? null : h('p', { class: 'hint' }, 'La entrega a almacén (ENTREGADA) se marca cuando la tarjeta queda FINALIZADA.'),
+                        t.finalizada ? null : h('p', { class: 'hint' }, 'Todavía no se puede finalizar ni entregar. ' + T.faltaFinalizar(t).join(' · ') + '.'),
                         h('button', { class: 'btn btn-sm', type: 'button', disabled: t.finalizada ? null : '', onclick: () => { if (!gab.value) { toast('Elige Quintalock o Translock antes de marcar la entrega', { kind: 'bad' }); gab.focus(); return; } guardar({ fecha_real: hoy() }); } }, icon('box'), t.entregada ? 'Entregada: cambiar a hoy' : 'Marcar ENTREGADA hoy')));
             }
             // v1.4.61: el candado solo necesita R1 y R2 programadas (con MAC y firmware); no espera la R3.

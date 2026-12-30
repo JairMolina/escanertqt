@@ -1,5 +1,15 @@
 # Estado de Codex: TQT-Web
 
+## 2026-12-30 — 1.4.150, tarjetas devueltas y botón Reporte Externo (instalada en el servidor local)
+
+Rama `contingencia-local-fusion`, base `eadcb4f`. Detalle en `CHANGELOG.md`.
+
+`db.py`: `_SQL_FECHA_DEVOLUCION` y motivos `devuelta` / `no_sirve` en `faltantes`. `sec_tarjetas.js`: «Finalizado» solo se edita con la tarjeta FINALIZADA. Caso que lo originó: 0019.
+
+Evidencia: suite completa de 1346 pruebas de Python en 129 archivos, sin fallos; Chrome con una copia de la base en un contenedor desechable: 0019 devuelta con su motivo, y botón con contraste 7,1 (oscuro) y 5,1 (claro). Tras instalar: web sana y mismos conteos.
+
+Pendiente: R3 y gabinete de la 0049 y la 0056; llevar la 1.4.150 a `main` antes de fusionar.
+
 ## 2026-12-29 (tarde) — Contingencia: base local comparada con la anterior (sin cambios de código)
 
 Detalle en `docs/CONTINGENCIA_CAMBIOS.md`. Base íntegra, sin altas ni bajas de placas o tarjetas; sexto ensayo de fusión con 58 705 cambios, `verificar` OK y 0 casos por revisar. No incluye lo que producción registró después del 18-dic. No se corrigió ningún dato.

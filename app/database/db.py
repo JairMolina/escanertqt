@@ -1007,6 +1007,11 @@ _SQL_FECHA_PRUEBA = ("COALESCE((SELECT date(MIN(r.updated), 'unixepoch', 'localt
                      "(SELECT MIN(date(pc.confirmada_en), COALESCE(date(t.fecha_real), date(pc.confirmada_en))) "
                      "FROM tqt_prueba_confirmada pc WHERE pc.tarjeta_id = t.id), '')")
 _SQL_FECHA_SKYTEC = "COALESCE((SELECT date(MAX(sk.creado_en)) FROM skytec_candados sk WHERE sk.tarjeta_id = t.id), '')"
+# v1.4.150: tras una devolución vale la primera prueba aprobada POSTERIOR a la recepción, no la de antes de entregarla
+_SQL_FECHA_DEVOLUCION = ("COALESCE((SELECT date(MIN(r.updated), 'unixepoch', 'localtime') FROM tqt_test_runs r "
+                         "WHERE (r.requested_card = t.id OR r.tarjeta_id = t.id) AND r.result IN ('aprobado', 'aprobado_con_advertencias') "
+                         "AND r.created > (SELECT MAX(dv.recibida_ts) FROM tqt_devoluciones dv WHERE dv.tarjeta_id = t.id "
+                         "AND COALESCE(dv.cierre, '') NOT LIKE 'cancelada%')), '')")
 _FROM_FINALIZADA = ("FROM tarjetas_produccion t LEFT JOIN pcb_inventario p1 ON p1.id = t.pcb_r1_id "
                     "LEFT JOIN pcb_inventario p2 ON p2.id = t.pcb_r2_id LEFT JOIN pcb_inventario p3 ON p3.id = t.pcb_r3_id")
 _TABLAS_FINALIZADA = ("tarjetas_produccion", "pcb_inventario", "skytec_candados", "tqt_test_runs", "tqt_prueba_confirmada",
@@ -1056,7 +1061,7 @@ def conciliar_fecha_finalizado(conn: sqlite3.Connection, recalcular: bool = Fals
     conciliar_devoluciones(conn)   # v1.4.114: antes de calcular FINALIZADAS
     fin = sorted(ids_finalizadas(conn))
     previa = "COALESCE(t.fecha_finalizado, '')" if recalcular else "''"
-    fecha = (f"MIN(date('now','localtime'), COALESCE(NULLIF(MAX({_SQL_FECHA_PRUEBA}, {_SQL_FECHA_SKYTEC}, {previa}), ''), "
+    fecha = (f"MIN(date('now','localtime'), COALESCE(NULLIF(MAX({_SQL_FECHA_PRUEBA}, {_SQL_FECHA_SKYTEC}, {_SQL_FECHA_DEVOLUCION}, {previa}), ''), "
              "date('now','localtime')))")
     selladas = 0
     # v1.4.113: las FINALIZADAS a mano conservan su fecha (no se recalcula con Skytec/pruebas posteriores a la entrega);
@@ -1064,7 +1069,7 @@ def conciliar_fecha_finalizado(conn: sqlite3.Connection, recalcular: bool = Fals
     manuales = {r[0] for r in conn.execute("SELECT tarjeta_id FROM tqt_finalizada_manual")}
     for tid in fin:
         if tid in manuales:
-            cur = conn.execute("UPDATE tarjetas_produccion SET fecha_finalizado = (SELECT COALESCE(NULLIF(date(t.fecha_real), ''), date(fm.marcada_en)) "
+            cur = conn.execute(f"UPDATE tarjetas_produccion SET fecha_finalizado = (SELECT COALESCE(NULLIF({_SQL_FECHA_DEVOLUCION}, ''), NULLIF(date(t.fecha_real), ''), date(fm.marcada_en)) "
                                "FROM tarjetas_produccion t JOIN tqt_finalizada_manual fm ON fm.tarjeta_id = t.id WHERE t.id = ?) "
                                "WHERE id = ? AND fecha_finalizado IS NULL", (tid, tid))
             selladas += cur.rowcount
@@ -1184,6 +1189,11 @@ def _fila_a_tarjeta(row: sqlite3.Row) -> Dict[str, Any]:
     # La R3 no lleva MAC ni versión visible: solo «programada» (firmware interno no vacío) y «aprobada».
     falt: List[Dict[str, str]] = []
     if not d["finalizada"]:
+        # v1.4.150: antes estos dos bloqueos no se decían y la lista vacía se leía como «FINALIZADA»
+        if d["no_sirve"]:
+            falt.append({"placa": d["no_sirve"]["placa"], "motivo": "no_sirve"})
+        if d["devolucion"]:
+            falt.append({"placa": "TARJETA", "motivo": "devuelta"})
         for r in ("r1", "r2", "r3"):
             if not d[r]:
                 falt.append({"placa": r.upper(), "motivo": "falta"})
@@ -1194,7 +1204,7 @@ def _fila_a_tarjeta(row: sqlite3.Row) -> Dict[str, Any]:
                 falt.append({"placa": r.upper(), "motivo": "sin_programar"})
         if not d["skytec"]:
             falt.append({"placa": "R1 y R2", "motivo": "sin_skytec"})
-        if not d["aprobada"]:
+        if not d["aprobada"] and not d["devolucion"]:   # «devuelta» ya pide la prueba nueva
             falt.append({"placa": "TARJETA", "motivo": "sin_prueba_tqt"})
     d["faltantes"] = falt
     if d["r3"]:

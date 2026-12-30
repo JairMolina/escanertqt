@@ -252,7 +252,8 @@
     const TARJETA_ESTADOS = [{ key: 'incompleta', label: 'Falta placa' }, { key: 'sin_mac', label: 'Sin MAC' }, { key: 'r1r2', label: 'R1 y R2 programadas' }, { key: 'programada', label: 'Programadas (R1+R2+R3)' }, { key: 'validada', label: 'Validadas' }, { key: 'completa', label: 'Completas' }, { key: 'finalizada', label: 'Finalizadas' }, { key: 'entregada', label: 'Entregadas' }, { key: 'devuelta', label: 'Devueltas' }, { key: 'no_sirve', label: 'No sirve' }];
     /** v1.4.98: la R3 no lleva MAC ni versión de firmware visible: solo «programada» (firmware interno no vacío) y «aprobada». */
     const r3Programada = (p) => !!(p && String(p.firmware || '').trim());
-    const MOTIVO_FALTA = { falta: 'Sin placa asignada', sin_mac: 'Falta MAC', sin_skytec: 'Falta el candado en Skytec', sin_prueba_tqt: 'Falta prueba TQT aprobada' };
+    const MOTIVO_FALTA = { falta: 'Sin placa asignada', sin_mac: 'Falta MAC', sin_skytec: 'Falta el candado en Skytec', sin_prueba_tqt: 'Falta prueba TQT aprobada',
+        devuelta: 'Devuelta por almacén: falta una prueba TQT aprobada posterior a la devolución', no_sirve: 'Marcada como «no sirve»: hay que cambiar la placa' };   // v1.4.150
     /** v1.4.98: qué le falta a una tarjeta para quedar FINALIZADA, POR PLACA: [{ placa: 'R1'|'R2'|'R3'|'R1 y R2'|'TARJETA', texto }]
      *  (lista vacía = ya lo está). Usa `t.faltantes` del backend; si la tarjeta no lo trae lo calcula con la misma regla. */
     function faltantesFinalizar(t) {
@@ -260,6 +261,8 @@
         let f = Array.isArray(x.faltantes) ? x.faltantes : null;
         if (!f) {
             f = [];
+            if (x.no_sirve) f.push({ placa: x.no_sirve.placa || 'TARJETA', motivo: 'no_sirve' });
+            if (x.devolucion) f.push({ placa: 'TARJETA', motivo: 'devuelta' });
             ['r1', 'r2', 'r3'].forEach((r) => {
                 const p = conFw(x, r), S = r.toUpperCase();
                 if (!x[r]) { f.push({ placa: S, motivo: 'falta' }); return; }
@@ -267,7 +270,7 @@
                 if (!lleno(p.firmware)) f.push({ placa: S, motivo: 'sin_programar' });
             });
             if (!x.skytec) f.push({ placa: 'R1 y R2', motivo: 'sin_skytec' });
-            if (!x.aprobada) f.push({ placa: 'TARJETA', motivo: 'sin_prueba_tqt' });
+            if (!x.aprobada && !x.devolucion) f.push({ placa: 'TARJETA', motivo: 'sin_prueba_tqt' });
         }
         return f.map((i) => ({ placa: i.placa, texto: i.motivo === 'sin_programar' ? (i.placa === 'R3' ? 'Falta programar' : 'Falta firmware') : (MOTIVO_FALTA[i.motivo] || i.motivo) }));
     }

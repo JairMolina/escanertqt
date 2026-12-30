@@ -1,5 +1,13 @@
 # Historial de versiones — Escáner TQT
 
+## 1.4.150 — 2026-12-30 · Tarjetas devueltas: motivo del bloqueo y fecha correcta; botón Reporte Externo
+
+- **Motivo a la vista:** una tarjeta devuelta dice que le falta una prueba TQT aprobada posterior a la devolución. Antes la lista salía vacía y el panel la mostraba como FINALIZADA. Igual con las marcadas «no sirve».
+- **Fecha de finalizado:** tras una devolución se toma la primera prueba aprobada después de recibirla, no la de antes de la entrega. Las fechas ya guardadas no cambian.
+- **Fechas y entrega:** «Finalizado» se edita solo con la tarjeta FINALIZADA. Antes se aceptaba, se borraba sola y aun así avisaba «Entrega guardada».
+- **Reporte Externo:** el botón deja las letras negras sobre fondo oscuro; ahora es ámbar suave con icono, legible en tema claro y oscuro.
+- Sin tablas ni columnas nuevas y sin cambios de firmware.
+
 ## 1.4.149 — 2026-12-29 · DYMO: el lote de R3 muestra las aprobadas y las que ya se imprimieron
 
 - En «Imprimir lote R3 en DYMO…» cada R3 lleva la insignia **Aprobada** y, si ya salió su etiqueta, **Impresa** con la fecha (al pasar el cursor: quién y cuántas veces).

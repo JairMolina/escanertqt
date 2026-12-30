@@ -1534,7 +1534,7 @@
             button("Imprimir / guardar PDF", () => imprimirReporte(report.card || r.inventory?.nombre)),
             button("Cerrar reporte", () => reportHost.replaceChildren()),
             // v1.4.120: versión para cualquier lector (sin comandos, tramas ni LOG)
-            h("button", { class: "btn tqt-btn-externo", type: "button", onclick: () => openExternal(r, report, id) }, "Reporte Externo"),
+            h("button", { class: "btn tqt-btn-externo", type: "button", onclick: () => openExternal(r, report, id) }, T.icon("external"), "Reporte Externo"),
           ),
           h(
             "p",

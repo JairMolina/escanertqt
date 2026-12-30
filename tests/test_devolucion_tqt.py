@@ -82,6 +82,36 @@ class TestDevolucionTqt(unittest.TestCase):
         self.assertEqual(len(h), 1)
         self.assertIsNotNone(h[0]["cerrada_en"])
 
+    def test_devuelta_dice_que_falta_y_se_fecha_con_la_prueba_nueva(self):
+        """v1.4.150: caso 0019. La fecha no vuelve a la primera prueba y el bloqueo se explica (a mano y por regla normal)."""
+        for manual in (True, False):
+            with self.subTest(manual=manual):
+                tid, *_ = self._entregada()
+                vieja = time.time() - 40 * 86400
+                self._run(tid, created=vieja)
+                with db.get_db() as c:
+                    if not manual:
+                        c.execute("DELETE FROM tqt_finalizada_manual WHERE tarjeta_id = ?", (tid,))
+                        for s, col in (("R1", "pcb_r1_id"), ("R2", "pcb_r2_id")):
+                            c.execute(f"INSERT OR REPLACE INTO skytec_candados (tarjeta_id, slot, nombre, mac, estado, creado_en) SELECT t.id, ?, p.nombre, upper(p.mac), "
+                                      f"'creado', '2026-01-05 10:00:00' FROM tarjetas_produccion t JOIN pcb_inventario p ON p.id = t.{col} WHERE t.id = ?", (s, tid))
+                    c.execute("UPDATE tarjetas_produccion SET fecha_finalizado = NULL WHERE id = ?", (tid,))
+                    db.conciliar_fecha_finalizado(c)
+                self.assertTrue(db.get_tarjeta_by_id(tid)["entregada"])
+                r = self.c.post(f"/api/tarjetas/{tid}/devolucion", json={"motivo": "no abre"})
+                self.assertEqual(r.status_code, 200, r.text)
+                motivos = [f["motivo"] for f in r.json()["faltantes"]]
+                self.assertIn("devuelta", motivos)
+                self.assertNotIn("sin_prueba_tqt", motivos)
+                time.sleep(0.01)
+                self._run(tid)
+                with db.get_db() as c:
+                    db.conciliar_fecha_finalizado(c)
+                t = db.get_tarjeta_by_id(tid)
+                self.assertTrue(t["finalizada"])
+                self.assertEqual(t["faltantes"], [])
+                self.assertEqual(t["fecha_finalizado"], time.strftime("%Y-%m-%d"))
+
     def test_cancelar_devolucion_restaura_la_entrega(self):
         tid, *_ = self._entregada()
         self.assertEqual(self.c.post(f"/api/tarjetas/{tid}/devolucion", json={"motivo": "por error"}).status_code, 200)

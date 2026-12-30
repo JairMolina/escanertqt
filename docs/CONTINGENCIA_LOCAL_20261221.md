@@ -10,7 +10,7 @@ Desde el 2026-12-21. Producción (`https://inventariotqt.site`) no responde y no
 
 | Qué | Dónde |
 | --- | --- |
-| Web local | `https://192.168.3.36:8443`, contenedor `escaner-tqt`, versión 1.4.149 |
+| Web local | `https://192.168.3.36:8443`, contenedor `escaner-tqt`, versión 1.4.150 |
 | Datos de partida | Respaldo de la Orange Pi del 2026-12-18 03:00 (web 1.4.140), migrado a 1.4.144 |
 | Foto base de la fusión | `respaldos/contingencia-20261221/base-fusion-20261218.db`. **No borrarla ni cambiarla**: sin ella no se puede fusionar |
 | Base local anterior | `respaldos/contingencia-20261221/base-inicial.db` |
@@ -47,17 +47,17 @@ Aplica a toda persona o sesión de IA que haga movimientos en la base de conting
 
 ### Pendientes al 2026-12-29 18:10
 
-- **Tarjetas por corregir** (0104 sin gabinete, 0029 y 0048 sin candados, 0049 y 0056 con fallas, entre otras): ver «Por revisar» en `docs/CONTINGENCIA_CAMBIOS.md`.
+- **Tarjetas por corregir** (0049 y 0056 sin R3 ni gabinete, entre otras): ver «Por revisar» en `docs/CONTINGENCIA_CAMBIOS.md`.
 
-- **Respaldo diario:** el último es `respaldos/tqt_20261229_1758.db`. Está en esta misma PC y no hay tarea programada.
-- **R1 0103:** finalizada el 23 de diciembre con su grabación del STM32 sin confirmar. El inventario dice FW 4.4, aunque la placa aprobó respondiendo 5.0. Volver a grabarla por Bluetooth.
+- **Respaldo diario:** el último es `respaldos/tqt_20261230_1011.db`. Está en esta misma PC y no hay tarea programada.
+- **R1 0103:** el inventario ya dice FW 5.0 (30 de diciembre, a petición del usuario), la versión que respondió al aprobar el 21 de diciembre. Su OTA del STM32 nunca se confirmó en la web.
 - **Fechas de 0074, 0076, 0098, 0103, 0123 y 0125:** entregadas el 22 de diciembre y finalizadas el 23. Confirmar si el orden es correcto.
 - **Firmware de 0018, 0036 y 0083:** la R1 reportó otra versión en su última prueba (4.2, 4.3 y 4.4; el inventario dice 4.3, 4.2 y 5.0). Ya estaba así antes de la contingencia. Puede que se hayan reprogramado después de esa prueba.
 - **R1 0050:** revisar si trae la base genérica (`docs/R1_APARECE_0000.md`).
 - **R1 0123 y 0098:** vigilarlas por sus pruebas fallidas del 21 de diciembre. Ya están finalizadas.
 - **Fecha de la 0064:** se capturó 2026-12-22, pero la app la finalizó con 2026-11-12 (ver Bitácora). Corregirla en la web si no es la real. La 0128 quedó con 2026-12-23.
 - **Candados de Skytec:** faltan los de 17 tarjetas: 0029, 0046, 0047, 0048, 0050, 0054, 0059, 0065, 0066, 0068, 0083, 0099, 0101, 0107, 0119, 0121 y 0122. La 9999 tampoco tiene.
-- **`main` ya incluye la 1.4.148 y la 1.4.149** (29 de diciembre, avance directo). Si esta rama recibe más cambios, hay que volver a llevarla a `main` antes de fusionar, porque el prompt de fusión despliega `main`.
+- **`main` ya incluye la 1.4.148 y la 1.4.149** (29 de diciembre, avance directo), **pero no la 1.4.150**. Si esta rama recibe más cambios, hay que volver a llevarla a `main` antes de fusionar, porque el prompt de fusión despliega `main`.
 - **«database is locked»** al imprimir solo el cable R3 (22 de diciembre, dos veces): causa sin investigar. No aparece en el registro del 23 de diciembre, de 09:04 a 16:51. Vigilarlo ahora que habrá más sesiones.
 
 ## Reglas mientras se trabaja en local
@@ -196,6 +196,10 @@ Se agrega aquí todo cambio que afecte a la base local, la Raspberry o la fusió
 | 2026-12-29 15:43–15:46 | Se imprimieron 13 etiquetas R3 en la DYMO compartida, antes de instalar la 1.4.149. Solo constan en la cola, que **no viaja** en la fusión: en producción saldrán como pendientes de imprimir |
 | 2026-12-29 15:53 | Respaldo `respaldos/tqt_20261229_1547.db` (íntegro) e instalación de la web 1.4.149. Mismos conteos antes y después; `quick_check` ok. Desde aquí las R3 impresas quedan en `dymo_r3_impresas`, que sí viaja |
 | 2026-12-29 17:58 | Revisión completa contra la foto base, respaldo `respaldos/tqt_20261229_1758.db` (íntegro) y sexto ensayo de fusión OK. Detalle en `docs/CONTINGENCIA_CAMBIOS.md` |
+| 2026-12-30 09:37–09:53 | Tarjetas 0029 y 0048: candados creados en Skytec (4, reales), finalizadas y entregadas. 0052 y 0104 entregadas; la 0104 con gabinete Translock. **Viaja en la fusión** |
+| 2026-12-30 09:52–10:00 | Tarjeta 0019: prueba aprobada, que cierra su devolución del 7 de diciembre. Tarjeta 0056: aprobada con advertencias. **Viaja en la fusión** |
+| 2026-12-30 10:00 | Respaldo `respaldos/tqt_20261230_1000.db` (íntegro). Con las funciones de la app: R1 0103 a FW 5.0 y 0019 finalizada y entregada el 2026-12-30. **Viaja en la fusión** |
+| 2026-12-30 10:12 | Respaldo `respaldos/tqt_20261230_1011.db` (íntegro) e instalación de la web 1.4.150. Mismos conteos antes y después; `quick_check` ok |
 
 ### Qué tenía la base local el 2026-12-23 a las 16:50
 
